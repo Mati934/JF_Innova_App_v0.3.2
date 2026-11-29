@@ -67,7 +67,10 @@ Las etiquetas visibles salen de `lib/features/visits/domain/visit_checklist_labe
 | Inspección / informe | `En Progreso`, `En Seguimiento` (+ `Habilitada`, `Suspendida`, `Rechazada`, `Finalizada`, `Eliminada`) | Borrador / Finalizado | Enum `estado_actividad` en `actividades.estado_final` |
 | Ticket | `ABIERTO`, `TOMADO`, `PARCIAL`, `FINALIZADO_PENDIENTE_REVISION`, `CERRADO` | Abierto, Tomado, Parcial, Pendiente de revisión, Cerrado | Check `tickets_estado_check` (columna texto) + `TicketEstado` en código |
 | Ticket (legado) | Enum `estado_ticket`: `Abierto, Tomado, En Progreso, Resuelto, Cerrado, Cancelado` | — | **Sin uso**: solo lo usa `ticket_historial` (vacía). No usar. |
-| Origen de ticket | `INSPECCION`, `SOLICITUD` | — | Check `tickets_origen_check` |
+| Origen de ticket | `INSPECCION`, `SOLICITUD`, `AST` (desde 2026-11-29) | Inspección (azul), Solicitud (gris), AST (cian) en la franja de la tarjeta | Check `tickets_origen_check` + `TicketOrigen` en código |
+| Tipo de ticket (dashboard) | Derivado, no es columna: `SOLICITUD` si origen = SOLICITUD; `AST` si origen o `tipo_inspeccion` = AST; si no `BUCEO` / `EMBARCACION` según `tipo_inspeccion` | Buceo (azul), Embarcación (naranja), AST (cian #00838F), Solicitud (gris) | `tipoTicket()` en `dashboard-jfinnova/src/services/tickets.calc.ts` |
+| Origen de ítem de ticket | `RESPUESTA_INSPECCION`, `FOTO_OBSERVACION`, `MANUAL`, `AST_HALLAZGO` (desde 2026-11-29) | — | Check `ticket_items_origen_item_check` + `TicketItemOrigen` |
+| Vínculo de hallazgo AST o foto con observación | `MANUAL`, `SUGERENCIA`, `AUTOMATICO`, `DESCARTADO` | "Repite un hallazgo pendiente" / sugerencia aceptada / vinculado por el sync / "No es el mismo" | Checks `ast_hallazgos_vinculo_tipo_check` y `registro_fotografico_vinculo_tipo_check` + `AstVinculoTipo` ([AST](decisiones/tickets-ast-vinculo-hallazgo.md), [fotos](decisiones/tickets-fotos-observacion-vinculo.md)) |
 | Registro de inmersiones | `Borrador`, `Finalizado`, `Eliminada` | Borrador / Finalizado | Check en `registros_inmersion.estado_final` + `RegistroInmersionEstado` en código |
 | Cierre de turno | `BORRADOR`, `GENERADO` | Cierre en borrador / Cierre con PDF | Check en `turno_cierres.estado` + `CierreEstado` en código |
 | Turno | `ACTIVO`, `CERRADO` | Turno activo / Mis turnos ("vencido" se calcula, no se guarda) | Check en `turnos.estado` + `TurnoEstado` en código |
@@ -99,7 +102,8 @@ Criticidad: inspecciones `Tolerable / Moderado / Intolerable` ↔ tickets
 | AST | Análisis Seguro de Trabajo. |
 | NC | No conformidad (respuesta "No cumple"). |
 | Hallazgo | NC único por contexto (pregunta + embarcación) que se sigue con un ticket. |
-| Ocurrencia | Cada vez que un hallazgo reaparece en un informe. |
+| Ocurrencia | Cada vez que un hallazgo reaparece en un informe (inspección o AST). |
+| Hallazgo AST pendiente | Hallazgo AST con ticket abierto; al repetirse en otro AST se vincula para sumarse al mismo ticket. |
 | Subsanación | Corrección de un ítem del ticket, con foto de evidencia. |
 | Faena | Trabajo de buceo en un centro; puede quedar habilitada o no según verificaciones. |
 | Centro | Centro de cultivo o planta donde se inspecciona. |

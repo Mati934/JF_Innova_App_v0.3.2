@@ -210,6 +210,7 @@ class _TicketListScreenState extends State<TicketListScreen> {
                     : null,
                 centroNombre: _ctrl.nombreCentro(t.centroId),
                 embarcacionNombre: _ctrl.nombreEmbarcacion(t.embarcacionId),
+                contratistaNombre: _ctrl.nombreContratista(t.contratistaId),
                 progreso: progreso,
                 referenciaItem: referenciaItem,
                 esMio:
@@ -287,9 +288,9 @@ class _TicketListScreenState extends State<TicketListScreen> {
       ),
       const FilterDef(
         key: 'tipo_inspeccion',
-        label: 'Tipo de inspección',
+        label: 'Origen',
         icon: Icons.assignment_outlined,
-        items: ['Buceo', 'Embarcación'],
+        items: ['Buceo', 'Embarcación', 'AST'],
         resolveId: _tipoInspeccionLabelToValue,
         resolveDisplayName: _tipoInspeccionValueToLabel,
       ),
@@ -419,12 +420,14 @@ String _tipoValueToLabel(String value) => switch (value) {
 String _tipoInspeccionLabelToValue(String label) => switch (label) {
   'Buceo' => 'INSPECCION_BUCEO',
   'Embarcación' => 'INSPECCION_EMBARCACION',
+  'AST' => 'AST',
   _ => label,
 };
 
 String _tipoInspeccionValueToLabel(String value) => switch (value) {
   'INSPECCION_BUCEO' => 'Buceo',
   'INSPECCION_EMBARCACION' => 'Embarcación',
+  'AST' => 'AST',
   _ => value,
 };
 

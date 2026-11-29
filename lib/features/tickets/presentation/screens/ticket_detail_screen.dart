@@ -224,26 +224,28 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
   }
 
   Widget _buildHeaderCard(TicketModel t) {
-    final tipoInspeccionInfo = switch (t.tipoInspeccion) {
-      'INSPECCION_BUCEO' => (Icons.anchor_outlined, 'Inspección de buceo'),
-      'INSPECCION_EMBARCACION' => (
-        Icons.directions_boat_outlined,
-        'Inspección de embarcación',
-      ),
-      _ => null,
-    };
+    final origen = TicketOrigenVisual.de(t);
     final infoItems = <_InfoItem>[
-      if (tipoInspeccionInfo != null)
+      if (t.origen != TicketOrigen.solicitud)
         _InfoItem(
-          icon: tipoInspeccionInfo.$1,
-          label: 'Tipo de inspección',
-          value: tipoInspeccionInfo.$2,
+          icon: origen.icon,
+          label: 'Origen',
+          value: origen.label,
+          valueColor: origen.color,
         ),
       if (t.numeroInforme != null)
         _InfoItem(
           icon: Icons.description_outlined,
-          label: t.hallazgoId != null ? 'Última detección' : 'Informe',
-          value: 'N° ${t.numeroInforme}',
+          label: t.esHallazgoUnico ? 'Última detección' : 'Informe',
+          value: t.numeroInforme!.startsWith('AST')
+              ? t.numeroInforme!
+              : 'N° ${t.numeroInforme}',
+        ),
+      if (_ctrl.nombreContratista != null)
+        _InfoItem(
+          icon: Icons.business_outlined,
+          label: 'Servicio',
+          value: _ctrl.nombreContratista!,
         ),
       if (_ctrl.nombreCentro != null)
         _InfoItem(

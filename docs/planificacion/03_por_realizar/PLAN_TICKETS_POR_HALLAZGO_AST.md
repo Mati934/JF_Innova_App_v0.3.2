@@ -2,7 +2,15 @@
 
 > **Para qué es:** Plan para crear un ticket automático por cada hallazgo registrado en un AST.
 
-**Estado:** Pendiente de implementacion.  
+**Estado:** Implementado en la app el 2026-11-29 con un cambio de regla (ver abajo); faltan los scripts
+Supabase.
+
+> **Actualizacion 2026-11-29:** el usuario pidio que un hallazgo repetido quede en UN ticket (como los NC),
+> no un ticket por cada registro. Se implemento con vinculo del auditor + sugerencia + respaldo automatico por
+> titulo: ver [decision](../../decisiones/tickets-ast-vinculo-hallazgo.md). Los historicos desde 2026-08-31 se
+> cargan con `supabase_fix_tickets_ast_historicos_v1.sql`. El resto de este plan queda como antecedente.
+
+
 **Alcance:** Extender el modulo de Tickets para que cada hallazgo de un informe
 AST finalizado pueda tener su propio ticket, manteniendo intacto el flujo
 actual de inspecciones de buceo y embarcacion.

@@ -5,6 +5,33 @@
 > Desde esa fecha se mantiene con la skill `documentar-app`.
 > Formato: `## AAAA-MM-DD` + líneas `- [Módulo] qué cambió para el usuario`.
 
+## 2026-11-29
+
+- [Inspección] Fotos con observación con continuidad: en cada foto se puede vincular una observación pendiente
+  de inspecciones anteriores de la misma embarcación (también offline); si se escribe algo muy parecido, la app
+  la muestra y pide vincularla si es la misma; si se olvida, el sync la vincula solo con texto casi idéntico.
+  Así la misma observación repetida días seguidos queda en un solo ticket. Base local v70. Script
+  `supabase_migration_tickets_fotos_observacion_v1.sql` ejecutado el 2026-11-29.
+
+- [Tickets] Los hallazgos de AST generan tickets (origen AST). Un ticket por hallazgo real: si se repite en
+  otro AST se suma como ocurrencia al mismo ticket. Desde AST finalizados el 2026-08-31 en adelante.
+- [AST] "Repetir hallazgo pendiente" y "¿Es un hallazgo pendiente? Vincular" para marcar que un hallazgo es
+  el mismo de un AST anterior del servicio (también offline). Si se escribe algo muy parecido sin vincular,
+  la app muestra el anterior y pide vincularlo si es el mismo. Si se olvida, el sync lo vincula solo cuando
+  el título es casi idéntico. Base local v69.
+- [Tickets] La lista distingue el origen con una franja de color (AST cian, inspección azul, solicitud gris)
+  y la tarjeta muestra más datos para identificar el hallazgo: N° de informe/AST, servicio, embarcación,
+  centro, foto en miniatura y cuántas veces se detectó. Filtro "Origen" con opción AST.
+- [Turno] Las fechas de ingreso y salida se pueden elegir libremente (siguen saliendo automáticas: hoy y
+  +13 días). Solo avisa si el ingreso es futuro o se cruza con el turno anterior.
+- [Turno] Cierre de turno con PDF oculto hasta su publicación.
+- [Supabase] Ejecutados el 2026-11-29: `supabase_migration_turno_v4.sql` (check de egreso sin tope),
+  `supabase_migration_tickets_ast_v1.sql` (columnas, checks e índices de tickets AST) y
+  `supabase_fix_tickets_ast_historicos_v1.sql` (60 tickets AST, 66 ítems, 6 repeticiones, 218 AST marcados).
+- [Dashboard] Los tickets se separan por tipo (Buceo, Embarcación, AST, Solicitud): tarjeta, explorador con
+  filtro "Tipo" y tabla por tipo, listado con el detalle del hallazgo AST (servicio, embarcación, centro, AST de
+  la última detección, veces detectado y PDF) e informes semanal, mensual y ejecutivo (repo del dashboard, sin commit).
+
 ## 2026-11-25
 
 - [Turno] Cierre de turno (en pruebas): desde "Mis turnos" (o "⋯" en el turno activo) se arma el cierre con los

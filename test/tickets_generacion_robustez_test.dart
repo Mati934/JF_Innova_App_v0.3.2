@@ -817,5 +817,107 @@ void main() {
         expect(db.rows('ticket_items'), isNotEmpty);
       },
     );
+
+    test('sin embarcación y con foto con observación: queda pendiente entera '
+        '(no se pierde la marca ni se crea ticket de foto)', () async {
+      final seed = _seedBase(
+        fotos: [
+          {
+            'id': 'foto-sinemb',
+            'actividad_id': _insp,
+            'inspeccion_respuesta_id': null,
+            'descripcion': 'Manual de primeros auxilios sin anillar',
+            'foto_url': 'https://x/manual.jpg',
+          },
+        ],
+      );
+      seed['actividades']!.single['embarcacion_id'] = null;
+      final db = FakePostgrest(seed: seed);
+      final r = await _repo(db).generarDesdeInspeccionPorHallazgos(
+        inspeccionId: _insp,
+        empresaId: _empresa,
+        generadoPorId: _usuarioSync,
+      );
+      expect(r.omitidaPorFaltaEmbarcacion, isTrue);
+      expect(db.rows('tickets'), isEmpty);
+    });
+
+    test('continuidad: la misma observación de otra inspección se suma al '
+        'ticket abierto de la misma embarcación (no crea otro)', () async {
+      final seed = _seedBase(
+        fotos: [
+          {
+            'id': 'foto-hoy',
+            'actividad_id': _insp,
+            'inspeccion_respuesta_id': null,
+            'descripcion': 'Manual de primeros auxilios sin anillar',
+            'foto_url': 'https://x/manual-hoy.jpg',
+          },
+        ],
+      );
+      seed['tickets'] = [
+        {
+          'id': 'tk-ayer',
+          'codigo_ticket': 'TCK-2026-0900',
+          'empresa_id': _empresa,
+          'origen': 'INSPECCION',
+          'tipo_ticket': 'REVISION_OBSERVACIONES',
+          'inspeccion_id': 'insp-ayer',
+          'tipo_inspeccion': 'INSPECCION_BUCEO',
+          'numero_informe': '495',
+          'embarcacion_id': 'emb-1',
+          'generado_por_id': _usuarioSync,
+          'estado': 'CERRADO',
+          'eliminado': false,
+          'campos_extra_json': {
+            'automatico_tipo': 'FOTOS_OBSERVACION',
+            'observacion_foto_key': 'manual de primeros auxilios sin anillar',
+          },
+        },
+      ];
+      seed['ticket_items'] = [
+        {
+          'id': 'it-ayer',
+          'ticket_id': 'tk-ayer',
+          'origen_item': 'FOTO_OBSERVACION',
+          'referencia_id': 'foto-ayer',
+          'descripcion': 'Manual de primeros auxilios sin anillar',
+          'orden': 0,
+          'subsanado': true,
+        },
+      ];
+      final db = FakePostgrest(seed: seed);
+      // Cerrado: el automático solo mira abiertos, así que se crea uno nuevo.
+      await _repo(db).generarDesdeInspeccionPorHallazgos(
+        inspeccionId: _insp,
+        empresaId: _empresa,
+        generadoPorId: _usuarioSync,
+      );
+      bool esFoto(Map<String, dynamic> t) =>
+          (t['campos_extra_json'] as Map?)?['automatico_tipo'] ==
+          'FOTOS_OBSERVACION';
+      expect(db.rows('tickets').where(esFoto), hasLength(2));
+
+      // Abierto: se suma como ocurrencia al mismo ticket.
+      seed['tickets']!.single['estado'] = 'ABIERTO';
+      final db2 = FakePostgrest(seed: seed);
+      final r2 = await _repo(db2).generarDesdeInspeccionPorHallazgos(
+        inspeccionId: _insp,
+        empresaId: _empresa,
+        generadoPorId: _usuarioSync,
+      );
+      expect(db2.rows('tickets').where(esFoto), hasLength(1));
+      final items = db2
+          .rows('ticket_items')
+          .where((i) => i['ticket_id'] == 'tk-ayer')
+          .toList();
+      expect(items, hasLength(2));
+      expect(items.last['referencia_id'], 'foto-hoy');
+      expect(items.last['categoria'], 'Informe N° 496');
+      final tk = db2.rows('tickets').firstWhere((t) => t['id'] == 'tk-ayer');
+      expect(tk['inspeccion_id'], _insp, reason: 'pasa a la última inspección');
+      expect(tk['numero_informe'], '496');
+      expect(r2.reutilizados.map((t) => t.id), contains('tk-ayer'));
+    });
   });
 }

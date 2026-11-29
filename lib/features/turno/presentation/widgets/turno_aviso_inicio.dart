@@ -101,6 +101,9 @@ class _TurnoAvisoInicioState extends State<TurnoAvisoInicio> {
                       Text(
                         vencido
                             ? 'Confirma tu salida'
+                            : dia < 1
+                            ? 'Turno desde el '
+                                  '${TurnoFechas.legible(t.ingresoFecha)}'
                             : 'En turno · día $dia de '
                                   '${TurnoReglas.duracion(t.ingresoFecha, t.egresoEstimado)}',
                         style: TextStyle(

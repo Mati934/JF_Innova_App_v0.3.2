@@ -94,8 +94,17 @@ class TicketDetailController extends ChangeNotifier {
       ticket = t;
       items = its;
       historial = hist;
-      pdfUrlInspeccion = t.inspeccionId != null
+      pdfUrlInspeccion = t.origen == TicketOrigen.ast
+          ? (t.astInformeId != null
+                ? await _repo.getPdfUrlAst(t.astInformeId!)
+                : null)
+          : t.inspeccionId != null
           ? await _repo.getPdfUrlInspeccion(t.inspeccionId!)
+          : null;
+      nombreContratista = t.contratistaId != null
+          ? (await _repo.getNombresContratistas([
+              t.contratistaId!,
+            ]))[t.contratistaId!]
           : null;
       nombresUsuarios = await _repo.getNombresUsuarios(ids);
       nombreCentro = t.centroId != null
@@ -114,6 +123,9 @@ class TicketDetailController extends ChangeNotifier {
       _safeNotify();
     }
   }
+
+  /// Servicio (contratista) del ticket, para identificar el hallazgo.
+  String? nombreContratista;
 
   String nombreDe(String? userId) {
     if (userId == null) return '—';

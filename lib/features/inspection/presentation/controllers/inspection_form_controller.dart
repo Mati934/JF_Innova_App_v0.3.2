@@ -20,6 +20,8 @@ import '../../domain/models/participante_model.dart';
 import '../../domain/models/formulario_item.dart';
 import '../../domain/repositories/inspection_repository.dart';
 import '../../data/repositories/local_inspection_repository.dart';
+import '../../data/repositories/local_observaciones_pendientes_repository.dart';
+import '../../../ast/domain/ast_hallazgo_vinculo.dart';
 import 'dart:async';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:jf_innova_app/shared/services/image_service.dart';
@@ -287,6 +289,11 @@ class InspectionFormController extends ChangeNotifier {
                   'id': itemId, // Usamos el UUID real
                   'file': file,
                   'observacion': f['descripcion'] ?? '',
+                  'repite_ticket_id': f['repite_ticket_id'],
+                  'repite_foto_id': f['repite_foto_id'],
+                  'vinculo_tipo': f['vinculo_tipo'],
+                  'repite_titulo': f['repite_titulo'],
+                  'repite_ref': f['repite_ref'],
                 });
             }
           }
@@ -299,6 +306,7 @@ class InspectionFormController extends ChangeNotifier {
         _completarRespuestasPorBuzo(p);
       }
       await _recuperarFotosVerificacionesDesdePendientes();
+      await _cargarObservacionesPendientes();
     } catch (e) {
       _errorMessage = "Error cargando: $e";
       debugPrint("❌ Error en _init: $e");
@@ -605,11 +613,138 @@ class InspectionFormController extends ChangeNotifier {
       fotosConObservacion[index]['observacion'] = texto;
       // Nota Senior: NO llamo notifyListeners() aquí. Si lo hago, cada letra
       // que el usuario escriba redibujará toda la vista, causando lag.
+      // Solo se avisa si cambia la sugerencia de vínculo.
+      _actualizarSugerenciaFoto(fotosConObservacion[index]);
     }
   }
 
   void eliminarFotoObservacion(String id) {
     fotosConObservacion.removeWhere((e) => e['id'] == id);
+    _sugerenciasFoto.remove(id);
+    notifyListeners();
+    _triggerAutoSave();
+  }
+
+  // --- Observaciones que se repiten (tickets de fotos con observación) ----
+
+  /// Observaciones pendientes de la misma embarcación y tipo de inspección
+  /// (con ticket abierto o de inspecciones propias aún sin ticket). Sin
+  /// embarcación no hay vínculo (como los NC).
+  List<ObservacionPendiente> observacionesPendientes = const [];
+  final Map<String, ObservacionPendiente> _sugerenciasFoto = {};
+
+  Future<void> _cargarObservacionesPendientes() async {
+    final emb = embarcacionId;
+    if (emb == null || emb.isEmpty) return;
+    try {
+      final lista = await LocalObservacionesPendientesRepository()
+          .getPendientes(
+            tipoActividad: tipoActividad,
+            embarcacionId: emb,
+            empresaId: UserSession().empresaId,
+            excluirActividadId: activityId,
+          );
+      lista.sort(
+        (a, b) =>
+            (b.fecha ?? DateTime(2000)).compareTo(a.fecha ?? DateTime(2000)),
+      );
+      observacionesPendientes = lista;
+      for (final f in fotosConObservacion) {
+        _actualizarSugerenciaFoto(f, notificar: false);
+      }
+    } catch (e) {
+      debugPrint('⚠️ No se pudieron cargar observaciones pendientes: $e');
+    }
+  }
+
+  String? _vinculoDe(Map<String, dynamic> f) =>
+      (f['repite_ticket_id'] ?? f['repite_foto_id'])?.toString();
+
+  /// Pendientes que aún no se usan en otra foto de esta inspección.
+  List<ObservacionPendiente> observacionesDisponibles({String? paraFotoId}) {
+    final usados = {
+      for (final f in fotosConObservacion)
+        if (f['id'] != paraFotoId && _vinculoDe(f) != null) _vinculoDe(f)!,
+    };
+    return observacionesPendientes
+        .where((p) => !usados.contains(p.hallazgoId))
+        .toList();
+  }
+
+  ObservacionPendiente? sugerenciaFoto(String id) => _sugerenciasFoto[id];
+
+  void _actualizarSugerenciaFoto(
+    Map<String, dynamic> f, {
+    bool notificar = true,
+  }) {
+    final id = f['id'].toString();
+    final antes = _sugerenciasFoto[id];
+    ObservacionPendiente? nueva;
+    if (_vinculoDe(f) == null &&
+        f['vinculo_tipo'] != AstVinculoTipo.descartado) {
+      nueva = AstVinculo.mejorCandidato<ObservacionPendiente>(
+        texto: f['observacion']?.toString() ?? '',
+        candidatos: observacionesDisponibles(paraFotoId: id),
+        textosDe: (p) => [p.titulo, ?p.tituloUltimo],
+        umbral: AstVinculo.umbralSugerencia,
+      )?.candidato;
+    }
+    if (nueva == null) {
+      _sugerenciasFoto.remove(id);
+    } else {
+      _sugerenciasFoto[id] = nueva;
+    }
+    if (notificar && antes?.hallazgoId != nueva?.hallazgoId) {
+      notifyListeners();
+    }
+  }
+
+  /// Vincula la foto [id] a la observación pendiente [p] (MANUAL o
+  /// SUGERENCIA). Si la foto no tiene texto, toma el de la anterior.
+  void vincularFotoObservacion(String id, ObservacionPendiente p, String tipo) {
+    final index = fotosConObservacion.indexWhere((e) => e['id'] == id);
+    if (index == -1) return;
+    final f = fotosConObservacion[index];
+    if ((f['observacion']?.toString().trim() ?? '').isEmpty) {
+      f['observacion'] = p.titulo;
+    }
+    f['repite_ticket_id'] = p.local ? null : p.ticketId;
+    f['repite_foto_id'] = p.local ? p.hallazgoId : null;
+    f['vinculo_tipo'] = tipo;
+    f['repite_titulo'] = p.tituloVisible;
+    f['repite_ref'] = [
+      p.referencia,
+      if (p.codigoTicket != null) p.codigoTicket!,
+    ].join(' · ');
+    _sugerenciasFoto.remove(id);
+    notifyListeners();
+    _triggerAutoSave();
+  }
+
+  void quitarVinculoFotoObservacion(String id) {
+    final index = fotosConObservacion.indexWhere((e) => e['id'] == id);
+    if (index == -1) return;
+    final f = fotosConObservacion[index];
+    for (final k in [
+      'repite_ticket_id',
+      'repite_foto_id',
+      'vinculo_tipo',
+      'repite_titulo',
+      'repite_ref',
+    ]) {
+      f[k] = null;
+    }
+    _actualizarSugerenciaFoto(f, notificar: false);
+    notifyListeners();
+    _triggerAutoSave();
+  }
+
+  /// "No es la misma": no se sugiere más y el sync no la vincula solo.
+  void descartarSugerenciaFoto(String id) {
+    final index = fotosConObservacion.indexWhere((e) => e['id'] == id);
+    if (index == -1) return;
+    fotosConObservacion[index]['vinculo_tipo'] = AstVinculoTipo.descartado;
+    _sugerenciasFoto.remove(id);
     notifyListeners();
     _triggerAutoSave();
   }
@@ -1229,6 +1364,11 @@ class InspectionFormController extends ChangeNotifier {
         'local_path': file.path,
         'descripcion': obs.isEmpty ? 'Fotografía anexa' : obs,
         'subido': 0,
+        'repite_ticket_id': fMap['repite_ticket_id'],
+        'repite_foto_id': fMap['repite_foto_id'],
+        'vinculo_tipo': fMap['vinculo_tipo'],
+        'repite_titulo': fMap['repite_titulo'],
+        'repite_ref': fMap['repite_ref'],
       });
     }
 

@@ -9,6 +9,11 @@ import 'cierre_turno_screen.dart';
 const Color kTurnoColor = Color(0xFF00695C);
 const Color _kVencido = Color(0xFFB26A00);
 
+/// Cierre de turno con PDF: oculto en la versión que se publica (2026-11-29,
+/// sigue en pruebas). Poner en true para volver a mostrarlo en "Opciones del
+/// turno" y en "Mis turnos". El sync del cierre sigue igual.
+const bool kCierreTurnoVisible = false;
+
 /// Tarjeta "Turno" de Inicio: turno activo (o botón para registrar el
 /// ingreso) y "Mis turnos". Plan: docs/planificacion/02_en_progreso/PLAN_TURNO.md
 class TurnoModuleScreen extends StatefulWidget {
@@ -107,14 +112,16 @@ class _TurnoModuleScreenState extends State<TurnoModuleScreen> {
                     ),
                   ),
                 ),
-                _Accion(
-                  icono: Icons.assignment_turned_in_outlined,
-                  titulo: 'Cierre de turno',
-                  detalle: 'Prepara el informe de cierre y su PDF',
-                  color: kTurnoColor,
-                  onTap: () => Navigator.pop(ctx, 'cierre'),
-                ),
-                const SizedBox(height: 8),
+                if (kCierreTurnoVisible) ...[
+                  _Accion(
+                    icono: Icons.assignment_turned_in_outlined,
+                    titulo: 'Cierre de turno',
+                    detalle: 'Prepara el informe de cierre y su PDF',
+                    color: kTurnoColor,
+                    onTap: () => Navigator.pop(ctx, 'cierre'),
+                  ),
+                  const SizedBox(height: 8),
+                ],
                 _Accion(
                   icono: Icons.edit_calendar_outlined,
                   titulo: 'Editar turno',
@@ -452,6 +459,8 @@ class _CabeceraActivo extends StatelessWidget {
     final faltan = TurnoFechas.entre(hoy, turno.egresoEstimado);
     final resumen = vencido
         ? 'Tu turno terminaba el ${TurnoFechas.legible(turno.egresoEstimado)}'
+        : dia < 1
+        ? 'Empieza el ${TurnoFechas.legible(turno.ingresoFecha)}'
         : faltan == 0
         ? 'Hoy es tu último día'
         : faltan == 1
@@ -494,7 +503,7 @@ class _CabeceraActivo extends StatelessWidget {
           const SizedBox(height: 6),
           Text.rich(
             TextSpan(
-              text: 'Día $dia',
+              text: dia < 1 ? 'Por empezar' : 'Día $dia',
               style: const TextStyle(
                 color: Colors.white,
                 fontSize: 36,
@@ -503,7 +512,7 @@ class _CabeceraActivo extends StatelessWidget {
               ),
               children: [
                 TextSpan(
-                  text: ' de $total',
+                  text: dia < 1 ? ' · $total días' : ' de $total',
                   style: TextStyle(
                     color: Colors.white.withValues(alpha: 0.75),
                     fontSize: 20,
@@ -1047,7 +1056,8 @@ class _FilaCerrado extends StatelessWidget {
               ],
             ),
           ),
-          _PieCierre(cierre: cierre, onCierre: onCierre, onVerPdf: onVerPdf),
+          if (kCierreTurnoVisible)
+            _PieCierre(cierre: cierre, onCierre: onCierre, onVerPdf: onVerPdf),
         ],
       ),
     );
@@ -1213,23 +1223,22 @@ class _FormularioIngresoState extends State<_FormularioIngreso> {
   bool get _egresoAutomatico =>
       TurnoFechas.entre(TurnoReglas.egresoEstimado(_fecha), _egreso) == 0;
 
+  /// Rango amplio de los selectores: el auditor puede elegir cualquier día
+  /// (2026-11-29). Solo la salida no puede ser antes del ingreso.
+  static const _diasRango = 730;
+
   Future<void> _elegirIngreso() async {
-    final min = _c.ingresoMinimo;
     final hoy = _c.hoy;
     final picked = await showDatePicker(
       context: context,
-      // Si el turno anterior cerró hoy, min = mañana: el picker queda en hoy
-      // (el form ya muestra el error y no deja guardar).
-      initialDate: _fecha.isBefore(min)
-          ? (min.isAfter(hoy) ? hoy : min)
-          : (_fecha.isAfter(hoy) ? hoy : _fecha),
-      firstDate: min.isAfter(hoy) ? hoy : min,
-      lastDate: hoy,
+      initialDate: _fecha,
+      firstDate: TurnoFechas.sumar(hoy, -_diasRango),
+      lastDate: TurnoFechas.sumar(hoy, _diasRango),
       helpText: 'Fecha de ingreso',
     );
     if (picked == null) return;
     // La salida se mueve con el ingreso y conserva el largo elegido.
-    final dias = _dias;
+    final dias = _dias < 1 ? TurnoReglas.diasTurno : _dias;
     setState(() {
       _fecha = TurnoFechas.dia(picked);
       _egreso = TurnoFechas.sumar(_fecha, dias - 1);
@@ -1237,12 +1246,11 @@ class _FormularioIngresoState extends State<_FormularioIngreso> {
   }
 
   Future<void> _elegirEgreso() async {
-    final max = TurnoReglas.egresoEstimado(_fecha);
     final picked = await showDatePicker(
       context: context,
-      initialDate: _egreso.isAfter(max) ? max : _egreso,
+      initialDate: _egreso.isBefore(_fecha) ? _fecha : _egreso,
       firstDate: _fecha,
-      lastDate: max,
+      lastDate: TurnoFechas.sumar(_fecha, _diasRango),
       helpText: 'Salida estimada',
     );
     if (picked != null) setState(() => _egreso = TurnoFechas.dia(picked));
@@ -1252,9 +1260,8 @@ class _FormularioIngresoState extends State<_FormularioIngreso> {
   Widget build(BuildContext context) {
     final hoy = _c.hoy;
     final editando = widget.editar != null;
-    final error =
-        _c.validarFechaIngreso(_fecha, editando: widget.editar) ??
-        TurnoReglas.validarEgresoEstimado(_fecha, _egreso);
+    final error = TurnoReglas.validarEgresoEstimado(_fecha, _egreso);
+    final aviso = _c.avisoFechaIngreso(_fecha, editando: widget.editar);
     final puede = error == null && _areaId != null;
 
     return SafeArea(
@@ -1335,6 +1342,31 @@ class _FormularioIngresoState extends State<_FormularioIngreso> {
                 ],
                 onChanged: (v) => setState(() => _centroId = v),
               ),
+              if (error == null && aviso != null) ...[
+                const SizedBox(height: 16),
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: _kVencido.withValues(alpha: 0.08),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.info_outline, color: _kVencido),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          '$aviso Puedes guardarlo igual.',
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w600,
+                            color: _kVencido,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
               if (error != null) ...[
                 const SizedBox(height: 16),
                 Container(
@@ -1478,9 +1510,11 @@ class _RangoTurno extends StatelessWidget {
                   color: kTurnoColor,
                 ),
                 Text(
-                  automatico
+                  automatico || dias == TurnoReglas.diasTurno
                       ? 'Turno de $dias días'
-                      : 'Turno corto de $dias ${dias == 1 ? 'día' : 'días'}',
+                      : dias < TurnoReglas.diasTurno
+                      ? 'Turno corto de $dias ${dias == 1 ? 'día' : 'días'}'
+                      : 'Turno largo de $dias días',
                   style: const TextStyle(
                     fontWeight: FontWeight.w700,
                     color: kTurnoColor,
@@ -1650,7 +1684,12 @@ class _DialogoSalidaState extends State<_DialogoSalida> {
       context: context,
       initialDate: _fecha,
       firstDate: widget.turno.ingresoFecha,
-      lastDate: widget.hoy,
+      lastDate: TurnoFechas.sumar(
+        widget.turno.ingresoFecha.isAfter(widget.hoy)
+            ? widget.turno.ingresoFecha
+            : widget.hoy,
+        365,
+      ),
       helpText: 'Fecha de salida',
     );
     if (picked != null) setState(() => _fecha = TurnoFechas.dia(picked));

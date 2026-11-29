@@ -22,6 +22,20 @@ class AstHallazgo {
   /// Ruta local de la foto de evidencia (puede ser null).
   String? fotoPath;
 
+  /// `ast_hallazgos.id` del hallazgo pendiente que este repite (mismo
+  /// hallazgo, otro día): así se suma al mismo ticket. Ver
+  /// `ast_hallazgo_vinculo.dart`.
+  String? repiteHallazgoId;
+
+  /// Cómo se vinculó (`AstVinculoTipo`), o `DESCARTADO` si el auditor dijo
+  /// que no es el mismo.
+  String? vinculoTipo;
+
+  /// Solo local, para mostrar el vínculo sin internet: título y
+  /// "AST-2026-0655 · 29 oct" del hallazgo que repite.
+  String? repiteTitulo;
+  String? repiteRef;
+
   AstHallazgo({
     required this.id,
     required this.informeId,
@@ -29,6 +43,10 @@ class AstHallazgo {
     this.titulo = '',
     this.detalle = '',
     this.fotoPath,
+    this.repiteHallazgoId,
+    this.vinculoTipo,
+    this.repiteTitulo,
+    this.repiteRef,
   });
 
   Map<String, dynamic> toMap() => {
@@ -38,6 +56,10 @@ class AstHallazgo {
     'titulo': titulo,
     'detalle': detalle,
     'foto_path': fotoPath,
+    'repite_hallazgo_id': repiteHallazgoId,
+    'vinculo_tipo': vinculoTipo,
+    'repite_titulo': repiteTitulo,
+    'repite_ref': repiteRef,
   };
 
   factory AstHallazgo.fromMap(Map<String, dynamic> m) => AstHallazgo(
@@ -47,6 +69,10 @@ class AstHallazgo {
     titulo: (m['titulo'] ?? '') as String,
     detalle: (m['detalle'] ?? '') as String,
     fotoPath: m['foto_path'] as String?,
+    repiteHallazgoId: m['repite_hallazgo_id'] as String?,
+    vinculoTipo: m['vinculo_tipo'] as String?,
+    repiteTitulo: m['repite_titulo'] as String?,
+    repiteRef: m['repite_ref'] as String?,
   );
 }
 

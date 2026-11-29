@@ -2,12 +2,14 @@
 //
 // Reglas verificadas:
 // 1. Salida estimada = ingreso + 13 (14 días), también cruzando mes y año.
-// 2. Ingreso: no futuro, máximo 13 días atrás y después de la salida anterior.
-// 3. Salida: entre el ingreso y hoy; se propone hoy, o la estimada si ya pasó.
+// 2. Ingreso: cualquier día (desde 2026-11-29); solo avisa si es futuro o se
+//    cruza con el turno anterior.
+// 3. Salida: cualquier día desde el ingreso; se propone hoy, o la estimada si
+//    ya pasó.
 // 4. Vencido: activo y hoy después de la salida estimada.
 // 5. Diferencia con la estimada y días reales.
 // 6. Controlador: un solo activo, editar recalcula la estimada (o la
-//    acorta si el auditor la ajusta, máximo 14 días), confirmar
+//    la mueve el auditor a cualquier día), confirmar
 //    salida cierra (con fecha atrás) y el turno pasa a "Mis turnos" con
 //    área y centro; eliminar es soft delete pendiente de subir.
 // 7. Payloads de Supabase: sin columnas locales y booleanos reales.
@@ -99,34 +101,24 @@ void main() {
       expect(TurnoReglas.vencido(cerrado, d(2026, 12, 20)), isFalse);
     });
 
-    test(
-      'ingreso: no futuro, máximo 13 días atrás, tras la salida anterior',
-      () {
-        final hoy = d(2026, 11, 24);
-        expect(TurnoReglas.validarIngreso(hoy, hoy), isNull);
-        expect(TurnoReglas.validarIngreso(d(2026, 11, 11), hoy), isNull);
-        expect(TurnoReglas.validarIngreso(d(2026, 11, 10), hoy), isNotNull);
-        expect(TurnoReglas.validarIngreso(d(2026, 11, 25), hoy), isNotNull);
-        final salida = d(2026, 11, 20);
-        expect(
-          TurnoReglas.validarIngreso(salida, hoy, ultimaSalida: salida),
-          isNotNull,
-        );
-        expect(
-          TurnoReglas.validarIngreso(
-            d(2026, 11, 21),
-            hoy,
-            ultimaSalida: salida,
-          ),
-          isNull,
-        );
-        expect(TurnoReglas.ingresoMinimo(hoy), d(2026, 11, 11));
-        expect(
-          TurnoReglas.ingresoMinimo(hoy, ultimaSalida: salida),
-          d(2026, 11, 21),
-        );
-      },
-    );
+    test('ingreso: cualquier día; solo avisa (no bloquea)', () {
+      final hoy = d(2026, 11, 24);
+      expect(TurnoReglas.avisoIngreso(hoy, hoy), isNull);
+      // Más de 13 días atrás ya no bloquea ni avisa.
+      expect(TurnoReglas.avisoIngreso(d(2026, 10, 1), hoy), isNull);
+      // Futuro: aviso.
+      expect(TurnoReglas.avisoIngreso(d(2026, 11, 25), hoy), isNotNull);
+      // Cruce con el turno anterior: aviso.
+      final salida = d(2026, 11, 20);
+      expect(
+        TurnoReglas.avisoIngreso(salida, hoy, ultimaSalida: salida),
+        isNotNull,
+      );
+      expect(
+        TurnoReglas.avisoIngreso(d(2026, 11, 21), hoy, ultimaSalida: salida),
+        isNull,
+      );
+    });
 
     test('salida: propuesta y límites', () {
       final t = turno(ingreso: d(2026, 11, 24));
@@ -137,7 +129,11 @@ void main() {
       expect(TurnoReglas.validarSalida(d(2026, 12, 8), t, hoy), isNull);
       expect(TurnoReglas.validarSalida(d(2026, 11, 24), t, hoy), isNull);
       expect(TurnoReglas.validarSalida(d(2026, 11, 23), t, hoy), isNotNull);
-      expect(TurnoReglas.validarSalida(d(2026, 12, 10), t, hoy), isNotNull);
+      // Desde 2026-11-29 la salida puede ser cualquier día desde el ingreso.
+      expect(TurnoReglas.validarSalida(d(2026, 12, 10), t, hoy), isNull);
+      // Ingreso futuro: se propone el día de ingreso.
+      final futuro = turno(ingreso: d(2026, 12, 20));
+      expect(TurnoReglas.salidaPropuesta(futuro, hoy), d(2026, 12, 20));
     });
 
     test('días reales y diferencia con la estimada', () {
@@ -158,13 +154,14 @@ void main() {
       expect(t.toRow()['ingreso_fecha'], '2026-11-24');
     });
 
-    test('salida estimada ajustable: entre el ingreso y 14 días', () {
+    test('salida estimada ajustable: cualquier día desde el ingreso', () {
       final ing = d(2026, 11, 24);
       expect(TurnoReglas.duracion(ing, d(2026, 12, 7)), 14);
       expect(TurnoReglas.duracion(ing, ing), 1);
       expect(TurnoReglas.validarEgresoEstimado(ing, ing), isNull);
       expect(TurnoReglas.validarEgresoEstimado(ing, d(2026, 12, 7)), isNull);
-      expect(TurnoReglas.validarEgresoEstimado(ing, d(2026, 12, 8)), isNotNull);
+      expect(TurnoReglas.validarEgresoEstimado(ing, d(2026, 12, 8)), isNull);
+      expect(TurnoReglas.validarEgresoEstimado(ing, d(2027, 2, 1)), isNull);
       expect(
         TurnoReglas.validarEgresoEstimado(ing, d(2026, 11, 23)),
         isNotNull,
@@ -231,7 +228,7 @@ void main() {
       expect(c.activo?.ingresoFecha, d(2026, 11, 22));
       expect(c.activo?.egresoEstimado, d(2026, 12, 5));
 
-      // Turno extra más corto: la salida se puede acortar; más de 14, no.
+      // Turno extra más corto o más largo: la salida se mueve libre.
       expect(
         await c.editarIngreso(
           DatosIngreso(
@@ -248,7 +245,19 @@ void main() {
           DatosIngreso(
             fecha: d(2026, 11, 22),
             areaId: 'tt-a1',
-            egresoEstimado: d(2026, 12, 6),
+            egresoEstimado: d(2026, 12, 20),
+          ),
+        ),
+        isNull,
+      );
+      expect(c.activo?.egresoEstimado, d(2026, 12, 20));
+      // Salida antes del ingreso: no.
+      expect(
+        await c.editarIngreso(
+          DatosIngreso(
+            fecha: d(2026, 11, 22),
+            areaId: 'tt-a1',
+            egresoEstimado: d(2026, 11, 21),
           ),
         ),
         isNotNull,
@@ -277,13 +286,9 @@ void main() {
       expect(cerrado.egresoRegistradoAt, isNotNull);
       expect(c.ultimaSalida, d(2026, 12, 5));
 
-      // El turno siguiente no puede empezar el mismo día de la salida.
-      expect(
-        await c.registrarIngreso(
-          DatosIngreso(fecha: d(2026, 12, 5), areaId: 'tt-a1'),
-        ),
-        isNotNull,
-      );
+      // El turno siguiente puede empezar el mismo día de la salida: solo
+      // se avisa del cruce, no se bloquea.
+      expect(c.avisoFechaIngreso(d(2026, 12, 5)), isNotNull);
       // Preselección del último turno.
       expect(c.ultimaUbicacion.areaId, 'tt-a1');
       expect(syncs, greaterThan(0));
@@ -306,12 +311,12 @@ void main() {
           isNull,
         );
         expect(c.activo?.centroId, 'tt-c1');
-        // Cambiar la fecha a otra igual de vieja sí se rechaza.
+        // Cambiar la fecha a otra igual de vieja también se puede.
         expect(
           await c.editarIngreso(
             DatosIngreso(fecha: d(2026, 11, 25), areaId: 'tt-a1'),
           ),
-          isNotNull,
+          isNull,
         );
       },
     );
@@ -344,7 +349,7 @@ void main() {
 
   group('Pantalla', () {
     // Reloj que se puede adelantar después de registrar (un turno vencido
-    // no se puede registrar de una vez: el ingreso es de máximo 13 días atrás).
+    // se prueba avanzando el reloj después de registrarlo).
     late DateTime reloj;
 
     Future<TurnoController> preparar(

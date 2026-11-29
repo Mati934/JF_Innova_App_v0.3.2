@@ -1,6 +1,6 @@
 # Decisiones de diseño
 
-> Última revisión: 2026-10-29. Una decisión por archivo. Las fechas son las del
+> Última revisión: 2026-11-29. Una decisión por archivo. Las fechas son las del
 > primer registro encontrado (commit, script o documento).
 
 | Decisión | Estado | Fecha |
@@ -13,6 +13,8 @@
 | [Módulos habilitados por empresa, no tablas por empresa](modulo-por-empresa-no-tabla.md) | Vigente | 2026-04-17 |
 | [Controller por pantalla, sin estado global](controller-por-pantalla.md) | Vigente | 2026-01-13 |
 | [Tickets: hallazgo único y unidad = observación](tickets-hallazgo-unico.md) | Vigente | 2026-09-03 |
+| [Tickets AST: un ticket por hallazgo real, vinculado por el auditor](tickets-ast-vinculo-hallazgo.md) | Vigente | 2026-11-29 |
+| [Fotos con observación: continuidad entre inspecciones](tickets-fotos-observacion-vinculo.md) | Vigente | 2026-11-29 |
 | [Correo preparado, envío manual por el usuario](correo-envio-manual.md) | Vigente | 2026-06-22 |
 | [Motor de checklists configurables en paralelo](motor-checklists-en-paralelo.md) | Vigente | 2026-09-02 |
 | [Actividades formativas sin nómina y con HH del relator](formativas-sin-nomina.md) | Vigente | 2026-10 |

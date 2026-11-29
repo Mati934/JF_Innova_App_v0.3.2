@@ -5,6 +5,7 @@ import 'package:uuid/uuid.dart';
 
 import '../../domain/models/ticket_model.dart';
 import '../../domain/models/ticket_item_model.dart';
+import 'ticket_fotos_observacion_repository.dart';
 import '../../domain/models/ticket_historial_entry.dart';
 import '../../domain/models/ticket_notificacion_model.dart';
 import '../../domain/ticket_catalog_filter.dart';
@@ -216,6 +217,21 @@ class TicketRepository {
   Future<Map<String, String>> getNombresEmbarcaciones(List<String> ids) =>
       _resolverNombres('embarcaciones', ids);
 
+  /// Resuelve nombres de contratistas (servicios) en lote.
+  Future<Map<String, String>> getNombresContratistas(List<String> ids) =>
+      _resolverNombres('contratistas', ids);
+
+  /// URL del PDF de un AST (tickets de origen AST).
+  Future<String?> getPdfUrlAst(String astInformeId) async {
+    final row = await _client
+        .from('ast_informes')
+        .select('pdf_url')
+        .eq('id', astInformeId)
+        .maybeSingle();
+    final url = row?['pdf_url'] as String?;
+    return (url == null || url.isEmpty) ? null : url;
+  }
+
   /// Catálogo de áreas que tienen al menos un ticket vigente (no eliminado).
   Future<List<Map<String, dynamic>>> getCatalogoAreas() =>
       _catalogoConTickets('areas', 'area_id');
@@ -320,7 +336,7 @@ class TicketRepository {
         .from('ticket_items')
         .select(
           'ticket_id, numero_pregunta, categoria, origen_item, subsanado, '
-          'orden, pregunta, descripcion',
+          'orden, pregunta, descripcion, foto_original_url',
         )
         .inFilter('ticket_id', unicos);
 
@@ -369,6 +385,7 @@ class TicketRepository {
             TicketItemOrigen.respuestaInspeccion.value,
         pregunta: first['pregunta']?.toString(),
         descripcion: first['descripcion']?.toString(),
+        fotoUrl: first['foto_original_url']?.toString(),
       );
     }
 
@@ -620,6 +637,9 @@ class TicketRepository {
     // reprocesaba la inspección en cada sincronización, consumiendo
     // correlativo en cada intento (incidente 2026-08-21: salto
     // TCK-2026-0001 -> TCK-2026-0005 con actividades nunca marcadas).
+    // Sin embarcación tampoco se procesan las fotos (no hay contexto para la
+    // continuidad): la inspección queda pendiente entera, como los NC.
+    if (resultado.omitidaPorFaltaEmbarcacion) return resultado;
     try {
       return await _agregarTicketFotosConObservacion(
         resultado: resultado,
@@ -628,7 +648,10 @@ class TicketRepository {
         generadoPorId: generadoPorId,
         fechaLimite: fechaLimite,
       );
-    } catch (e) {
+    } on PostgrestException catch (e) {
+      // Error de la base (permanente): se omite para no reintentar en cada
+      // sync. Uno de red (otra excepción) sí sube y el sync reintenta; el
+      // proceso es idempotente (no duplica tickets ni ítems).
       debugPrint(
         '⚠️ Tickets NC procesados, pero falló el ticket de fotos con '
         'observación para $inspeccionId (se omite solo ese ticket): $e',
@@ -1108,6 +1131,8 @@ class TicketRepository {
     );
   }
 
+  /// Tickets de fotos con observación, con continuidad entre inspecciones
+  /// (2026-11-29): ver [TicketFotosObservacionRepository].
   Future<TicketGeneracionResultado> _agregarTicketFotosConObservacion({
     required TicketGeneracionResultado resultado,
     required String inspeccionId,
@@ -1115,134 +1140,18 @@ class TicketRepository {
     required String generadoPorId,
     DateTime? fechaLimite,
   }) async {
-    final fotos = await _client
-        .from('registro_fotografico')
-        .select('id, foto_url, descripcion, inspeccion_respuesta_id')
-        .eq('actividad_id', inspeccionId);
-    final fotosConObservacion = (fotos as List)
-        .cast<Map<String, dynamic>>()
-        .where((foto) {
-          return foto['inspeccion_respuesta_id'] == null &&
-              TicketReglas.esObservacionFotoReal(
-                foto['descripcion'] as String?,
-              );
-        })
-        .toList(growable: false);
-
-    if (fotosConObservacion.isEmpty) return resultado;
-
-    final porObservacion = <String, List<Map<String, dynamic>>>{};
-    for (final foto in fotosConObservacion) {
-      final observacion = (foto['descripcion'] as String).trim();
-      final clave = observacion.toLowerCase();
-      porObservacion.putIfAbsent(clave, () => []).add(foto);
-    }
-
-    final existentes = await _client
-        .from('tickets')
-        .select()
-        .eq('inspeccion_id', inspeccionId)
-        .eq('origen', TicketOrigen.inspeccion.value)
-        .eq('eliminado', false)
-        .contains('campos_extra_json', {
-          'automatico_tipo': 'FOTOS_OBSERVACION',
-        });
-    final existentesPorClave = <String, TicketModel>{};
-    for (final row in (existentes as List)) {
-      final ticket = TicketModel.fromMap(row as Map<String, dynamic>);
-      final clave = ticket.camposExtra['observacion_foto_key']?.toString();
-      if (clave != null && clave.isNotEmpty) existentesPorClave[clave] = ticket;
-    }
-
-    final actividad = await _client
-        .from('actividades')
-        .select('tipo_actividad, numero_informe, centro_id, embarcacion_id')
-        .eq('id', inspeccionId)
-        .single();
-    final centroId = actividad['centro_id'] as String?;
-    final embarcacionId = actividad['embarcacion_id'] as String?;
-
-    String? areaId;
-    if (centroId != null) {
-      final centro = await _client
-          .from('centros')
-          .select('area_id')
-          .eq('id', centroId)
-          .maybeSingle();
-      areaId = centro?['area_id'] as String?;
-    }
-
-    String? contratistaId;
-    if (embarcacionId != null) {
-      final embarcacion = await _client
-          .from('embarcaciones')
-          .select('contratista_id')
-          .eq('id', embarcacionId)
-          .maybeSingle();
-      contratistaId = embarcacion?['contratista_id'] as String?;
-    }
-
-    final creados = <TicketModel>[];
-    final reutilizados = [...resultado.reutilizados];
-    final numeroInforme = actividad['numero_informe']?.toString();
-    for (final entry in porObservacion.entries) {
-      final existente = existentesPorClave[entry.key];
-      if (existente != null) {
-        reutilizados.add(existente);
-        continue;
-      }
-
-      final ticket = TicketModel(
-        id: _uuid.v4(),
-        empresaId: empresaId,
-        origen: TicketOrigen.inspeccion,
-        tipoTicket: TicketTipo.revisionObservaciones,
-        inspeccionId: inspeccionId,
-        tipoInspeccion: actividad['tipo_actividad'] as String?,
-        numeroInforme: numeroInforme,
-        areaId: areaId,
-        centroId: centroId,
-        embarcacionId: embarcacionId,
-        contratistaId: contratistaId,
-        generadoPorId: generadoPorId,
-        fechaLimite: fechaLimite,
-        camposExtra: {
-          'automatico_tipo': 'FOTOS_OBSERVACION',
-          'observacion_foto_key': entry.key,
-        },
-      );
-      await _client.from('tickets').insert(ticket.toInsertMap());
-      try {
-        final foto = entry.value.first;
-        await _client
-            .from('ticket_items')
-            .insert(
-              TicketItemModel(
-                id: _uuid.v4(),
-                ticketId: ticket.id,
-                origenItem: TicketItemOrigen.fotoObservacion,
-                referenciaId: foto['id'] as String?,
-                descripcion: (foto['descripcion'] as String).trim(),
-                fotoOriginalUrl: foto['foto_url'] as String?,
-                orden: 0,
-              ).toInsertMap(),
-            );
-      } catch (e) {
-        try {
-          await _client.from('tickets').delete().eq('id', ticket.id);
-        } catch (rollbackError) {
-          debugPrint(
-            '⚠️ Rollback de ticket de foto ${ticket.id} falló: $rollbackError',
-          );
-        }
-        rethrow;
-      }
-      creados.add(await getTicketById(ticket.id) ?? ticket);
-    }
-
+    final r = await TicketFotosObservacionRepository(client: _client).procesar(
+      inspeccionId: inspeccionId,
+      empresaId: empresaId,
+      generadoPorId: generadoPorId,
+      fechaLimite: fechaLimite,
+    );
+    // Sin fotos con observación, el resultado NC queda intacto (incluida la
+    // marca "sin embarcación", que deja la inspección para reprocesar).
+    if (r.creados.isEmpty && r.reutilizados.isEmpty) return resultado;
     return TicketGeneracionResultado(
-      creados: [...resultado.creados, ...creados],
-      reutilizados: reutilizados,
+      creados: [...resultado.creados, ...r.creados],
+      reutilizados: [...resultado.reutilizados, ...r.reutilizados],
       respuestasNcProcesadas: resultado.respuestasNcProcesadas,
     );
   }

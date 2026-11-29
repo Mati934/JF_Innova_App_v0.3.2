@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:sqflite/sqflite.dart';
 
 import '../../../../core/database/database_helper.dart';
+import '../../domain/ast_hallazgo_vinculo.dart';
 import '../../domain/models/ast_models.dart';
 
 /// Repositorio local (SQLite) del módulo AST. Maneja la persistencia offline
@@ -100,6 +101,126 @@ class LocalAstRepository {
       where: 'id = ?',
       whereArgs: [informeId],
     );
+  }
+
+  // --- Hallazgos pendientes para "Repetir hallazgo pendiente" ---------------
+
+  /// Días hacia atrás en que se ofrecen hallazgos de AST propios que aún no
+  /// tienen ticket (hechos offline o sin sincronizar).
+  static const diasHallazgosLocales = 45;
+
+  /// Hallazgos que el auditor puede marcar como "el mismo" en un AST del
+  /// servicio [contratistaId]: los de tickets AST abiertos (caché que baja el
+  /// sync) y los de sus AST finalizados en este teléfono que aún no tienen
+  /// ticket. Nunca los del propio informe [excluirInformeId].
+  Future<List<AstHallazgoAbierto>> getHallazgosAbiertos({
+    required String contratistaId,
+    String? empresaId,
+    String? excluirInformeId,
+    DateTime? ahora,
+  }) async {
+    final db = await _db.database;
+    final cache = await db.query(
+      'ast_hallazgos_abiertos',
+      where: empresaId == null
+          ? 'contratista_id = ?'
+          : 'contratista_id = ? AND empresa_id = ?',
+      whereArgs: [contratistaId, ?empresaId],
+    );
+
+    final conTicket = <String>{};
+    final out = <AstHallazgoAbierto>[];
+    for (final r in cache) {
+      conTicket.add(r['hallazgo_id'] as String);
+      final ids = r['ids_ocurrencias'] as String?;
+      if (ids != null && ids.isNotEmpty) {
+        try {
+          conTicket.addAll((jsonDecode(ids) as List).map((e) => e.toString()));
+        } catch (_) {}
+      }
+      if (r['estado'] == 'CERRADO') continue;
+      out.add(
+        AstHallazgoAbierto(
+          hallazgoId: r['hallazgo_id'] as String,
+          ticketId: r['ticket_id'] as String?,
+          codigoTicket: r['codigo_ticket'] as String?,
+          contratistaId: r['contratista_id'] as String?,
+          embarcacionId: r['embarcacion_id'] as String?,
+          titulo: (r['titulo'] as String?) ?? '',
+          detalle: (r['detalle'] as String?) ?? '',
+          tituloUltimo: r['titulo_ultimo'] as String?,
+          fotoUrl: r['foto_url'] as String?,
+          correlativo: r['ultimo_correlativo'] as String?,
+          fecha: DateTime.tryParse(r['ultima_fecha']?.toString() ?? ''),
+          ocurrencias: (r['ocurrencias'] as int?) ?? 1,
+        ),
+      );
+    }
+
+    final desde = (ahora ?? DateTime.now()).subtract(
+      const Duration(days: diasHallazgosLocales),
+    );
+    final locales = await db.rawQuery(
+      '''
+      SELECT h.id, h.titulo, h.detalle, h.foto_path, i.id AS informe_id,
+             i.correlativo, i.fecha_realizacion, i.contratista_id,
+             i.embarcacion_id
+        FROM ast_hallazgos_pendientes h
+        JOIN ast_informes_pendientes i ON i.id = h.informe_id
+       WHERE i.eliminado = 0
+         AND i.estado_final = 'En Seguimiento'
+         AND i.contratista_id = ?
+         AND i.id <> ?
+         AND i.fecha_realizacion >= ?
+         AND h.repite_hallazgo_id IS NULL
+       ORDER BY i.fecha_realizacion DESC, h.numero ASC
+    ''',
+      [contratistaId, excluirInformeId ?? '', desde.toIso8601String()],
+    );
+    for (final r in locales) {
+      final id = r['id'] as String;
+      if (conTicket.contains(id)) continue;
+      final titulo = (r['titulo'] as String?) ?? '';
+      final detalle = (r['detalle'] as String?) ?? '';
+      if (AstVinculo.esVacio(titulo, detalle)) continue;
+      out.add(
+        AstHallazgoAbierto(
+          hallazgoId: id,
+          contratistaId: r['contratista_id'] as String?,
+          embarcacionId: r['embarcacion_id'] as String?,
+          titulo: titulo,
+          detalle: detalle,
+          fotoUrl: r['foto_path'] as String?,
+          correlativo: r['correlativo'] as String?,
+          fecha: DateTime.tryParse(r['fecha_realizacion']?.toString() ?? ''),
+          local: true,
+        ),
+      );
+    }
+    return out;
+  }
+
+  /// Reemplaza la caché de hallazgos AST con ticket de [empresaId]. No se
+  /// llama con una descarga fallida (así la caché anterior sigue sirviendo).
+  Future<void> guardarCacheAbiertos(
+    String empresaId,
+    List<Map<String, dynamic>> filas,
+  ) async {
+    final db = await _db.database;
+    await db.transaction((txn) async {
+      await txn.delete(
+        'ast_hallazgos_abiertos',
+        where: 'empresa_id = ?',
+        whereArgs: [empresaId],
+      );
+      for (final f in filas) {
+        await txn.insert(
+          'ast_hallazgos_abiertos',
+          f,
+          conflictAlgorithm: ConflictAlgorithm.replace,
+        );
+      }
+    });
   }
 
   // --- Mappers --------------------------------------------------------------

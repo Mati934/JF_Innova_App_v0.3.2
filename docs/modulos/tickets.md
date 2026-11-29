@@ -2,7 +2,7 @@
 
 > **Para qué es:** Ficha del módulo Tickets: qué hace hoy, reglas de negocio, tablas, pantallas y pendientes.
 
-> Clave: `TICKETS` · Estado: en producción · Solo online · Última revisión: 2026-11-23
+> Clave: `TICKETS` · Estado: en producción · Solo online · Última revisión: 2026-11-29
 > Empresas con el módulo (2026-10-22): AquaChile, JF Innova, Servimaf.
 > Detalle: [ACTUALIZACION_TICKETS_2026-09-03.md](../planificacion/01_realizados/ACTUALIZACION_TICKETS_2026-09-03.md).
 
@@ -14,7 +14,7 @@ corrección (subsanación) y un administrador aprueba o rechaza.
 
 ## Tipos y origen
 
-- Origen `INSPECCION` (automático) o `SOLICITUD` (manual).
+- Origen `INSPECCION` (automático), `AST` (automático desde hallazgos AST, 2026-11-29) o `SOLICITUD` (manual).
 - Tipo `REVISION_OBSERVACIONES` o `SOLICITUD`.
 
 ## Ciclo de vida
@@ -38,9 +38,21 @@ stateDiagram-v2
 - **Hallazgo único**: el mismo NC (empresa + tipo de inspección + pregunta +
   embarcación) mientras esté abierto reutiliza hallazgo y ticket, y suma una
   ocurrencia. Otra embarcación = otro contexto.
+- **Fotos con observación con continuidad** (2026-11-29): si la observación repite una pendiente de una
+  inspección anterior (mismo tipo de inspección y embarcación), se suma como ítem al mismo ticket (reabre si
+  estaba cerrado) en vez de crear otro. Igual que en AST: el auditor vincula, la app sugiere si escribe algo
+  parecido y el sync vincula solo si el texto es casi idéntico. El sync procesa las inspecciones en orden de
+  fecha. Desde 2026-11-29 una inspección **sin embarcación** tampoco genera tickets de fotos (antes sí): queda
+  pendiente entera hasta que se le asigne embarcación, como los NC. Detalle: [decisión](../decisiones/tickets-fotos-observacion-vinculo.md).
 - **Fotos con observación**: la unidad es la observación escrita. Varias fotos con
   la misma observación = un ítem. Fotos generales, anexos, verificaciones y fotos
   de pregunta no generan tickets.
+- **Hallazgos AST** (2026-11-29): cada hallazgo de un AST finalizado (desde 2026-08-31, con Tickets habilitado)
+  genera un ticket con un ítem `AST_HALLAZGO`. Si el hallazgo **repite** uno pendiente, se suma como
+  ocurrencia al mismo ticket (si estaba cerrado, se reabre). El vínculo lo marca el auditor en el AST, la app
+  se lo sugiere si escribe algo muy parecido y, si se le olvida, el sync lo vincula solo con título casi
+  idéntico del mismo servicio y embarcación. Detalle: [decisión](../decisiones/tickets-ast-vinculo-hallazgo.md).
+  Los hallazgos vacíos no generan ticket. El PDF del ticket AST es el del último AST.
 - Si la inspección tiene 100% de cumplimiento, se pide confirmación antes de
   generar un ticket manual.
 - Cada ítem requiere **foto de subsanación**.
@@ -49,9 +61,10 @@ stateDiagram-v2
   finaliza solo al subsanar el último ítem. El comentario queda en
   `ticket_historial_tomas.comentario` (acción `FINALIZADO`) y se muestra
   arriba en el detalle para quien revisa.
-- La tarjeta del listado muestra el texto del no cumple del ítem principal
-  (pregunta y observación) y cuántas observaciones u ocurrencias más tiene.
-- Filtros: estado, tipo, tipo de inspección, área, centro, embarcación,
+- La tarjeta del listado tiene una **franja de color según el origen** (AST cian, inspección azul,
+  solicitud gris) con el N° de informe o AST, y muestra embarcación, servicio (contratista), centro, el texto
+  del ítem principal con su foto en miniatura y cuántas veces se detectó el hallazgo.
+- Filtros: estado, tipo, origen (buceo, embarcación, AST; columna `tipo_inspeccion`), área, centro, embarcación,
   contratista (en Supabase) y, calculados en la app, **Plazo** (vencido, vence
   en 3 días o menos, al día) y **Responsable** (tomados por mí). Un ticket sin ítems (solicitud)
   se puede finalizar directamente.
@@ -73,7 +86,8 @@ finalizar, aprobar/rechazar). `TicketGenerarScreen` (desde una inspección) y
 
 - `lib/features/tickets/domain/ticket_reglas.dart` (reglas puras)
 - `lib/features/tickets/data/repositories/ticket_repository.dart`
-- `lib/features/sync/services/sync_service.dart` (`_generarTicketsAutomaticosFinalizados`)
+- `lib/features/tickets/data/repositories/ticket_ast_repository.dart` (tickets AST)
+- `lib/features/sync/services/sync_service.dart` (`_generarTicketsAutomaticosFinalizados`, `_generarTicketsAst`)
 
 ## Pendientes
 
@@ -81,5 +95,17 @@ finalizar, aprobar/rechazar). `TicketGenerarScreen` (desde una inspección) y
 
 - [ERRORES_PENDIENTES_TICKETS.md](../planificacion/02_en_progreso/ERRORES_PENDIENTES_TICKETS.md).
 - Tickets históricos con estructura antigua no se regeneran.
-- Tickets por hallazgo AST (backlog).
+- Tickets AST: `supabase_migration_tickets_ast_v1.sql` y `supabase_fix_tickets_ast_historicos_v1.sql`
+  **ejecutados el 2026-11-29** (60 tickets AST con 66 ítems y 6 repeticiones de los hallazgos desde el 31-ago;
+  218 AST marcados con `tickets_generados_at`). Los tickets de la carga llevan
+  `campos_extra_json.carga = 'BACKFILL_AST_2026_11_29'`. La app publicada antes de esta versión muestra los
+  tickets AST como solicitud (no se cae), hasta que se publique la nueva.
+- No hay botón para separar una ocurrencia vinculada por error (pendiente si hace falta).
+- Fotos con observación con continuidad: implementado en la app (2026-11-29);
+  `supabase_migration_tickets_fotos_observacion_v1.sql` **ejecutado el 2026-11-29** (4 columnas en
+  `registro_fotografico` e índice único de ítems de foto desde el 2026-11-30). Falta publicar la app. Los tickets duplicados anteriores (ej. 7 de "manual de
+  primeros auxilios sin anillar" en JULIETA V) no se fusionan solos: pendiente decidir si se juntan con un script.
+- Dashboard (2026-11-29, sin commit): separa los tickets por tipo (Buceo, Embarcación, AST, Solicitud) en la
+  tarjeta, el explorador (filtro "Tipo", tabla por tipo, listado con detalle del hallazgo AST y su PDF) y los
+  informes semanal, mensual y ejecutivo. Pendientes en el `TASKS.md` del dashboard.
 - Alertas por fecha de cierre próxima y vínculo con Cronograma (en plan de Cronograma).

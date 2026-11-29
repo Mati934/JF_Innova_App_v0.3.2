@@ -2,17 +2,22 @@
 enum TicketItemOrigen {
   respuestaInspeccion,
   fotoObservacion,
-  manual;
+  manual,
+
+  /// Una ocurrencia de un hallazgo AST (`referencia_id` = `ast_hallazgos.id`).
+  astHallazgo;
 
   String get value => switch (this) {
     TicketItemOrigen.respuestaInspeccion => 'RESPUESTA_INSPECCION',
     TicketItemOrigen.fotoObservacion => 'FOTO_OBSERVACION',
     TicketItemOrigen.manual => 'MANUAL',
+    TicketItemOrigen.astHallazgo => 'AST_HALLAZGO',
   };
 
   static TicketItemOrigen fromValue(String? value) => switch (value) {
     'FOTO_OBSERVACION' => TicketItemOrigen.fotoObservacion,
     'MANUAL' => TicketItemOrigen.manual,
+    'AST_HALLAZGO' => TicketItemOrigen.astHallazgo,
     _ => TicketItemOrigen.respuestaInspeccion,
   };
 }
@@ -27,6 +32,7 @@ typedef TicketItemReferencia = ({
   String origenItem,
   String? pregunta,
   String? descripcion,
+  String? fotoUrl,
 });
 
 class TicketItemModel {

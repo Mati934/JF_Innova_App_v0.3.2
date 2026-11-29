@@ -13,6 +13,7 @@ import 'package:uuid/uuid.dart';
 import '../../../../core/services/user_session.dart';
 import '../../../sync/services/sync_service.dart';
 import '../../data/repositories/local_ast_repository.dart';
+import '../../domain/ast_hallazgo_vinculo.dart';
 import '../../domain/models/ast_models.dart';
 import '../../domain/models/pdf/ast_report_data.dart';
 import '../../services/ast_pdf_generator_service.dart';
@@ -84,6 +85,7 @@ class AstFormController extends ChangeNotifier {
             .where((f) => f.existsSync())
             .toList();
       }
+      await _cargarPendientes();
     } catch (e) {
       errorMessage = 'Error cargando AST: $e';
       debugPrint('❌ $errorMessage');
@@ -143,6 +145,7 @@ class AstFormController extends ChangeNotifier {
 
   void eliminarHallazgo(String id) {
     hallazgos.removeWhere((h) => h.id == id);
+    _sugerencias.remove(id);
     _renumerar();
     notifyListeners();
   }
@@ -155,12 +158,144 @@ class AstFormController extends ChangeNotifier {
 
   void setTituloHallazgo(String id, String titulo) {
     final h = _byId(id);
-    if (h != null) h.titulo = titulo;
+    if (h == null) return;
+    h.titulo = titulo;
+    _actualizarSugerencia(h);
   }
 
   void setDetalleHallazgo(String id, String detalle) {
     final h = _byId(id);
-    if (h != null) h.detalle = detalle;
+    if (h == null) return;
+    h.detalle = detalle;
+    if (h.titulo.trim().isEmpty) _actualizarSugerencia(h);
+  }
+
+  // --- Hallazgos que se repiten (tickets AST) ------------------------------
+
+  /// Hallazgos pendientes del mismo servicio que se pueden marcar como "el
+  /// mismo" (con ticket abierto o de AST propios aún sin ticket). Primero los
+  /// de la misma embarcación, después los más recientes.
+  List<AstHallazgoAbierto> pendientes = const [];
+
+  final Map<String, AstHallazgoAbierto> _sugerencias = {};
+
+  Future<void> _cargarPendientes() async {
+    final contratista = _informe.contratistaId;
+    if (contratista == null) return;
+    try {
+      final lista = await _repo.getHallazgosAbiertos(
+        contratistaId: contratista,
+        empresaId: _informe.empresaId,
+        excluirInformeId: informeId,
+      );
+      final emb = _informe.embarcacionId ?? '';
+      lista.sort((a, b) {
+        final ea = (a.embarcacionId ?? '') == emb ? 0 : 1;
+        final eb = (b.embarcacionId ?? '') == emb ? 0 : 1;
+        if (ea != eb) return ea - eb;
+        final fa = a.fecha ?? DateTime(2000);
+        final fb = b.fecha ?? DateTime(2000);
+        return fb.compareTo(fa);
+      });
+      pendientes = lista;
+      for (final h in hallazgos) {
+        _actualizarSugerencia(h, notificar: false);
+      }
+    } catch (e) {
+      debugPrint('⚠️ No se pudieron cargar hallazgos AST pendientes: $e');
+    }
+  }
+
+  /// Pendientes que aún no se usan en otro hallazgo de este AST.
+  List<AstHallazgoAbierto> pendientesDisponibles({String? paraHallazgoId}) {
+    final usados = {
+      for (final h in hallazgos)
+        if (h.id != paraHallazgoId && h.repiteHallazgoId != null)
+          h.repiteHallazgoId!,
+    };
+    return pendientes.where((p) => !usados.contains(p.hallazgoId)).toList();
+  }
+
+  /// Sugerencia de vínculo para el hallazgo [id]: un pendiente con texto muy
+  /// parecido, si no está vinculado ni dijo "No es el mismo".
+  AstHallazgoAbierto? sugerenciaPara(String id) => _sugerencias[id];
+
+  void _actualizarSugerencia(AstHallazgo h, {bool notificar = true}) {
+    final antes = _sugerencias[h.id];
+    AstHallazgoAbierto? nueva;
+    if (h.repiteHallazgoId == null &&
+        h.vinculoTipo != AstVinculoTipo.descartado) {
+      nueva = AstVinculo.mejorCandidato<AstHallazgoAbierto>(
+        texto: AstVinculo.textoComparable(h.titulo, h.detalle),
+        candidatos: pendientesDisponibles(paraHallazgoId: h.id),
+        textosDe: (p) => [p.titulo, ?p.tituloUltimo],
+        umbral: AstVinculo.umbralSugerencia,
+      )?.candidato;
+    }
+    if (nueva == null) {
+      _sugerencias.remove(h.id);
+    } else {
+      _sugerencias[h.id] = nueva;
+    }
+    if (notificar && antes?.hallazgoId != nueva?.hallazgoId) {
+      notifyListeners();
+    }
+  }
+
+  /// "Repetir hallazgo pendiente": hallazgo nuevo ya vinculado, con el
+  /// título del anterior (editable). Devuelve su id.
+  String repetirHallazgo(AstHallazgoAbierto p) {
+    final h = AstHallazgo(
+      id: const Uuid().v4(),
+      informeId: informeId,
+      numero: hallazgos.length + 1,
+      titulo: p.titulo.trim().isNotEmpty ? p.titulo : p.tituloVisible,
+    );
+    hallazgos.add(h);
+    _vincular(h, p, AstVinculoTipo.manual);
+    notifyListeners();
+    return h.id;
+  }
+
+  /// Vincula el hallazgo [id] a [p]. [tipo]: MANUAL o SUGERENCIA. Si el
+  /// hallazgo no tiene título, toma el del anterior.
+  void vincularHallazgo(String id, AstHallazgoAbierto p, String tipo) {
+    final h = _byId(id);
+    if (h == null) return;
+    if (h.titulo.trim().isEmpty) h.titulo = p.titulo;
+    _vincular(h, p, tipo);
+    notifyListeners();
+  }
+
+  void _vincular(AstHallazgo h, AstHallazgoAbierto p, String tipo) {
+    h.repiteHallazgoId = p.hallazgoId;
+    h.vinculoTipo = tipo;
+    h.repiteTitulo = p.tituloVisible;
+    h.repiteRef = [
+      p.referencia,
+      if (p.codigoTicket != null) p.codigoTicket!,
+    ].join(' · ');
+    _sugerencias.remove(h.id);
+  }
+
+  void quitarVinculo(String id) {
+    final h = _byId(id);
+    if (h == null) return;
+    h.repiteHallazgoId = null;
+    h.vinculoTipo = null;
+    h.repiteTitulo = null;
+    h.repiteRef = null;
+    _actualizarSugerencia(h, notificar: false);
+    notifyListeners();
+  }
+
+  /// "No es el mismo": no se vuelve a sugerir y el sync no lo vincula solo.
+  void descartarSugerencia(String id) {
+    final h = _byId(id);
+    if (h == null) return;
+    h.vinculoTipo = AstVinculoTipo.descartado;
+    _sugerencias.remove(h.id);
+    notifyListeners();
   }
 
   Future<void> setFotoHallazgo(String id, File foto) {

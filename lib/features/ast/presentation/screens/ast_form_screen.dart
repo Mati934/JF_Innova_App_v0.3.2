@@ -7,6 +7,8 @@ import 'package:provider/provider.dart';
 import '../../../../shared/services/image_service.dart';
 import '../../../../shared/widgets/form_inputs/gallery_input.dart';
 import '../../../../shared/widgets/hallazgo_card.dart';
+import '../../domain/ast_hallazgo_vinculo.dart';
+import '../widgets/ast_vinculo_widgets.dart';
 import '../controllers/ast_form_controller.dart';
 
 const Color kAstColor = Color(0xFF003366);
@@ -111,6 +113,22 @@ class _AstFormView extends StatelessWidget {
                         ),
                       ],
                     ),
+                    if (ctrl.pendientesDisponibles().isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 4),
+                        child: OutlinedButton.icon(
+                          onPressed: () => _repetirPendiente(context, ctrl),
+                          icon: const Icon(Icons.repeat_rounded),
+                          label: Text(
+                            'Repetir hallazgo pendiente '
+                            '(${ctrl.pendientesDisponibles().length})',
+                          ),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: kAstColor,
+                            side: const BorderSide(color: kAstColor),
+                          ),
+                        ),
+                      ),
                     if (ctrl.hallazgos.isEmpty)
                       const Padding(
                         padding: EdgeInsets.symmetric(vertical: 12),
@@ -346,8 +364,67 @@ class _DatosResumen extends StatelessWidget {
   }
 }
 
+Future<void> _repetirPendiente(
+  BuildContext context,
+  AstFormController ctrl,
+) async {
+  final p = await elegirHallazgoPendiente(
+    context,
+    pendientes: ctrl.pendientesDisponibles(),
+    embarcacionId: ctrl.informe.embarcacionId,
+  );
+  if (p != null) ctrl.repetirHallazgo(p);
+}
+
 class _HallazgosList extends StatelessWidget {
   const _HallazgosList();
+
+  Widget? _encabezado(
+    BuildContext context,
+    AstFormController ctrl,
+    String id,
+  ) {
+    final h = ctrl.hallazgos.firstWhere((x) => x.id == id);
+    if (h.repiteHallazgoId != null) {
+      return AstVinculadoBanner(
+        titulo: h.repiteTitulo ?? 'Hallazgo anterior',
+        referencia: h.repiteRef,
+        onQuitar: () => ctrl.quitarVinculo(id),
+      );
+    }
+    final sugerencia = ctrl.sugerenciaPara(id);
+    if (sugerencia != null) {
+      return AstSugerenciaVinculo(
+        pendiente: sugerencia,
+        onVincular: () =>
+            ctrl.vincularHallazgo(id, sugerencia, AstVinculoTipo.sugerencia),
+        onNoEsElMismo: () => ctrl.descartarSugerencia(id),
+      );
+    }
+    final disponibles = ctrl.pendientesDisponibles(paraHallazgoId: id);
+    if (disponibles.isEmpty) return null;
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(6, 4, 6, 0),
+        child: TextButton.icon(
+          onPressed: () async {
+            final p = await elegirHallazgoPendiente(
+              context,
+              pendientes: disponibles,
+              embarcacionId: ctrl.informe.embarcacionId,
+            );
+            if (p != null) {
+              ctrl.vincularHallazgo(id, p, AstVinculoTipo.manual);
+            }
+          },
+          icon: const Icon(Icons.link_rounded, size: 18),
+          label: const Text('¿Es un hallazgo pendiente? Vincular'),
+          style: TextButton.styleFrom(foregroundColor: kAstColor),
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -356,6 +433,7 @@ class _HallazgosList extends StatelessWidget {
       children: ctrl.hallazgos.map((h) {
         return HallazgoCard(
           key: ValueKey(h.id),
+          encabezado: _encabezado(context, ctrl, h.id),
           numero: h.numero,
           tituloInicial: h.titulo,
           detalleInicial: h.detalle,

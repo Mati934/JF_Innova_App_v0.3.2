@@ -2,7 +2,7 @@
 
 > **Para qué es:** Ficha del módulo Inspección de Buceo y Embarcación: qué hace hoy, reglas de negocio, tablas, pantallas y pendientes.
 
-> Clave: `INSPECCION` · Estado: en producción · Última revisión: 2026-10-29
+> Clave: `INSPECCION` · Estado: en producción · Última revisión: 2026-11-29
 > Empresas con el módulo (2026-10-22): AquaChile, JF Innova, Servimaf.
 
 ## Qué hace
@@ -45,6 +45,11 @@ de informe oficial. Los "No cumple" alimentan el módulo de [Tickets](tickets.md
   (`actividad_origen_id`) como seguimiento/consecutiva.
 - Las inspecciones finalizadas **con embarcación** generan hallazgos y tickets
   automáticos (desde el corte 2026-08-31).
+- **Fotos con observación que se repiten** (2026-11-29): en cada foto con observación, "¿Es una observación
+  pendiente? Vincular (N)" muestra las observaciones abiertas de inspecciones anteriores de la misma embarcación y
+  tipo (también offline: caché del sync + inspecciones propias sin ticket de los últimos 45 días). Si escribe algo
+  muy parecido sin vincular, aparece la anterior con "Si es la misma observación, debes vincularla" y Vincular /
+  No es la misma. Ver [Tickets](tickets.md).
 
 ## Datos
 
@@ -65,6 +70,7 @@ de informe oficial. Los "No cumple" alimentan el módulo de [Tickets](tickets.md
 - `lib/features/inspection/presentation/controllers/inspection_form_controller.dart`
 - `lib/features/inspection/services/pdf_generator_service.dart` (PDF v0.2.1)
 - `lib/features/inspection/services/deferred_pdf_service.dart`
+- `lib/features/tickets/data/repositories/ticket_fotos_observacion_repository.dart` (tickets de fotos con observación)
 
 ## Pendientes
 

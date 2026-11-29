@@ -27,6 +27,10 @@ class HallazgoCard extends StatefulWidget {
   final VoidCallback? onQuitarFoto;
   final VoidCallback onEliminar;
 
+  /// Contenido opcional bajo la cabecera (ej. en AST: el vínculo con un
+  /// hallazgo pendiente o la sugerencia de vincular).
+  final Widget? encabezado;
+
   const HallazgoCard({
     super.key,
     required this.numero,
@@ -38,6 +42,7 @@ class HallazgoCard extends StatefulWidget {
     required this.onTomarFoto,
     this.onQuitarFoto,
     required this.onEliminar,
+    this.encabezado,
   });
 
   @override
@@ -57,6 +62,18 @@ class _HallazgoCardState extends State<HallazgoCard>
     super.initState();
     _tituloCtrl = TextEditingController(text: widget.tituloInicial);
     _detalleCtrl = TextEditingController(text: widget.detalleInicial);
+  }
+
+  @override
+  void didUpdateWidget(HallazgoCard old) {
+    super.didUpdateWidget(old);
+    // Un título puesto desde fuera (ej. al vincular) se muestra solo si el
+    // campo está vacío: nunca pisa lo que el usuario escribió.
+    if (widget.tituloInicial != old.tituloInicial &&
+        _tituloCtrl.text.trim().isEmpty &&
+        widget.tituloInicial.isNotEmpty) {
+      _tituloCtrl.text = widget.tituloInicial;
+    }
   }
 
   @override
@@ -134,6 +151,8 @@ class _HallazgoCardState extends State<HallazgoCard>
                 ],
               ),
             ),
+
+            ?widget.encabezado,
 
             // --- CUERPO ---
             Padding(

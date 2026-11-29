@@ -9,7 +9,7 @@ class DatabaseHelper {
   static Database? _database;
 
   static const int _dbVersion =
-      68; // Incrementa este número cada vez que hagas un cambio en la estructura de la base de datos
+      70; // Incrementa este número cada vez que hagas un cambio en la estructura de la base de datos
   static const String _dbName = 'jfinnova_v18_local.db';
 
   DatabaseHelper._init();
@@ -790,6 +790,8 @@ class DatabaseHelper {
     await _createRegistroInmersionesSchema(db);
     await _createTurnoSchema(db);
     await _createTurnoCierreSchema(db);
+    await _createAstTicketsSchema(db);
+    await _createFotosObservacionVinculoSchema(db);
 
     debugPrint("✅ Base de datos v$_dbVersion inicializada.");
   }
@@ -2031,6 +2033,132 @@ class DatabaseHelper {
       await _createTurnoCierreSchema(db);
       debugPrint('✅ Parche v68 aplicado (cierre de turno).');
     }
+    if (oldVersion < 69) {
+      await _createAstTicketsSchema(db);
+      debugPrint('✅ Parche v69 aplicado (tickets por hallazgo AST).');
+    }
+    if (oldVersion < 70) {
+      await _createFotosObservacionVinculoSchema(db);
+      debugPrint('✅ Parche v70 aplicado (vínculo de fotos con observación).');
+    }
+  }
+
+  /// v70: continuidad de los tickets de fotos con observación entre
+  /// inspecciones (como los hallazgos AST).
+  /// - `fotos_pendientes`: vínculo con la observación pendiente que repite
+  ///   (`repite_ticket_id` o `repite_foto_id`, `vinculo_tipo`; suben a
+  ///   `registro_fotografico`) y cómo mostrarlo offline (`repite_titulo`,
+  ///   `repite_ref`, solo locales).
+  /// - `inspeccion_obs_abiertas`: caché (la baja el sync) de los tickets de
+  ///   fotos con observación de la empresa, para vincular sin internet.
+  Future<void> _createFotosObservacionVinculoSchema(DatabaseExecutor db) async {
+    // Por si un upgrade viejo se interrumpió antes de crear la tabla.
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS fotos_pendientes (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        actividad_id TEXT,
+        item_id TEXT,
+        local_path TEXT,
+        descripcion TEXT,
+        subido INTEGER DEFAULT 0
+      )
+    ''');
+    for (final col in [
+      'repite_ticket_id',
+      'repite_foto_id',
+      'vinculo_tipo',
+      'repite_titulo',
+      'repite_ref',
+    ]) {
+      await _safeAddColumn(db, 'fotos_pendientes', col, 'TEXT');
+    }
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS inspeccion_obs_abiertas (
+        ticket_id TEXT PRIMARY KEY,
+        codigo_ticket TEXT,
+        estado TEXT,
+        empresa_id TEXT,
+        tipo_inspeccion TEXT,
+        embarcacion_id TEXT,
+        observacion TEXT,
+        observacion_ultima TEXT,
+        foto_url TEXT,
+        ultimo_informe TEXT,
+        ultima_fecha TEXT,
+        ocurrencias INTEGER NOT NULL DEFAULT 1,
+        ids_locales TEXT
+      )
+    ''');
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_obs_abiertas_contexto '
+      'ON inspeccion_obs_abiertas(empresa_id, tipo_inspeccion, embarcacion_id)',
+    );
+  }
+
+  /// v69: tickets por hallazgo AST.
+  /// - `ast_hallazgos_pendientes`: vínculo con el hallazgo que repite
+  ///   (`repite_hallazgo_id`, `vinculo_tipo`, suben a Supabase) y cómo
+  ///   mostrarlo sin internet (`repite_titulo`, `repite_ref`, solo locales).
+  /// - `ast_hallazgos_abiertos`: caché (se baja en el sync) de los hallazgos
+  ///   AST con ticket de la empresa, para elegir "Repetir hallazgo pendiente"
+  ///   y sugerir el vínculo offline. `ids_ocurrencias` (JSON) lista los
+  ///   `ast_hallazgos` que ya están en ese ticket.
+  Future<void> _createAstTicketsSchema(DatabaseExecutor db) async {
+    // Por si un upgrade viejo se interrumpió antes de crear la tabla AST.
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS ast_hallazgos_pendientes (
+        id TEXT PRIMARY KEY,
+        informe_id TEXT NOT NULL,
+        numero INTEGER NOT NULL DEFAULT 0,
+        titulo TEXT,
+        detalle TEXT,
+        foto_path TEXT,
+        subido INTEGER NOT NULL DEFAULT 0
+      )
+    ''');
+    await _safeAddColumn(
+      db,
+      'ast_hallazgos_pendientes',
+      'repite_hallazgo_id',
+      'TEXT',
+    );
+    await _safeAddColumn(
+      db,
+      'ast_hallazgos_pendientes',
+      'vinculo_tipo',
+      'TEXT',
+    );
+    await _safeAddColumn(
+      db,
+      'ast_hallazgos_pendientes',
+      'repite_titulo',
+      'TEXT',
+    );
+    await _safeAddColumn(db, 'ast_hallazgos_pendientes', 'repite_ref', 'TEXT');
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS ast_hallazgos_abiertos (
+        ticket_id TEXT PRIMARY KEY,
+        codigo_ticket TEXT,
+        estado TEXT,
+        empresa_id TEXT,
+        contratista_id TEXT,
+        embarcacion_id TEXT,
+        centro_id TEXT,
+        hallazgo_id TEXT NOT NULL,
+        titulo TEXT,
+        detalle TEXT,
+        titulo_ultimo TEXT,
+        foto_url TEXT,
+        ultimo_correlativo TEXT,
+        ultima_fecha TEXT,
+        ocurrencias INTEGER NOT NULL DEFAULT 1,
+        ids_ocurrencias TEXT
+      )
+    ''');
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_ast_abiertos_contratista '
+      'ON ast_hallazgos_abiertos(empresa_id, contratista_id)',
+    );
   }
 
   /// v68: cierre de turno (borrador o PDF generado). Mismas columnas que
@@ -2468,6 +2596,8 @@ class DatabaseHelper {
       await _createRegistroInmersionesSchema(db);
       await _createTurnoSchema(db);
       await _createTurnoCierreSchema(db);
+      await _createAstTicketsSchema(db);
+      await _createFotosObservacionVinculoSchema(db);
       // onOpen no corre en transacción: la reconstrucción va atómica.
       await db.transaction(_registroInmersionActividadOpcional);
       await _safeAddColumn(

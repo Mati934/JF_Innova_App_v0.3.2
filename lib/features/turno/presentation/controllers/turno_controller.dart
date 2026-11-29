@@ -119,18 +119,14 @@ class TurnoController extends ChangeNotifier {
   Future<List<Map<String, dynamic>>> centrosDe(String areaId) =>
       _dbHelper.getCentros(areaId);
 
-  /// Primer día elegible como ingreso (el form lo usa en el selector).
-  DateTime get ingresoMinimo =>
-      TurnoReglas.ingresoMinimo(hoy, ultimaSalida: ultimaSalida);
-
-  /// Null si la fecha de ingreso sirve. Al editar, dejar la misma fecha
-  /// siempre sirve (un turno vencido de 20 días debe poder corregir el área).
-  String? validarFechaIngreso(DateTime fecha, {Turno? editando}) {
+  /// Aviso (no bloquea) sobre la fecha de ingreso: cruce con el turno
+  /// anterior o fecha futura. Al editar, dejar la misma fecha no avisa.
+  String? avisoFechaIngreso(DateTime fecha, {Turno? editando}) {
     if (editando != null &&
         TurnoFechas.entre(editando.ingresoFecha, fecha) == 0) {
       return null;
     }
-    return TurnoReglas.validarIngreso(fecha, hoy, ultimaSalida: ultimaSalida);
+    return TurnoReglas.avisoIngreso(fecha, hoy, ultimaSalida: ultimaSalida);
   }
 
   /// Null si se guardó; si no, el motivo.
@@ -138,12 +134,6 @@ class TurnoController extends ChangeNotifier {
     if (activo != null) {
       return 'Ya tienes un turno activo: confirma tu salida primero.';
     }
-    final error = TurnoReglas.validarIngreso(
-      d.fecha,
-      hoy,
-      ultimaSalida: ultimaSalida,
-    );
-    if (error != null) return error;
     final errorEgreso = TurnoReglas.validarEgresoEstimado(d.fecha, d.egreso);
     if (errorEgreso != null) return errorEgreso;
     final ahora = _ahora();
@@ -177,8 +167,6 @@ class TurnoController extends ChangeNotifier {
   Future<String?> editarIngreso(DatosIngreso d) async {
     final t = activo;
     if (t == null) return 'No hay un turno activo para editar.';
-    final error = validarFechaIngreso(d.fecha, editando: t);
-    if (error != null) return error;
     final errorEgreso = TurnoReglas.validarEgresoEstimado(d.fecha, d.egreso);
     if (errorEgreso != null) return errorEgreso;
     final fecha = TurnoFechas.dia(d.fecha);

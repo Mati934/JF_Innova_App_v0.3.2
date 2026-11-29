@@ -1,15 +1,19 @@
-/// Origen de un ticket: generado desde una inspección o solicitado manualmente.
+/// Origen de un ticket: generado desde una inspección, desde un hallazgo de
+/// AST (2026-11-29) o solicitado manualmente.
 enum TicketOrigen {
   inspeccion,
+  ast,
   solicitud;
 
   String get value => switch (this) {
     TicketOrigen.inspeccion => 'INSPECCION',
+    TicketOrigen.ast => 'AST',
     TicketOrigen.solicitud => 'SOLICITUD',
   };
 
   static TicketOrigen fromValue(String? value) => switch (value) {
     'INSPECCION' => TicketOrigen.inspeccion,
+    'AST' => TicketOrigen.ast,
     _ => TicketOrigen.solicitud,
   };
 }
@@ -76,6 +80,12 @@ class TicketModel {
   final TicketTipo tipoTicket;
   final String? inspeccionId;
   final String? hallazgoId;
+
+  /// AST de la última ocurrencia (origen [TicketOrigen.ast]).
+  final String? astInformeId;
+
+  /// Primer `ast_hallazgos` del ticket (origen [TicketOrigen.ast]).
+  final String? astHallazgoId;
   final String? tipoInspeccion;
   final String? numeroInforme;
   final String? areaId;
@@ -107,6 +117,8 @@ class TicketModel {
     required this.tipoTicket,
     this.inspeccionId,
     this.hallazgoId,
+    this.astInformeId,
+    this.astHallazgoId,
     this.tipoInspeccion,
     this.numeroInforme,
     this.areaId,
@@ -139,10 +151,20 @@ class TicketModel {
     if (m != null && m.isNotEmpty) {
       return m.length > 60 ? '${m.substring(0, 60)}…' : m;
     }
-    return origen == TicketOrigen.inspeccion
-        ? 'Observación de inspección'
-        : 'Solicitud';
+    return switch (origen) {
+      TicketOrigen.inspeccion => 'Observación de inspección',
+      TicketOrigen.ast => 'Hallazgo AST',
+      TicketOrigen.solicitud => 'Solicitud',
+    };
   }
+
+  /// Ticket de un hallazgo que puede repetirse (NC de inspección, AST o foto
+  /// con observación desde 2026-11-29): sus ítems son ocurrencias del mismo
+  /// hallazgo.
+  bool get esHallazgoUnico =>
+      hallazgoId != null ||
+      astHallazgoId != null ||
+      camposExtra['automatico_tipo'] == 'FOTOS_OBSERVACION';
 
   bool get estaVencido {
     if (fechaLimite == null) return false;
@@ -159,6 +181,8 @@ class TicketModel {
       tipoTicket: TicketTipo.fromValue(map['tipo_ticket'] as String?),
       inspeccionId: map['inspeccion_id'] as String?,
       hallazgoId: map['hallazgo_id'] as String?,
+      astInformeId: map['ast_informe_id'] as String?,
+      astHallazgoId: map['ast_hallazgo_id'] as String?,
       tipoInspeccion: map['tipo_inspeccion'] as String?,
       numeroInforme: map['numero_informe'] as String?,
       areaId: map['area_id'] as String?,
@@ -206,6 +230,10 @@ class TicketModel {
       'tipo_ticket': tipoTicket.value,
       'inspeccion_id': inspeccionId,
       'hallazgo_id': hallazgoId,
+      // Solo si vienen: así un insert de inspección no depende de que la
+      // migración de tickets AST esté aplicada.
+      'ast_informe_id': ?astInformeId,
+      'ast_hallazgo_id': ?astHallazgoId,
       'tipo_inspeccion': tipoInspeccion,
       'numero_informe': numeroInforme,
       'area_id': areaId,

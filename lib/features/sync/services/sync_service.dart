@@ -10,7 +10,11 @@ import '../../../core/services/user_session.dart';
 import '../../../features/inspection/domain/models/foto_evidencia_item_id.dart';
 import '../../../features/inspection/services/deferred_pdf_service.dart';
 import '../../../features/email/services/email_pending_service.dart';
+import '../../../features/ast/data/repositories/local_ast_repository.dart';
 import '../../../features/ast/services/ast_evidence_sync_plan.dart';
+import '../../../features/inspection/data/repositories/local_observaciones_pendientes_repository.dart';
+import '../../../features/tickets/data/repositories/ticket_ast_repository.dart';
+import '../../../features/tickets/data/repositories/ticket_fotos_observacion_repository.dart';
 import '../../../features/tickets/data/repositories/ticket_repository.dart';
 import '../../../features/tickets/data/services/ticket_module_gate.dart';
 import 'sync_execution_gate.dart';
@@ -32,6 +36,10 @@ class SyncService {
 
   // Se desactiva sola si la migracion de 'estado_faena' aun no corrio en la nube.
   static bool _estadoFaenaEnNube = true;
+
+  // Igual, para las columnas de vínculo de fotos con observación
+  // (supabase_migration_tickets_fotos_observacion_v1.sql).
+  static bool _vinculoFotosEnNube = true;
 
   // --- 1. DESCARGAR DATOS MAESTROS (Down-Sync) ---
   // Cada tabla se descarga independientemente: si una falla, las demás se guardan igual.
@@ -629,6 +637,8 @@ class SyncService {
       await _generarTicketsAutomaticosFinalizados(
         actividadesConFotosSincronizadas: actividadesConFotosSincronizadas,
       );
+      // 5.b Tickets por hallazgo AST y caché de hallazgos abiertos (offline).
+      await _generarTicketsAst();
 
       // 6. Subir configuración de módulos por empresa
       await _sincronizarEmpresaModulos();
@@ -745,7 +755,7 @@ class SyncService {
       //     autor de la inspección (confusión reportada 2026-08-21).
       final pendientes = await _supabase
           .from('actividades')
-          .select('id')
+          .select('id, fecha_realizacion')
           .eq('estado_final', 'En Seguimiento')
           .eq('usuario_id', usuarioId)
           .gte('created_at', _ticketsLanzamiento.toIso8601String())
@@ -754,15 +764,21 @@ class SyncService {
             'INSPECCION_EMBARCACION',
           ])
           .isFilter('tickets_generados_at', null)
+          .order('fecha_realizacion')
           .limit(50);
 
-      final actividadIds = <String>{
-        for (final actividad in pendientes) actividad['id'] as String,
+      // Por fecha: una foto con observación de hoy puede repetir una de ayer,
+      // y la de ayer tiene que tener su ticket primero.
+      final fechaDe = <String, String>{
+        for (final actividad in pendientes)
+          actividad['id'] as String:
+              actividad['fecha_realizacion']?.toString() ?? '',
       };
+      final actividadIds = <String>{...fechaDe.keys};
       if (actividadesConFotosSincronizadas.isNotEmpty) {
         final conFotos = await _supabase
             .from('actividades')
-            .select('id')
+            .select('id, fecha_realizacion')
             .eq('estado_final', 'En Seguimiento')
             .eq('usuario_id', usuarioId)
             .gte('created_at', _ticketsLanzamiento.toIso8601String())
@@ -771,15 +787,19 @@ class SyncService {
               'INSPECCION_EMBARCACION',
             ])
             .inFilter('id', actividadesConFotosSincronizadas.toList());
-        actividadIds.addAll(
-          (conFotos as List).map((actividad) => actividad['id'] as String),
-        );
+        for (final actividad in (conFotos as List)) {
+          final id = actividad['id'] as String;
+          actividadIds.add(id);
+          fechaDe[id] = actividad['fecha_realizacion']?.toString() ?? '';
+        }
       }
 
       if (actividadIds.isEmpty) return;
 
+      final ordenadas = actividadIds.toList()
+        ..sort((a, b) => (fechaDe[a] ?? '').compareTo(fechaDe[b] ?? ''));
       final tickets = TicketRepository();
-      for (final actividadId in actividadIds) {
+      for (final actividadId in ordenadas) {
         try {
           final resultado = await tickets.generarDesdeInspeccionPorHallazgos(
             inspeccionId: actividadId,
@@ -811,6 +831,102 @@ class SyncService {
       debugPrint(
         '⚠️ No se pudo buscar inspecciones para tickets automaticos: $e',
       );
+    }
+  }
+
+  /// Tickets por hallazgo AST (2026-11-29): para los AST propios de la
+  /// empresa activa, finalizados desde el corte, subidos completos y aún sin
+  /// procesar. Después baja la caché de hallazgos AST con ticket, que usa el
+  /// formulario AST para "Repetir hallazgo pendiente" sin internet.
+  Future<void> _generarTicketsAst() async {
+    final empresaId = UserSession().empresaId;
+    final usuarioId = UserSession().userId;
+    if (empresaId == null || usuarioId == null) return;
+    try {
+      if (!await isTicketsModuleEnabled()) return;
+    } catch (_) {
+      return;
+    }
+
+    final repo = TicketAstRepository();
+    try {
+      final pendientes = await _supabase
+          .from('ast_informes')
+          .select('id')
+          .eq('estado_final', 'En Seguimiento')
+          .eq('usuario_id', usuarioId)
+          .eq('empresa_id', empresaId)
+          .gte('fecha_realizacion', _ticketsLanzamiento.toIso8601String())
+          .isFilter('tickets_generados_at', null)
+          // En orden: un hallazgo de hoy puede repetir uno de ayer.
+          .order('fecha_realizacion')
+          .limit(30);
+
+      // Los que siguen con algo por subir en este teléfono esperan (la foto
+      // del hallazgo tiene que estar en la nube antes de pasar al ticket).
+      final db = await _dbHelper.database;
+      final sinSubir = {
+        for (final r in await db.query(
+          'ast_informes_pendientes',
+          columns: ['id'],
+          where: 'subido = 0',
+        ))
+          r['id'] as String,
+      };
+
+      for (final p in (pendientes as List)) {
+        final informeId = p['id'] as String;
+        if (sinSubir.contains(informeId)) continue;
+        try {
+          final r = await repo.generarDesdeAst(
+            informeId: informeId,
+            usuarioId: usuarioId,
+          );
+          if (!r.pendiente) {
+            await _supabase
+                .from('ast_informes')
+                .update({
+                  'tickets_generados_at': DateTime.now()
+                      .toUtc()
+                      .toIso8601String(),
+                })
+                .eq('id', informeId);
+          }
+          debugPrint(
+            '🎫 Tickets AST $informeId: ${r.creados} creados, '
+            '${r.ocurrencias} ocurrencias (${r.automaticas} automáticas)'
+            '${r.pendiente ? ', espera a otro AST' : ''}.',
+          );
+        } catch (e) {
+          debugPrint(
+            '⚠️ Tickets AST $informeId: se reintentará en el próximo sync: $e',
+          );
+        }
+      }
+    } catch (e) {
+      // Incluye "columna tickets_generados_at no existe" si la migración
+      // supabase_migration_tickets_ast_v1.sql aún no se aplica.
+      debugPrint('⚠️ No se pudieron buscar AST para tickets: $e');
+    }
+
+    try {
+      final filas = await repo.filasCacheAbiertos(empresaId);
+      await LocalAstRepository().guardarCacheAbiertos(empresaId, filas);
+    } catch (e) {
+      debugPrint('⚠️ No se pudo bajar la caché de hallazgos AST: $e');
+    }
+    // Caché de fotos con observación con ticket (vínculo offline en la
+    // inspección).
+    try {
+      final filas = await TicketFotosObservacionRepository().filasCache(
+        empresaId,
+      );
+      await LocalObservacionesPendientesRepository().guardarCache(
+        empresaId,
+        filas,
+      );
+    } catch (e) {
+      debugPrint('⚠️ No se pudo bajar la caché de fotos con observación: $e');
     }
   }
 
@@ -1329,10 +1445,9 @@ class SyncService {
           'tipo_actividad': row['tipo_actividad']?.toString() ?? modulo,
           // Turnos no tienen estado_final ni fecha_realizacion.
           'estado_final':
-              (row['estado_final'] ?? row['estado'])?.toString() ??
-              'Pendiente',
-          'fecha_realizacion': (row['fecha_realizacion'] ?? row['ingreso_fecha'])
-              ?.toString(),
+              (row['estado_final'] ?? row['estado'])?.toString() ?? 'Pendiente',
+          'fecha_realizacion':
+              (row['fecha_realizacion'] ?? row['ingreso_fecha'])?.toString(),
           'numero_reporte':
               row['numero_reporte']?.toString() ??
               row['correlativo']?.toString(),
@@ -2640,6 +2755,10 @@ class SyncService {
             'titulo': h['titulo'],
             'detalle': h['detalle'],
             'foto_path': h['foto_path'],
+            // Vínculo con el hallazgo que repite (tickets AST). Solo si hay:
+            // no pisa el vínculo AUTOMATICO que deja el sync en Supabase.
+            'repite_hallazgo_id': ?h['repite_hallazgo_id'],
+            'vinculo_tipo': ?h['vinculo_tipo'],
           };
           try {
             await _supabase
@@ -3029,6 +3148,7 @@ class SyncService {
         // 1. BUSQUEDA DE ID PADRE (CRÍTICO)
         // ✅ CORRECCIÓN: El ID de la tabla inspeccion_respuestas en Supabase es un UUID (String), no un int.
         String? respuestaIdNube;
+        var esObservacionLibre = false;
 
         if (itemId != null &&
             itemId != FotoEvidenciaItemId.visitaGeneral &&
@@ -3064,6 +3184,7 @@ class SyncService {
               continue;
             }
             // Foto con observación libre: se sube sin inspeccion_respuesta_id.
+            esObservacionLibre = true;
           }
         }
 
@@ -3096,13 +3217,38 @@ class SyncService {
           datosFoto['inspeccion_respuesta_id'] = respuestaIdNube;
         }
 
-        await _supabase
-            .from('registro_fotografico')
-            .upsert(
-              datosFoto,
-              onConflict:
-                  'foto_url', // Asegúrate de que esto coincide con tu base de datos
-            );
+        // Continuidad de tickets de fotos con observación (2026-11-29): id
+        // local de la foto y vínculo con la observación pendiente que repite.
+        // Se mandan siempre (también null) para que quitar un vínculo en un
+        // borrador ya subido se refleje en la nube.
+        final vinculoFoto = <String, dynamic>{
+          if (esObservacionLibre) ...{
+            'foto_local_id': itemId,
+            'repite_ticket_id': row['repite_ticket_id'],
+            'repite_foto_id': row['repite_foto_id'],
+            'vinculo_tipo': row['vinculo_tipo'],
+          },
+        };
+        if (_vinculoFotosEnNube && vinculoFoto.isNotEmpty) {
+          try {
+            await _supabase.from('registro_fotografico').upsert({
+              ...datosFoto,
+              ...vinculoFoto,
+            }, onConflict: 'foto_url');
+          } on PostgrestException catch (e) {
+            // La migración de fotos con observación aún no corre: se sube
+            // igual sin el vínculo y no se vuelve a intentar en esta sesión.
+            if (e.code != 'PGRST204' && e.code != '42703') rethrow;
+            _vinculoFotosEnNube = false;
+            await _supabase
+                .from('registro_fotografico')
+                .upsert(datosFoto, onConflict: 'foto_url');
+          }
+        } else {
+          await _supabase
+              .from('registro_fotografico')
+              .upsert(datosFoto, onConflict: 'foto_url');
+        }
 
         // 4. ACTUALIZAR LOCALMENTE
         await db.update(

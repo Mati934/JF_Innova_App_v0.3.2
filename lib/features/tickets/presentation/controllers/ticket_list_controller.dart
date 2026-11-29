@@ -59,6 +59,7 @@ class TicketListController extends ChangeNotifier {
   Map<String, String> nombresUsuarios = {};
   Map<String, String> nombresCentros = {};
   Map<String, String> nombresEmbarcaciones = {};
+  Map<String, String> nombresContratistas = {};
   Map<String, ({int total, int subsanados})> conteoItems = {};
   Map<String, TicketItemReferencia> referenciaItems = {};
 
@@ -179,6 +180,10 @@ class TicketListController extends ChangeNotifier {
           .map((t) => t.embarcacionId)
           .whereType<String>()
           .toList();
+      final contratistaIds = tickets
+          .map((t) => t.contratistaId)
+          .whereType<String>()
+          .toList();
       final ticketIds = tickets.map((t) => t.id).toList();
 
       final resultados = await Future.wait([
@@ -187,12 +192,14 @@ class TicketListController extends ChangeNotifier {
         _repo.getNombresEmbarcaciones(embarcacionIds),
         _repo.getConteoItemsPorTicket(ticketIds),
         _repo.getReferenciaItemPorTicket(ticketIds),
+        _repo.getNombresContratistas(contratistaIds),
       ]);
       nombresUsuarios = resultados[0] as Map<String, String>;
       nombresCentros = resultados[1] as Map<String, String>;
       nombresEmbarcaciones = resultados[2] as Map<String, String>;
       conteoItems = resultados[3] as Map<String, ({int total, int subsanados})>;
       referenciaItems = resultados[4] as Map<String, TicketItemReferencia>;
+      nombresContratistas = resultados[5] as Map<String, String>;
     } catch (e) {
       errorMessage = 'No se pudieron cargar los tickets: $e';
       debugPrint('⚠️ [TicketListController] $errorMessage');
@@ -229,6 +236,9 @@ class TicketListController extends ChangeNotifier {
 
   String? nombreEmbarcacion(String? embarcacionId) =>
       embarcacionId == null ? null : nombresEmbarcaciones[embarcacionId];
+
+  String? nombreContratista(String? contratistaId) =>
+      contratistaId == null ? null : nombresContratistas[contratistaId];
 
   /// Progreso de subsanación de un ticket (null si no tiene ítems).
   ({int total, int subsanados})? progresoDe(String ticketId) =>

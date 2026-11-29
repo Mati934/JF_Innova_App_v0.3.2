@@ -2,7 +2,7 @@
 
 > **Para qué es:** Qué tablas usa cada módulo, en SQLite y en Supabase, qué guarda cada una y su tamaño aproximado.
 
-> Última revisión: 2026-11-25. Filas = conteo aproximado en Supabase al 2026-10-22.
+> Última revisión: 2026-11-29. Filas = conteo aproximado en Supabase al 2026-10-22.
 > Local = tabla espejo en SQLite (normalmente `<tabla>_pendientes`).
 
 ## Numeración de informes (todos los módulos)
@@ -20,7 +20,8 @@
 | `verificaciones_embarcacion` | `verificaciones_embarcacion` | 1:1 con actividad de embarcación. | 70 |
 | `actividad_participantes` | `actividad_participantes` | Cuadrilla: personal y rol en la faena. `respuestas_personal` (jsonb, v63): respuestas por buzo de Inspección Searov. | 3170 |
 | `inspeccion_respuestas` | `inspeccion_respuestas_pendientes` | Respuesta por pregunta (`C/NC/N/A`), observación, criticidad registrada. | 29162 |
-| `registro_fotografico` | `fotos_pendientes` | Fotos por pregunta, generales y con observación. | 34852 |
+| `registro_fotografico` | `fotos_pendientes` | Fotos por pregunta, generales y con observación. Fotos con observación (2026-11-29): `foto_local_id` (id del teléfono), `repite_ticket_id` o `repite_foto_id` + `vinculo_tipo` (observación pendiente que repite). Local además `repite_titulo`, `repite_ref`. | 34852 |
+| — | `inspeccion_obs_abiertas` (v70) | Caché que baja el sync: tickets de fotos con observación de la empresa (abiertos y cerrados de 60 días) por tipo y embarcación, para vincular offline. `ids_locales` (JSON). | — |
 | `formulario_items` | `formulario_items` | Banco de preguntas (catálogo). Desde v63: `potencialidad` (ALTA/MEDIA) y `aplica_por_buzo`, usados por Inspección Searov. | 406 |
 
 ## Registro de Visita, Extintores R-004, Vehículos y PROSESSO
@@ -54,8 +55,9 @@
 
 | Supabase | Local | Contenido | Filas |
 |---|---|---|---:|
-| `ast_informes` | `ast_informes_pendientes` | Cabecera (área, centro, contratista, descripción). Correlativo propio. | 306 |
-| `ast_hallazgos` | `ast_hallazgos_pendientes` | Hallazgos numerados con título, detalle y foto. | 114 |
+| `ast_informes` | `ast_informes_pendientes` | Cabecera (área, centro, contratista, descripción). Correlativo propio. `tickets_generados_at` (solo Supabase): cuándo se generaron sus tickets. | 306 |
+| `ast_hallazgos` | `ast_hallazgos_pendientes` | Hallazgos numerados con título, detalle y foto. `repite_hallazgo_id` + `vinculo_tipo`: hallazgo anterior que repite (tickets AST). Local además `repite_titulo`, `repite_ref` (solo para mostrar). | 114 |
+| — | `ast_hallazgos_abiertos` (v69) | Caché que baja el sync: hallazgos AST con ticket de la empresa (abiertos y cerrados de 60 días), para "Repetir hallazgo pendiente" offline. `ids_ocurrencias` (JSON). | — |
 | `ast_evidencias` | — | Fotos de hallazgos y galería. | 1159 |
 | `ast_correlativo_counters` | — | Contador global AST por año. Desde 2026-10-29 solo respaldo (filas sin empresa); se usa `numeradores_informe`. | 1 |
 
@@ -92,7 +94,7 @@ Desde 2026-11-24 (app v67 local). Tabla de Supabase creada por `supabase_migrati
 
 | Supabase | Local | Contenido | Filas |
 |---|---|---|---:|
-| `turnos` | `turnos` | Un turno del auditor: `usuario_id`, `empresa_id`, `area_id` (obligatorio), `centro_id` (opcional), `estado` (`ACTIVO`/`CERRADO`), `ingreso_fecha`, `egreso_estimado` (por defecto ingreso + 13; acortable, check entre ingreso e ingreso + 13 desde `supabase_migration_turno_v2.sql`, ejecutado 2026-11-25), `egreso_fecha` (nula si activo), `extraordinario` (sin uso desde 2026-11-25, siempre false), observaciones de ingreso y egreso, `ingreso_registrado_at` / `egreso_registrado_at` (cuándo se marcó), `app_version`. Local: `subido`, `eliminado`. | — |
+| `turnos` | `turnos` | Un turno del auditor: `usuario_id`, `empresa_id`, `area_id` (obligatorio), `centro_id` (opcional), `estado` (`ACTIVO`/`CERRADO`), `ingreso_fecha`, `egreso_estimado` (por defecto ingreso + 13; acortable, check entre ingreso e ingreso + 13 desde `supabase_migration_turno_v2.sql`; desde `supabase_migration_turno_v4.sql` (ejecutado 2026-11-29) solo egreso ≥ ingreso), `egreso_fecha` (nula si activo), `extraordinario` (sin uso desde 2026-11-25, siempre false), observaciones de ingreso y egreso, `ingreso_registrado_at` / `egreso_registrado_at` (cuándo se marcó), `app_version`. Local: `subido`, `eliminado`. | — |
 | `turno_cierres` | `turno_cierres` (v68) | Cierre de un turno (1 por turno, `turno_id` único, borra en cascada): `desde`/`hasta`, `estado` (`BORRADOR`/`GENERADO`), indicadores `n_*` (centros, insp. buceo/emb, AST, reg. actividad, obs. buceo/emb, faenas suspendidas), tickets `tk_*` (creados, cerrados, solo creó/creó y cerró/solo cerró, estados actuales, a cargo), secciones JSONB (`folios`, `centros`, `suspensiones`, `informes_pendientes`, `hallazgos`, `servicios`, `puertos_cerrados`; en SQLite TEXT con JSON), `bitacora`, `pdf_url`, `pdf_version`, `pdf_generado_at`, `app_version`. Local: `subido`, `eliminado`, `pdf_path_local`. Supabase: `supabase_migration_turno_v3.sql` (ejecutado 2026-11-25). | — |
 | `contratista_contactos` | — | Directorio por empresa: `empresa_id`, `contratista_id` (opcional), `contratista_nombre`, `contratista_clave` (generada, única por empresa), `actividad`, `supervisor`, `correo`, `fono`, `actualizado_por`. RLS: usuarios de la empresa. | — |
 
@@ -130,8 +132,8 @@ Desde 2026-11-24 (app v67 local). Tabla de Supabase creada por `supabase_migrati
 |---|---|---:|
 | `nc_hallazgos` | Hallazgo único por contexto (empresa + tipo + pregunta + embarcación, abierto). | 189 |
 | `nc_hallazgo_ocurrencias` | Cada vez que el hallazgo aparece en un informe. | 326 |
-| `tickets` | Expediente de seguimiento (origen, tipo, estado, quién lo tomó). | 323 |
-| `ticket_items` | Observaciones a subsanar. | 524 |
+| `tickets` | Expediente de seguimiento (origen, tipo, estado, quién lo tomó). Origen `AST`: `ast_hallazgo_id` (primer hallazgo, único) y `ast_informe_id` (AST de la última ocurrencia). | 323 |
+| `ticket_items` | Observaciones a subsanar. `AST_HALLAZGO`: `referencia_id` = `ast_hallazgos.id` (único), `categoria` = correlativo del AST. | 524 |
 | `ticket_item_subsanaciones` | Evidencias de subsanación. | 140 |
 | `ticket_historial_tomas` | Quién tomó/soltó el ticket. | 463 |
 | `ticket_notificaciones` | Notificaciones del módulo. | 128 |

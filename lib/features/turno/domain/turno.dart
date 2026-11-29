@@ -198,8 +198,8 @@ abstract final class TurnoReglas {
   /// Largo estándar: el día de ingreso + 13.
   static const diasTurno = 14;
 
-  /// Salida propuesta (automática). El auditor puede acortarla, por ejemplo
-  /// en un turno extra; nunca más larga que [diasTurno].
+  /// Salida propuesta (automática): ingreso + 13. El auditor la puede mover
+  /// a cualquier día desde el ingreso (turno corto o largo).
   static DateTime egresoEstimado(DateTime ingreso) =>
       TurnoFechas.sumar(ingreso, diasTurno - 1);
 
@@ -207,64 +207,53 @@ abstract final class TurnoReglas {
   static int duracion(DateTime ingreso, DateTime egresoEstimado) =>
       TurnoFechas.entre(ingreso, egresoEstimado) + 1;
 
-  /// Null si la salida estimada sirve: entre el ingreso y ingreso + 13.
+  /// Null si la salida estimada sirve: cualquier día desde el ingreso
+  /// (2026-11-29: se quitó el tope de 14 días).
   static String? validarEgresoEstimado(DateTime ingreso, DateTime egreso) {
-    final d = TurnoFechas.entre(ingreso, egreso);
-    if (d < 0) return 'La salida no puede ser anterior al ingreso.';
-    if (d > diasTurno - 1) {
-      return 'El turno no puede durar más de $diasTurno días.';
+    if (TurnoFechas.entre(ingreso, egreso) < 0) {
+      return 'La salida no puede ser anterior al ingreso.';
     }
     return null;
   }
 
-  /// Día del turno (1 = día de ingreso). Puede pasar de 14 si no cerró.
+  /// Día del turno (1 = día de ingreso). Puede pasar del largo si no cerró,
+  /// o ser 0 o menos si el ingreso es futuro.
   static int diaDelTurno(DateTime ingreso, DateTime hoy) =>
       TurnoFechas.entre(ingreso, hoy) + 1;
 
   static bool vencido(Turno t, DateTime hoy) =>
       t.activo && TurnoFechas.entre(t.egresoEstimado, hoy) > 0;
 
-  /// Primer día que se puede elegir como ingreso: 13 días atrás, y siempre
-  /// después de la salida del turno anterior.
-  static DateTime ingresoMinimo(DateTime hoy, {DateTime? ultimaSalida}) {
-    final porLargo = TurnoFechas.sumar(hoy, -(diasTurno - 1));
-    if (ultimaSalida == null) return porLargo;
-    final trasSalida = TurnoFechas.sumar(ultimaSalida, 1);
-    return trasSalida.isAfter(porLargo) ? trasSalida : porLargo;
-  }
-
-  /// Null si la fecha de ingreso es válida; si no, el motivo.
-  static String? validarIngreso(
+  /// La fecha de ingreso puede ser cualquier día (2026-11-29: se quitaron los
+  /// bloqueos de fecha futura, de más de 13 días atrás y de cruce con el turno
+  /// anterior). Devuelve un aviso que NO bloquea, o null.
+  static String? avisoIngreso(
     DateTime fecha,
     DateTime hoy, {
     DateTime? ultimaSalida,
   }) {
     final f = TurnoFechas.dia(fecha);
-    if (TurnoFechas.entre(hoy, f) > 0) {
-      return 'La fecha de ingreso no puede ser futura.';
-    }
     if (ultimaSalida != null && TurnoFechas.entre(ultimaSalida, f) <= 0) {
-      return 'Tu turno anterior terminó el '
-          '${TurnoFechas.corta(ultimaSalida)}: el ingreso debe ser posterior.';
+      return 'Se cruza con tu turno anterior, que terminó el '
+          '${TurnoFechas.corta(ultimaSalida)}.';
     }
-    if (TurnoFechas.entre(f, hoy) > diasTurno - 1) {
-      return 'El ingreso no puede ser de hace más de ${diasTurno - 1} días.';
+    if (TurnoFechas.entre(hoy, f) > 0) {
+      return 'El ingreso es una fecha futura.';
     }
     return null;
   }
 
   /// Fecha que se propone al confirmar salida: hoy, o la salida estimada si
   /// hoy ya la pasó (lo más probable es que haya olvidado marcarla).
+  /// Si el ingreso es futuro, se propone el día de ingreso.
   static DateTime salidaPropuesta(Turno t, DateTime hoy) {
     final h = TurnoFechas.dia(hoy);
+    if (TurnoFechas.entre(t.ingresoFecha, h) < 0) return t.ingresoFecha;
     return TurnoFechas.entre(t.egresoEstimado, h) > 0 ? t.egresoEstimado : h;
   }
 
-  /// Null si la fecha de salida es válida (entre el ingreso y hoy).
+  /// Null si la fecha de salida es válida: cualquier día desde el ingreso.
   static String? validarSalida(DateTime fecha, Turno t, DateTime hoy) {
-    if (TurnoFechas.entre(hoy, fecha) > 0) {
-      return 'La fecha de salida no puede ser futura.';
-    }
     if (TurnoFechas.entre(t.ingresoFecha, fecha) < 0) {
       return 'La salida no puede ser anterior al ingreso '
           '(${TurnoFechas.corta(t.ingresoFecha)}).';

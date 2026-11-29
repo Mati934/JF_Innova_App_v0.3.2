@@ -1,6 +1,6 @@
 # Turno
 
-> Clave: `TURNO` · Estado: en desarrollo (migración ejecutada 2026-11-24; falta probar en dispositivo y publicar) · Última revisión: 2026-11-25
+> Clave: `TURNO` · Estado: en desarrollo (migración ejecutada 2026-11-24; falta probar en dispositivo y publicar) · Última revisión: 2026-11-29
 > Empresas con el módulo (2026-11-24): AquaChile y Servimaf.
 
 ## Qué hace
@@ -10,18 +10,19 @@ Sirve para que el dashboard sepa quién está en turno y para la tabla "Turnos" 
 [PLAN_TURNO](../planificacion/02_en_progreso/PLAN_TURNO.md).
 
 ## Reglas de negocio
-- Turno estándar de 14 días: la salida estimada se llena sola con fecha de ingreso + 13, pero se puede acortar
-  (ej. un turno extra más corto). Va entre el día de ingreso y ingreso + 13; nunca más de 14 días. Si se cambia
-  el ingreso, la salida se mueve conservando el largo elegido. "Día X de N" usa el largo de ese turno.
-- Fecha de ingreso: hoy por defecto, editable. No puede ser futura, ni de hace más de 13 días, ni del mismo día o
-  antes de la salida del turno anterior.
+- Turno estándar de 14 días: la salida estimada se llena sola con fecha de ingreso + 13, pero se puede mover a
+  **cualquier día** desde el ingreso (turno corto o largo; desde 2026-11-29 sin tope de 14). Si se cambia el
+  ingreso, la salida se mueve conservando el largo elegido. "Día X de N" usa el largo de ese turno.
+- Fecha de ingreso: hoy por defecto, editable a **cualquier día** (2026-11-29: se quitaron los bloqueos). Si es
+  futura o se cruza con el turno anterior, solo se avisa ("Puedes guardarlo igual"). Con ingreso futuro la
+  tarjeta dice "Por empezar · Empieza el …".
 - Área obligatoria; centro opcional ("Sin centro"). Se preseleccionan los del último turno.
 - Sin "ingreso extraordinario" ni observación al ingresar (quitados 2026-11-25): un turno extra es simplemente
   un turno más corto. La columna `extraordinario` queda en la base, siempre en false.
 - Un solo turno activo por usuario (también lo exige un índice único en Supabase).
 - Activo: se puede editar (ingreso, salida estimada, área y centro) o eliminar si se registró por error. Un turno
   vencido se puede editar dejando la misma fecha de ingreso, aunque tenga más de 13 días.
-- Confirmar salida: se elige la fecha real, entre el ingreso y hoy (puede ser días atrás si lo olvidó). Se propone
+- Confirmar salida: se elige la fecha real, cualquier día desde el ingreso (puede ser días atrás si lo olvidó). Se propone
   hoy, o la salida estimada si hoy ya la pasó. Después el turno queda **solo lectura** (también en Supabase: el
   trigger ignora todo cambio a un turno `CERRADO`).
 - "Vencido" (activo y hoy pasado la salida estimada) no es un estado guardado: se calcula y se muestra en ámbar.
@@ -33,7 +34,9 @@ Sirve para que el dashboard sepa quién está en turno y para la tabla "Turnos" 
 - Área preseleccionada: la del último turno; si no tiene turnos, la de su última inspección o AST guardada en el
   teléfono (2026-11-25). Siempre modificable.
 
-## Cierre de turno (en pruebas, 2026-11-25)
+## Cierre de turno (en pruebas, 2026-11-25; oculto desde 2026-11-29)
+**Oculto en la app** (`kCierreTurnoVisible = false` en `turno_module_screen.dart`): no aparece en "Opciones del
+turno" ni en "Mis turnos" hasta que se publique. El sync de cierres sigue igual.
 Reemplaza el PDF "Cierre de turnos" que se mandaba por correo. Detalle y decisiones en
 [PLAN_TURNO §11](../planificacion/02_en_progreso/PLAN_TURNO.md#11-cierre-de-turno-parte-3-2026-11-25-en-pruebas).
 - Se calcula con internet desde las inspecciones, AST y tickets del período del turno (ingreso → salida, o hoy si
@@ -85,5 +88,8 @@ administrador lee los de sus empresas.
 
 ## Pendientes
 - Probar en dispositivo y publicar la versión (la migración v1 se ejecutó el 2026-11-24).
+- `supabase_migration_turno_v4.sql` (quita el tope de 14 días del check) **ejecutado el 2026-11-29**: un turno de
+  más de 14 días ya sube.
+- Volver a mostrar el cierre de turno cuando se publique (poner `kCierreTurnoVisible = true`).
 - Dashboard: tarjeta "En turno ahora" y tabla "Turnos" del informe leída desde `turnos` (PLAN_TURNO §6).
 - Módulo siguiente: Jornada diaria (sin actividad, puerto cerrado, novedades). PLAN_TURNO §9.
