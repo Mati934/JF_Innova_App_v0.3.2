@@ -7,6 +7,7 @@
 
 ## 2026-11-29
 
+- [App] Versión 0.7.9+65 subida a Firebase App Distribution (testeo-yashin). Pendiente: grupo lanzamiento.
 - [Inspección] Fotos con observación con continuidad: en cada foto se puede vincular una observación pendiente
   de inspecciones anteriores de la misma embarcación (también offline); si se escribe algo muy parecido, la app
   la muestra y pide vincularla si es la misma; si se olvida, el sync la vincula solo con texto casi idéntico.

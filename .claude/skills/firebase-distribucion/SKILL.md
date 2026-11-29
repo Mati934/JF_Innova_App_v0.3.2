@@ -23,7 +23,14 @@ firebase appdistribution:groups:list --project jf-innova-app
 ## 2. A quién se sube
 
 Preguntar con `AskUserQuestion` (multiSelect), con los grupos reales que devolvió el comando
-(nombre + cantidad de testers en la descripción). No inventar grupos. Si el usuario quiere
+(nombre + cantidad de testers en la descripción). No inventar grupos.
+
+Grupos conocidos (2026-11-29, confirmar con la lista real por si cambian):
+- `testeo-yashin` (5): los testers (Mati, su tío, su tía y Yashin). **Recomendado primero** cuando la
+  versión trae cosas nuevas sin probar en dispositivo.
+- `lanzamiento` (17): todos los auditores de **AquaChile** (producción). El mensaje debe hablar solo de lo
+  que tiene AquaChile.
+- `solo-yo` (2): pruebas personales de Mati. Si el usuario quiere
 agregar personas sueltas, usar `--testers correo1,correo2` (no escribir esos correos en docs ni
 commits).
 
