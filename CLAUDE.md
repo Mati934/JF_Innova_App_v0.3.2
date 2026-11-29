@@ -21,6 +21,7 @@ Reglas generales del proyecto (alcance de cambios, Supabase solo lectura, versio
   en `lib/`**: lanzar el agente `revisor-cambios` (sin preguntar) y corregir o reportar sus hallazgos. En cambios
   chicos basta con `flutter analyze` y el test dirigido. No hace falta para cambios solo de docs o config de Claude.
 - Errores reportados ("no sale…", "falla…", "me comentaron que…"): skill `diagnosticar-error` (diagnóstico y plan antes de arreglar).
+- Publicar una versión: skill `publicar-version` (usa `compilar-version`, `firebase-distribucion` y, si se pide, `codemagic-ios`).
 - Herramientas Dart/Flutter (analizar, tests, pub): MCP `dart`. Un hook formatea con `dart format` cada `.dart` editado.
 - **Al terminar cualquier tarea que cambie funcionalidades, la base de datos (SQLite o Supabase) o los checklists**,
   usar la skill `documentar-app` antes de dar la tarea por terminada.
