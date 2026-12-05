@@ -8,6 +8,7 @@ import '../../../ast/domain/ast_hallazgo_vinculo.dart';
 import '../../domain/models/ticket_historial_entry.dart';
 import '../../domain/models/ticket_item_model.dart';
 import '../../domain/models/ticket_model.dart';
+import '../../domain/ticket_catalog_filter.dart';
 import '../../domain/ticket_reglas.dart';
 
 /// Tickets de "fotos con observación" de inspecciones de buceo y embarcación
@@ -232,14 +233,6 @@ class TicketFotosObservacionRepository {
     return (rows as List).cast<Map<String, dynamic>>();
   }
 
-  /// Parte [ids] en lotes para no pasar el largo de URL de PostgREST en los
-  /// `inFilter`.
-  static Iterable<List<String>> _lotes(List<String> ids, [int n = 100]) sync* {
-    for (var i = 0; i < ids.length; i += n) {
-      yield ids.sublist(i, i + n > ids.length ? ids.length : i + n);
-    }
-  }
-
   static bool _esColumnaInexistente(PostgrestException e) =>
       e.code == '42703' || e.code == 'PGRST204';
 
@@ -310,11 +303,14 @@ class TicketFotosObservacionRepository {
         .map((r) => TicketModel.fromMap(r as Map<String, dynamic>))
         .toList();
     if (tickets.isEmpty) return [];
-    final items = await _client
-        .from('ticket_items')
-        .select('ticket_id, referencia_id, descripcion')
-        .eq('origen_item', TicketItemOrigen.fotoObservacion.value)
-        .inFilter('ticket_id', tickets.map((t) => t.id).toList());
+    final items = await consultarEnLotes(
+      tickets.map((t) => t.id).toList(),
+      (lote) => _client
+          .from('ticket_items')
+          .select('ticket_id, referencia_id, descripcion')
+          .eq('origen_item', TicketItemOrigen.fotoObservacion.value)
+          .inFilter('ticket_id', lote),
+    );
     final textos = <String, List<String>>{};
     final conFotoDeEste = <String>{};
     for (final i in (items as List)) {
@@ -555,7 +551,7 @@ class TicketFotosObservacionRepository {
     if (tickets.isEmpty) return const [];
 
     final items = <dynamic>[];
-    for (final lote in _lotes(tickets.map((t) => t.id).toList())) {
+    for (final lote in lotesDeIds(tickets.map((t) => t.id).toList())) {
       items.addAll(
         await _client
                 .from('ticket_items')
@@ -585,7 +581,7 @@ class TicketFotosObservacionRepository {
     if (_vinculoEnNube && refs.isNotEmpty) {
       try {
         final fotos = <dynamic>[];
-        for (final lote in _lotes(refs)) {
+        for (final lote in lotesDeIds(refs)) {
           fotos.addAll(
             await _client
                     .from('registro_fotografico')
@@ -611,7 +607,7 @@ class TicketFotosObservacionRepository {
         .toList();
     if (inspIds.isNotEmpty) {
       final acts = <dynamic>[];
-      for (final lote in _lotes(inspIds)) {
+      for (final lote in lotesDeIds(inspIds)) {
         acts.addAll(
           await _client
                   .from('actividades')

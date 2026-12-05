@@ -2,7 +2,7 @@
 
 > **Para qué es:** Ficha del módulo Tickets: qué hace hoy, reglas de negocio, tablas, pantallas y pendientes.
 
-> Clave: `TICKETS` · Estado: en producción · Solo online · Última revisión: 2026-11-29
+> Clave: `TICKETS` · Estado: en producción · Solo online · Última revisión: 2026-12-05
 > Empresas con el módulo (2026-10-22): AquaChile, JF Innova, Servimaf.
 > Detalle: [ACTUALIZACION_TICKETS_2026-09-03.md](../planificacion/01_realizados/ACTUALIZACION_TICKETS_2026-09-03.md).
 
@@ -31,6 +31,10 @@ stateDiagram-v2
 
 ## Reglas de negocio
 
+- **Consultas por lista de ids en lotes**: toda consulta que filtra por una lista de ids que crece con los
+  datos (ids de tickets, usuarios, centros) usa `consultarEnLotes` (lotes de 100, en
+  `domain/ticket_catalog_filter.dart`). Con ~520 UUID en un solo `inFilter` Supabase responde
+  `400 Bad Request` (pasó el 2026-12-05 con 549 tickets).
 - **Generación automática** (en el sync) desde inspecciones de buceo/embarcación
   finalizadas **con embarcación**. Sin embarcación no se genera ticket, pero la
   inspección queda para reprocesar si luego se le asigna. Solo inspecciones

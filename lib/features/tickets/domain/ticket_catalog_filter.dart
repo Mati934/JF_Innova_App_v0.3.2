@@ -23,3 +23,34 @@ List<Map<String, dynamic>> filterCatalogByUsedIds(
       .where((row) => usedIds.contains(row['id']?.toString()))
       .toList();
 }
+
+/// Tamaño de lote para los `inFilter` de Tickets. Con ~520 UUID la URL pasa
+/// el límite de Supabase y responde `400 Bad Request` (diciembre 2026, con
+/// 549 tickets activos).
+const int kTamanoLoteIds = 100;
+
+/// Parte [ids] en lotes de [n] para no pasar el largo de URL de PostgREST en
+/// los `inFilter`.
+Iterable<List<String>> lotesDeIds(
+  List<String> ids, [
+  int n = kTamanoLoteIds,
+]) sync* {
+  for (var i = 0; i < ids.length; i += n) {
+    yield ids.sublist(i, i + n > ids.length ? ids.length : i + n);
+  }
+}
+
+/// Ejecuta [consulta] por cada lote de ids distintos y junta las filas.
+/// Usar en todo `inFilter` cuya lista crece con los datos (ej: ids de tickets).
+Future<List<Map<String, dynamic>>> consultarEnLotes(
+  List<String> ids,
+  Future<List<dynamic>> Function(List<String> lote) consulta,
+) async {
+  final filas = <Map<String, dynamic>>[];
+  for (final lote in lotesDeIds(ids.toSet().toList())) {
+    for (final r in await consulta(lote)) {
+      filas.add((r as Map).cast<String, dynamic>());
+    }
+  }
+  return filas;
+}

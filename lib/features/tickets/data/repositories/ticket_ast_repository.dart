@@ -8,6 +8,7 @@ import '../../../ast/domain/ast_hallazgo_vinculo.dart';
 import '../../domain/models/ticket_historial_entry.dart';
 import '../../domain/models/ticket_item_model.dart';
 import '../../domain/models/ticket_model.dart';
+import '../../domain/ticket_catalog_filter.dart';
 
 /// Qué pasó al generar los tickets de un AST.
 class TicketAstResultado {
@@ -320,11 +321,14 @@ class TicketAstRepository {
         .toList();
     if (tickets.isEmpty) return [];
 
-    final items = await _client
-        .from('ticket_items')
-        .select('ticket_id, referencia_id, pregunta, descripcion, orden')
-        .eq('origen_item', TicketItemOrigen.astHallazgo.value)
-        .inFilter('ticket_id', tickets.map((t) => t.id).toList());
+    final items = await consultarEnLotes(
+      tickets.map((t) => t.id).toList(),
+      (lote) => _client
+          .from('ticket_items')
+          .select('ticket_id, referencia_id, pregunta, descripcion, orden')
+          .eq('origen_item', TicketItemOrigen.astHallazgo.value)
+          .inFilter('ticket_id', lote),
+    );
     final textos = <String, List<String>>{};
     final raiz = <String, String>{};
     final ordenRaiz = <String, int>{};
@@ -571,14 +575,17 @@ class TicketAstRepository {
         .toList();
     if (tickets.isEmpty) return const [];
 
-    final items = await _client
-        .from('ticket_items')
-        .select(
-          'ticket_id, referencia_id, pregunta, descripcion, '
-          'foto_original_url, orden',
-        )
-        .eq('origen_item', TicketItemOrigen.astHallazgo.value)
-        .inFilter('ticket_id', tickets.map((t) => t.id).toList());
+    final items = await consultarEnLotes(
+      tickets.map((t) => t.id).toList(),
+      (lote) => _client
+          .from('ticket_items')
+          .select(
+            'ticket_id, referencia_id, pregunta, descripcion, '
+            'foto_original_url, orden',
+          )
+          .eq('origen_item', TicketItemOrigen.astHallazgo.value)
+          .inFilter('ticket_id', lote),
+    );
     final porTicket = <String, List<Map<String, dynamic>>>{};
     for (final i in (items as List)) {
       porTicket
@@ -593,11 +600,14 @@ class TicketAstRepository {
         .toList();
     final fechas = <String, String>{};
     if (informeIds.isNotEmpty) {
-      final inf = await _client
-          .from('ast_informes')
-          .select('id, fecha_realizacion')
-          .inFilter('id', informeIds);
-      for (final r in (inf as List)) {
+      final inf = await consultarEnLotes(
+        informeIds,
+        (lote) => _client
+            .from('ast_informes')
+            .select('id, fecha_realizacion')
+            .inFilter('id', lote),
+      );
+      for (final r in inf) {
         fechas[r['id'] as String] = r['fecha_realizacion']?.toString() ?? '';
       }
     }

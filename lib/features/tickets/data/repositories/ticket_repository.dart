@@ -196,14 +196,15 @@ class TicketRepository {
 
   /// Resuelve nombres de usuarios en lote (para mostrar en historial/detalle).
   Future<Map<String, String>> getNombresUsuarios(List<String> ids) async {
-    final unicos = ids.toSet().toList();
-    if (unicos.isEmpty) return {};
-    final rows = await _client
-        .from('usuarios')
-        .select('id, nombre_completo')
-        .inFilter('id', unicos);
+    final rows = await consultarEnLotes(
+      ids,
+      (lote) => _client
+          .from('usuarios')
+          .select('id, nombre_completo')
+          .inFilter('id', lote),
+    );
     return {
-      for (final r in (rows as List))
+      for (final r in rows)
         (r['id'] as String): (r['nombre_completo'] as String? ?? 'Usuario'),
     };
   }
@@ -265,26 +266,28 @@ class TicketRepository {
     );
     if (usedIds.isEmpty) return [];
 
-    final rows = await _client
-        .from(tabla)
-        .select('id, nombre')
-        .inFilter('id', usedIds.toList())
-        .order('nombre');
-    return (rows as List).cast<Map<String, dynamic>>();
+    final rows = await consultarEnLotes(
+      usedIds.toList(),
+      (lote) => _client.from(tabla).select('id, nombre').inFilter('id', lote),
+    );
+    rows.sort(
+      (a, b) => (a['nombre']?.toString() ?? '').toLowerCase().compareTo(
+        (b['nombre']?.toString() ?? '').toLowerCase(),
+      ),
+    );
+    return rows;
   }
 
   Future<Map<String, String>> _resolverNombres(
     String tabla,
     List<String> ids,
   ) async {
-    final unicos = ids.toSet().toList();
-    if (unicos.isEmpty) return {};
-    final rows = await _client
-        .from(tabla)
-        .select('id, nombre')
-        .inFilter('id', unicos);
+    final rows = await consultarEnLotes(
+      ids,
+      (lote) => _client.from(tabla).select('id, nombre').inFilter('id', lote),
+    );
     return {
-      for (final r in (rows as List))
+      for (final r in rows)
         (r['id'] as String): (r['nombre'] as String? ?? '—'),
     };
   }
@@ -294,16 +297,17 @@ class TicketRepository {
   Future<Map<String, ({int total, int subsanados})>> getConteoItemsPorTicket(
     List<String> ticketIds,
   ) async {
-    final unicos = ticketIds.toSet().toList();
-    if (unicos.isEmpty) return {};
-    final rows = await _client
-        .from('ticket_items')
-        .select('ticket_id, subsanado')
-        .inFilter('ticket_id', unicos);
+    final rows = await consultarEnLotes(
+      ticketIds,
+      (lote) => _client
+          .from('ticket_items')
+          .select('ticket_id, subsanado')
+          .inFilter('ticket_id', lote),
+    );
 
     final totales = <String, int>{};
     final subsanados = <String, int>{};
-    for (final r in (rows as List)) {
+    for (final r in rows) {
       final ticketId = r['ticket_id'] as String;
       totales[ticketId] = (totales[ticketId] ?? 0) + 1;
       if (r['subsanado'] == true) {
@@ -329,20 +333,19 @@ class TicketRepository {
   Future<Map<String, TicketItemReferencia>> getReferenciaItemPorTicket(
     List<String> ticketIds,
   ) async {
-    final unicos = ticketIds.toSet().toList();
-    if (unicos.isEmpty) return {};
-
-    final rows = await _client
-        .from('ticket_items')
-        .select(
-          'ticket_id, numero_pregunta, categoria, origen_item, subsanado, '
-          'orden, pregunta, descripcion, foto_original_url',
-        )
-        .inFilter('ticket_id', unicos);
+    final rows = await consultarEnLotes(
+      ticketIds,
+      (lote) => _client
+          .from('ticket_items')
+          .select(
+            'ticket_id, numero_pregunta, categoria, origen_item, subsanado, '
+            'orden, pregunta, descripcion, foto_original_url',
+          )
+          .inFilter('ticket_id', lote),
+    );
 
     final byTicket = <String, List<Map<String, dynamic>>>{};
-    for (final row in (rows as List)) {
-      final map = (row as Map).cast<String, dynamic>();
+    for (final map in rows) {
       final ticketId = map['ticket_id']?.toString() ?? '';
       if (ticketId.isEmpty) continue;
       byTicket.putIfAbsent(ticketId, () => <Map<String, dynamic>>[]).add(map);

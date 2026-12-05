@@ -5,6 +5,12 @@
 > Desde esa fecha se mantiene con la skill `documentar-app`.
 > Formato: `## AAAA-MM-DD` + líneas `- [Módulo] qué cambió para el usuario`.
 
+## 2026-12-05
+
+- [Tickets] Arreglado el error "No se pudieron cargar los tickets: Bad Request (400)" al entrar a Tickets.
+  Pasaba con más de ~520 tickets (había 549): la app pedía los ítems de todos los tickets en una sola
+  consulta y Supabase la rechazaba por larga. Ahora se piden en lotes de 100.
+
 ## 2026-11-29
 
 - [App] Versión 0.7.9+65 subida a Firebase App Distribution (testeo-yashin). Pendiente: grupo lanzamiento.

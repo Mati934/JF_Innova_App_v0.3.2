@@ -42,4 +42,34 @@ void main() {
       expect(filterCatalogByUsedIds(catalogo, {}), isEmpty);
     });
   });
+
+  group('consultarEnLotes', () {
+    test('con 549 tickets ningún inFilter supera el tamaño de lote', () async {
+      // Diciembre 2026: 549 ids en un solo inFilter -> 400 Bad Request.
+      final ids = [for (var i = 0; i < 549; i++) 'id-$i', 'id-0'];
+      final lotes = <List<String>>[];
+
+      final filas = await consultarEnLotes(ids, (lote) async {
+        lotes.add(lote);
+        return [
+          for (final id in lote) {'ticket_id': id},
+        ];
+      });
+
+      expect(lotes.every((l) => l.length <= kTamanoLoteIds), isTrue);
+      expect(lotes.length, 6);
+      expect(filas.length, 549); // sin duplicados y sin perder filas
+      expect(filas.map((f) => f['ticket_id']).toSet().length, 549);
+    });
+
+    test('lista vacía no consulta', () async {
+      var llamadas = 0;
+      final filas = await consultarEnLotes([], (lote) async {
+        llamadas++;
+        return [];
+      });
+      expect(filas, isEmpty);
+      expect(llamadas, 0);
+    });
+  });
 }
