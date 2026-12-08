@@ -47,15 +47,19 @@ class HistoryCard extends StatelessWidget {
     final empresaNombre = item['empresa_nombre']?.toString();
 
     final tipoRaw = tipoRegistro.isEmpty ? 'General' : tipoRegistro;
-    final tipoLimpio =
-        cfg.tipoChipLabel ?? tipoRaw.replaceAll('INSPECCION_', '');
+    final formato = item['formato_informe']?.toString().toUpperCase();
+    final tipoBase = cfg.tipoChipLabel ?? tipoRaw.replaceAll('INSPECCION_', '');
+    // Pautas de embarcación: "EMBARCACION · SEGURIDAD" / "· HABITABILIDAD".
+    final tipoLimpio = (formato == 'SEGURIDAD' || formato == 'HABITABILIDAD')
+        ? '$tipoBase · $formato'
+        : tipoBase;
 
     final estado = item['estado']?.toString() ?? 'Desconocido';
     final estadoLabel = HistoryCardConfig.estadoLabel(modulo, estado);
 
     final numSeguimiento = item['numero_seguimiento'] as int? ?? 0;
     final esConsecutiva = numSeguimiento > 0;
-    // Solo el historial local trae `es_pre_zarpe` (la RPC en línea aún no).
+    // Local: 0/1 (SQLite). En línea: bool (RPC historial_autorizado).
     final esPreZarpe =
         item['es_pre_zarpe'] == 1 || item['es_pre_zarpe'] == true;
 

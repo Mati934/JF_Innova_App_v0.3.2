@@ -21,6 +21,7 @@ class LocalHistoryRepository {
           a.tipo_actividad,
           a.numero_seguimiento,
           a.es_pre_zarpe,
+          a.formato_informe,
           a.usuario_id,
           a.centro_id,
           a.embarcacion_id,

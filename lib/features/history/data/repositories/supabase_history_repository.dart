@@ -40,6 +40,9 @@ class SupabaseHistoryRepository {
         'pdf_certificado_url': item['pdf_certificado_url'],
         'inspector_nombre': item['inspector_nombre'],
         'numero_seguimiento': item['numero_seguimiento'] ?? 0,
+        // Desde historial_pre_zarpe_v1; null-safe si la RPC aún no los trae.
+        'es_pre_zarpe': item['es_pre_zarpe'] ?? false,
+        'formato_informe': item['formato_informe'],
         'usuario_id': item['usuario_id'],
         // IDs de contexto usados para filtros y para pre-rellenar tickets.
         // La RPC no trae área ni contratista: el controller los deduce del

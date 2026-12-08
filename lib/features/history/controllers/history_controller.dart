@@ -190,6 +190,7 @@ class HistoryController extends ChangeNotifier {
     'inspector_nombre': r['inspector_nombre'] ?? 'Usuario',
     'numero_seguimiento': r['numero_seguimiento'] ?? 0,
     'es_pre_zarpe': r['es_pre_zarpe'] ?? 0,
+    'formato_informe': r['formato_informe'],
     'usuario_id': r['usuario_id'],
     'centro_id': r['centro_id'],
     'embarcacion_id': r['embarcacion_id'],
