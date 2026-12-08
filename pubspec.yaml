@@ -16,7 +16,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
-version: 0.7.10+66
+version: 0.8.0+67
 # 0.7.6+59 06-10-2026, ultima version subida a produccion.
 # 0.7.6+60 07-10-2026, nueva version subida a produccion.
 # 0.7.6+61 08-10-2026 , nueva version subida a produccion.
@@ -25,6 +25,7 @@ version: 0.7.10+66
 # 0.7.8+64 24-11-2026, nueva version subida a produccion (iOS por Codemagic).
 # 0.7.9+65 29-11-2026, subida a testers (Android: testeo-yashin). Falta lanzamiento.
 # 0.7.10+66 05-12-2026, nueva version subida a produccion (Android: testeo-yashin, lanzamiento; iOS por Codemagic). Arreglo Tickets 400.
+# 0.8.0+67 08-12-2026, compilada (pre zarpe, pautas de embarcación Seguridad y Habitabilidad, puerto cerrado No aplica, formulario de inspección con interfaz nueva). Pendiente de subir.
 environment:
   sdk: ^3.10.4
 
