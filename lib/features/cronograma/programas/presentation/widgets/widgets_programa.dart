@@ -1,6 +1,7 @@
 // Piezas visuales de las pantallas del módulo Programa de trabajo.
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../domain/programa.dart';
 
@@ -712,4 +713,59 @@ class SelectorPeriodo extends StatelessWidget {
       ],
     );
   }
+}
+
+/// Superficie tocable del módulo: al apretar se achica apenas y se tiñe del
+/// [color] de lo que se toca (en vez del gris de siempre), con un toque
+/// háptico suave.
+class Pulsable extends StatefulWidget {
+  final Widget child;
+  final VoidCallback onTap;
+  final Color color;
+  final Color fondo;
+  final BorderRadius borderRadius;
+
+  /// Cuánto se achica al apretar (1 = nada).
+  final double escala;
+  const Pulsable({
+    super.key,
+    required this.child,
+    required this.onTap,
+    required this.color,
+    this.fondo = Colors.transparent,
+    this.borderRadius = BorderRadius.zero,
+    this.escala = 0.97,
+  });
+
+  @override
+  State<Pulsable> createState() => _PulsableState();
+}
+
+class _PulsableState extends State<Pulsable> {
+  bool _apretado = false;
+
+  @override
+  Widget build(BuildContext context) => AnimatedScale(
+    scale: _apretado ? widget.escala : 1,
+    duration: Duration(milliseconds: _apretado ? 90 : 220),
+    curve: _apretado ? Curves.easeOut : Curves.easeOutBack,
+    child: Material(
+      color: widget.fondo,
+      borderRadius: widget.borderRadius,
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        borderRadius: widget.borderRadius,
+        splashColor: widget.color.withValues(alpha: 0.16),
+        highlightColor: widget.color.withValues(alpha: 0.08),
+        onHighlightChanged: (v) {
+          if (mounted && v != _apretado) setState(() => _apretado = v);
+        },
+        onTap: () {
+          HapticFeedback.selectionClick();
+          widget.onTap();
+        },
+        child: widget.child,
+      ),
+    ),
+  );
 }

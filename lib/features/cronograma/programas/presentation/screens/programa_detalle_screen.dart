@@ -623,82 +623,77 @@ class TarjetaTarea extends StatelessWidget {
     final cumplida = estado == EstadoMes.cumplido;
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
-      child: Material(
-        color: cumplida ? const Color(0xFFF6FBF8) : Colors.white,
+      child: Pulsable(
+        fondo: cumplida ? const Color(0xFFF6FBF8) : Colors.white,
         borderRadius: BorderRadius.circular(16),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(16),
-          onTap: onTap,
-          child: Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(16),
-              border: Border(left: BorderSide(color: color, width: 4)),
-            ),
-            child: Row(
-              children: [
-                IconoCierre(tarea: t),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      if (grupo != null)
-                        Text(
-                          grupo!,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 11.5,
-                            color: tintaTenue,
-                          ),
-                        ),
+        color: color,
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            border: Border(left: BorderSide(color: color, width: 4)),
+          ),
+          child: Row(
+            children: [
+              IconoCierre(tarea: t),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (grupo != null)
                       Text(
-                        tituloTarea(t),
-                        maxLines: 2,
+                        grupo!,
+                        maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontWeight: FontWeight.w700,
-                          color: cumplida ? tintaSuave : tinta,
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          color: tintaTenue,
                         ),
                       ),
-                      if (detalle.isNotEmpty) ...[
-                        const SizedBox(height: 3),
-                        Text(
-                          detalle,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 12,
-                            color: tintaSuave,
+                    Text(
+                      tituloTarea(t),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontWeight: FontWeight.w700,
+                        color: cumplida ? tintaSuave : tinta,
+                      ),
+                    ),
+                    if (detalle.isNotEmpty) ...[
+                      const SizedBox(height: 3),
+                      Text(
+                        detalle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 12, color: tintaSuave),
+                      ),
+                    ],
+                    const SizedBox(height: 6),
+                    Row(
+                      children: [
+                        Icon(icono, size: 14, color: color),
+                        const SizedBox(width: 4),
+                        Flexible(
+                          child: Text(
+                            etiqueta,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w700,
+                              color: color,
+                            ),
                           ),
                         ),
                       ],
-                      const SizedBox(height: 6),
-                      Row(
-                        children: [
-                          Icon(icono, size: 14, color: color),
-                          const SizedBox(width: 4),
-                          Flexible(
-                            child: Text(
-                              etiqueta,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 11.5,
-                                fontWeight: FontWeight.w700,
-                                color: color,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
-                const SizedBox(width: 8),
-                _Ranuras(plan: plan, real: real),
-              ],
-            ),
+              ),
+              const SizedBox(width: 8),
+              _Ranuras(plan: plan, real: real),
+            ],
           ),
         ),
       ),
@@ -794,6 +789,7 @@ class TarjetaGrupo extends StatelessWidget {
         : mes > mesActual
         ? tintaTenue
         : const Color(0xFF2E6DB4);
+    final todasTxt = todas ? tintaSuave : tinta;
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: Material(
@@ -807,13 +803,17 @@ class TarjetaGrupo extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              InkWell(
+              // Cabecera del grupo: banda teñida del color de su estado.
+              Pulsable(
+                fondo: color.withValues(alpha: 0.08),
+                color: color,
+                escala: 0.985,
                 onTap: () => onAbrir(grupo, mes),
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
+                  padding: const EdgeInsets.fromLTRB(12, 12, 8, 12),
                   child: Row(
                     children: [
-                      const IconoGrupo(),
+                      IconoGrupo(color: color),
                       const SizedBox(width: 12),
                       Expanded(
                         child: Column(
@@ -824,38 +824,77 @@ class TarjetaGrupo extends StatelessWidget {
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
-                                fontWeight: FontWeight.w700,
-                                color: todas ? tintaSuave : tinta,
+                                fontSize: 15,
+                                fontWeight: FontWeight.w800,
+                                color: todasTxt,
                               ),
                             ),
-                            const SizedBox(height: 3),
-                            Text(
-                              '$hechas de ${subtareas.length} subtareas cumplidas',
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                                color: color,
-                              ),
+                            const SizedBox(height: 6),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: ClipRRect(
+                                    borderRadius: BorderRadius.circular(3),
+                                    child: LinearProgressIndicator(
+                                      value: subtareas.isEmpty
+                                          ? 0
+                                          : hechas / subtareas.length,
+                                      minHeight: 5,
+                                      color: color,
+                                      backgroundColor: color.withValues(
+                                        alpha: 0.15,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Text(
+                                  '$hechas de ${subtareas.length}',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
+                                    color: color,
+                                  ),
+                                ),
+                              ],
                             ),
                           ],
                         ),
                       ),
-                      const Icon(
-                        Icons.chevron_right_rounded,
-                        color: tintaTenue,
-                      ),
+                      const SizedBox(width: 4),
+                      Icon(Icons.chevron_right_rounded, color: color),
                     ],
                   ),
                 ),
               ),
-              for (final t in subtareas)
-                FilaSubtarea(
-                  tarea: t,
-                  mes: mes,
-                  mesActual: mesActual,
-                  onTap: () => onAbrir(t, mes),
+              // Subtareas: con sangría y una línea guía que las cuelga del
+              // grupo.
+              Padding(
+                padding: const EdgeInsets.fromLTRB(31, 6, 6, 8),
+                child: Container(
+                  decoration: BoxDecoration(
+                    border: Border(
+                      left: BorderSide(
+                        color: color.withValues(alpha: 0.25),
+                        width: 2,
+                      ),
+                    ),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (final t in subtareas)
+                        FilaSubtarea(
+                          tarea: t,
+                          mes: mes,
+                          mesActual: mesActual,
+                          sangria: 10,
+                          onTap: () => onAbrir(t, mes),
+                        ),
+                    ],
+                  ),
                 ),
-              const SizedBox(height: 6),
+              ),
             ],
           ),
         ),
@@ -870,12 +909,16 @@ class FilaSubtarea extends StatelessWidget {
   final int mes;
   final int mesActual;
   final VoidCallback onTap;
+
+  /// Espacio a la izquierda (menor cuando ya cuelga de la línea del grupo).
+  final double sangria;
   const FilaSubtarea({
     super.key,
     required this.tarea,
     required this.mes,
     required this.mesActual,
     required this.onTap,
+    this.sangria = 20,
   });
 
   @override
@@ -883,10 +926,13 @@ class FilaSubtarea extends StatelessWidget {
     final t = tarea;
     final (etiqueta, color, icono) = estadoEnMes(t, mes, mesActual);
     final cumplida = t.plan[mes] > 0 && t.realEn(mes) >= t.plan[mes];
-    return InkWell(
+    return Pulsable(
+      color: color,
+      escala: 0.98,
+      borderRadius: BorderRadius.circular(12),
       onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 7, 12, 7),
+        padding: EdgeInsets.fromLTRB(sangria, 7, 12, 7),
         child: Row(
           children: [
             IconoCierre(tarea: t, tamano: 30),
@@ -935,21 +981,22 @@ class FilaSubtarea extends StatelessWidget {
 /// Ícono de un grupo de actividades.
 class IconoGrupo extends StatelessWidget {
   final double tamano;
-  const IconoGrupo({super.key, this.tamano = 40});
+  final Color color;
+  const IconoGrupo({
+    super.key,
+    this.tamano = 40,
+    this.color = const Color(0xFF5B6475),
+  });
 
   @override
   Widget build(BuildContext context) => Container(
     width: tamano,
     height: tamano,
     decoration: BoxDecoration(
-      color: const Color(0xFF5B6475).withValues(alpha: 0.10),
+      color: color.withValues(alpha: 0.14),
       borderRadius: BorderRadius.circular(tamano * 0.3),
     ),
-    child: Icon(
-      Icons.folder_open_rounded,
-      color: const Color(0xFF5B6475),
-      size: tamano * 0.55,
-    ),
+    child: Icon(Icons.folder_open_rounded, color: color, size: tamano * 0.55),
   );
 }
 
@@ -1086,11 +1133,26 @@ class _PestanaPeriodo extends StatelessWidget {
               programa: p,
               onTap: () => onAbrir(t, mesActual.clamp(0, p.nMeses - 1)),
             ),
-            for (final s in p.subtareasDe(t.id))
-              Padding(
-                padding: const EdgeInsets.only(left: 14),
-                child: _tarjeta(p, s, mesActual),
+            // Subtareas colgando de una línea guía, con sangría.
+            Container(
+              margin: const EdgeInsets.only(left: 14, bottom: 4),
+              padding: const EdgeInsets.only(left: 10),
+              decoration: BoxDecoration(
+                border: Border(
+                  left: BorderSide(
+                    color: _acentoGrupo.withValues(alpha: 0.25),
+                    width: 2,
+                  ),
+                ),
               ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (final s in p.subtareasDe(t.id))
+                    _tarjeta(p, s, mesActual),
+                ],
+              ),
+            ),
             const SizedBox(height: 6),
           ] else if (p.grupoDe(t) == null)
             _tarjeta(p, t, mesActual),
@@ -1100,55 +1162,53 @@ class _PestanaPeriodo extends StatelessWidget {
 
   Widget _tarjeta(Programa p, TareaPrograma t, int mesActual) => Padding(
     padding: const EdgeInsets.only(bottom: 8),
-    child: Material(
-      color: Colors.white,
+    child: Pulsable(
+      fondo: Colors.white,
       borderRadius: BorderRadius.circular(14),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(14),
-        onTap: () => onAbrir(t, _mesParaFicha(t, mesActual)),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  IconoCierre(tarea: t, tamano: 26),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      tituloTarea(t),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w600,
-                        fontSize: 13,
-                        color: tinta,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Text(
-                    '${t.realHasta(t.nMeses - 1)}/${t.totalPlan}',
+      color: _acentoGrupo,
+      onTap: () => onAbrir(t, _mesParaFicha(t, mesActual)),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                IconoCierre(tarea: t, tamano: 26),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    tituloTarea(t),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
-                      fontWeight: FontWeight.w800,
-                      fontSize: 12.5,
-                      color: tintaSuave,
+                      fontWeight: FontWeight.w600,
+                      fontSize: 13,
+                      color: tinta,
                     ),
                   ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              TiraMeses(
-                plan: t.plan,
-                real: t.real,
-                mesActual: mesActual,
-                claveInicio: p.claveInicio,
-                alto: 14,
-                onTap: (m) => onAbrir(t, m),
-              ),
-            ],
-          ),
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  '${t.realHasta(t.nMeses - 1)}/${t.totalPlan}',
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 12.5,
+                    color: tintaSuave,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            TiraMeses(
+              plan: t.plan,
+              real: t.real,
+              mesActual: mesActual,
+              claveInicio: p.claveInicio,
+              alto: 14,
+              onTap: (m) => onAbrir(t, m),
+            ),
+          ],
         ),
       ),
     ),
@@ -1167,6 +1227,9 @@ class _PestanaPeriodo extends StatelessWidget {
   }
 }
 
+/// Color de los grupos en la vista del período (ahí no hay un estado del mes).
+const _acentoGrupo = Color(0xFF2E6DB4);
+
 /// Encabezado de un grupo en la vista del período, con el avance de sus subtareas.
 class _CabeceraGrupo extends StatelessWidget {
   final TareaPrograma grupo;
@@ -1182,39 +1245,45 @@ class _CabeceraGrupo extends StatelessWidget {
   Widget build(BuildContext context) {
     final (plan, real) = programa.avanceGrupo(grupo.id);
     final n = programa.subtareasDe(grupo.id).length;
-    return InkWell(
-      borderRadius: BorderRadius.circular(12),
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(2, 6, 4, 8),
-        child: Row(
-          children: [
-            const IconoGrupo(tamano: 26),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                tituloTarea(grupo),
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontWeight: FontWeight.w800,
-                  fontSize: 13,
-                  color: tinta,
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Pulsable(
+        fondo: _acentoGrupo.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(14),
+        color: _acentoGrupo,
+        escala: 0.985,
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(10, 10, 12, 10),
+          child: Row(
+            children: [
+              const IconoGrupo(tamano: 30, color: _acentoGrupo),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  tituloTarea(grupo),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 14,
+                    color: tinta,
+                  ),
                 ),
               ),
-            ),
-            const SizedBox(width: 8),
-            Text(
-              n == 0
-                  ? 'Sin subtareas'
-                  : '${real.fold(0, (a, b) => a + b)}/${plan.fold(0, (a, b) => a + b)}',
-              style: const TextStyle(
-                fontWeight: FontWeight.w800,
-                fontSize: 12.5,
-                color: tintaSuave,
+              const SizedBox(width: 8),
+              Text(
+                n == 0
+                    ? 'Sin subtareas'
+                    : '${real.fold(0, (a, b) => a + b)}/${plan.fold(0, (a, b) => a + b)}',
+                style: const TextStyle(
+                  fontWeight: FontWeight.w800,
+                  fontSize: 12.5,
+                  color: _acentoGrupo,
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
