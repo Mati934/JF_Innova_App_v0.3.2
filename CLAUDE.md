@@ -60,6 +60,7 @@ iOS se compila, firma y valida en Mac (`docs/IOS_HANDOFF_MAC_CHECKLIST.md`).
 ## Convenciones
 
 - Buscar el módulo vecino más parecido y copiar su patrón antes de crear algo nuevo.
+- Interfaz: estilo actual y pasos para actualizar una pantalla ("actualiza la interfaz de X", "déjala como Turno"): `docs/ACTUALIZAR_INTERFAZ.md`.
 - Controllers async: flag `_disposed` + `_safeNotify()` para no notificar tras `dispose`.
 - Versión de la DB local: `_dbVersion` en `lib/core/database/database_helper.dart`. Toda migración nueva va en `onUpgrade` con `if (oldVersion < N)` y columnas con `_safeAddColumn`. Subir `_dbVersion`.
 - Registros creados/editados offline llevan `subido = 0`; `SyncService` los sube y marca `subido = 1`.

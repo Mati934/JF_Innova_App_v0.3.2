@@ -1158,6 +1158,15 @@ class SyncService {
         datosParaNube.remove('eliminado');
         datosParaNube.remove('pdf_path_local');
         datosParaNube.remove('app_version');
+        // Pre zarpe (2026-12-08, supabase_migration_pre_zarpe_v1.sql):
+        // `es_pre_zarpe` solo se envía cuando es true y `area_id` cuando lo hay
+        // (las actividades formativas no lo guardan).
+        if (row['es_pre_zarpe'] == 1) {
+          datosParaNube['es_pre_zarpe'] = true;
+        } else {
+          datosParaNube.remove('es_pre_zarpe');
+        }
+        if (row['area_id'] == null) datosParaNube.remove('area_id');
         // Solo las inspecciones de un formato propio (ej. Searov) lo envían;
         // el resto sube igual que antes de existir la columna.
         final formato = row['formato_informe']?.toString();

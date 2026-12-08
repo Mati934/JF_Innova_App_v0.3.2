@@ -9,7 +9,7 @@ class DatabaseHelper {
   static Database? _database;
 
   static const int _dbVersion =
-      70; // Incrementa este número cada vez que hagas un cambio en la estructura de la base de datos
+      71; // Incrementa este número cada vez que hagas un cambio en la estructura de la base de datos
   static const String _dbName = 'jfinnova_v18_local.db';
 
   DatabaseHelper._init();
@@ -195,7 +195,9 @@ class DatabaseHelper {
         inspector_nombre TEXT,
         recibe_nombre TEXT,
         firma_inspector_path TEXT,
-        firma_recibe_path TEXT
+        firma_recibe_path TEXT,
+        area_id TEXT,
+        es_pre_zarpe INTEGER DEFAULT 0
       )
     ''');
 
@@ -2040,6 +2042,17 @@ class DatabaseHelper {
     if (oldVersion < 70) {
       await _createFotosObservacionVinculoSchema(db);
       debugPrint('✅ Parche v70 aplicado (vínculo de fotos con observación).');
+    }
+    if (oldVersion < 71) {
+      // Pre zarpe (2026-12-08): inspección sin centro; el área se guarda aparte.
+      await _safeAddColumn(db, 'actividades_pendientes', 'area_id', 'TEXT');
+      await _safeAddColumn(
+        db,
+        'actividades_pendientes',
+        'es_pre_zarpe',
+        'INTEGER DEFAULT 0',
+      );
+      debugPrint('✅ Parche v71 aplicado (pre zarpe y área de la actividad).');
     }
   }
 

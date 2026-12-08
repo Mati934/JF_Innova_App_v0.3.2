@@ -1,4 +1,5 @@
 import '../../domain/formato_inspeccion.dart';
+import '../../domain/tipos_inspeccion.dart';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
@@ -33,9 +34,8 @@ class InspectionSetupController extends ChangeNotifier {
   String? contratistaId;
   String? embarcacionId;
 
-  // --- NUEVA VARIABLE: TIPO DE REPORTE ---
-  // false = Inicial (0), true = Consecutiva (1)
-  bool _esConsecutiva = false;
+  /// Inicial, consecutiva o pre zarpe (Searov solo usa inicial).
+  TipoInforme _tipoInforme = TipoInforme.inicial;
 
   final TextEditingController numeroInformeController = TextEditingController();
 
@@ -46,24 +46,27 @@ class InspectionSetupController extends ChangeNotifier {
   bool esInspeccionCompleta = false;
 
   // Constantes de UI
-  final List<String> tiposInspeccion = [
-    'INSPECCION_BUCEO',
-    'INSPECCION_EMBARCACION',
-  ];
-  final List<String> estadosPuerto = ['ABIERTO', 'CERRADO'];
-  final List<String> opcionesPuertoCerrado = [
-    'PRE_INSPECCION',
-    'CHARLAS_SEGURIDAD',
-    'LIMPIEZA_PLAYA',
-    'SIN_ACTIVIDAD',
-    'OTRAS_LABORES',
-  ];
+  final List<String> tiposInspeccion = TipoInspeccion.disponibles;
 
   // Getters
   bool get isLoading => _isLoading;
   bool get isSaving => _isSaving;
   String? get errorMessage => _errorMessage;
-  bool get esConsecutiva => _esConsecutiva; // Getter para la UI
+  TipoInforme get tipoInforme => _tipoInforme;
+
+  /// Inspección completa (no bitácora): puerto abierto, o cerrado con
+  /// pre inspección.
+  bool get requiereInspeccion =>
+      estadoPuerto == 'ABIERTO' ||
+      (estadoPuerto == 'CERRADO' &&
+          actividadPuertoCerrado == 'PRE_INSPECCION');
+
+  /// Searov no distingue inicial / consecutiva / pre zarpe.
+  bool get eligeTipoInforme => formato == FormatoInspeccion.estandar;
+
+  /// Pre zarpe: sin centro y con el servicio siempre habilitado.
+  bool get esPreZarpe =>
+      requiereInspeccion && _tipoInforme == TipoInforme.preZarpe;
 
   List<Map<String, dynamic>> get areas => _areas;
   List<Map<String, dynamic>> get centros => _centros;
@@ -104,11 +107,14 @@ class InspectionSetupController extends ChangeNotifier {
 
   // --- MÉTODOS DE SELECCIÓN ---
 
-  // NUEVO MÉTODO PARA CAMBIAR TIPO
-  void setEsConsecutiva(bool valor) {
-    _esConsecutiva = valor;
+  /// Al elegir pre zarpe se quita el centro si ya se había elegido.
+  void setTipoInforme(TipoInforme valor) {
+    _tipoInforme = valor;
+    if (valor == TipoInforme.preZarpe) centroId = null;
     notifyListeners();
   }
+
+  void limpiarError() => _errorMessage = null;
 
   void setArea(String? v) {
     areaId = v;
@@ -128,16 +134,8 @@ class InspectionSetupController extends ChangeNotifier {
     notifyListeners();
   }
 
-  void setCentro(String? v) async {
+  void setCentro(String? v) {
     centroId = v;
-    notifyListeners();
-
-    // --- CORRECCIÓN CLEAN CODE ---
-    // NO llamamos a sugerirSiguienteNumeroReporte.
-    // Dejamos el campo vacío para indicar que es nuevo y está pendiente.
-    if (v != null) {
-      numeroInformeController.text = ""; // Se queda vacío
-    }
     notifyListeners();
   }
 
@@ -226,10 +224,9 @@ class InspectionSetupController extends ChangeNotifier {
       createdActivityId ??= const Uuid().v4();
 
       // Regla de Negocio: ¿Es inspección completa o solo bitácora?
-      esInspeccionCompleta =
-          estadoPuerto == 'ABIERTO' ||
-          (estadoPuerto == 'CERRADO' &&
-              actividadPuertoCerrado == 'PRE_INSPECCION');
+      esInspeccionCompleta = requiereInspeccion;
+      final preZarpe = esPreZarpe;
+      final centroFinal = preZarpe ? null : centroId;
 
       finalActivityType = esInspeccionCompleta ? tipoActividad! : 'BITACORA';
 
@@ -238,15 +235,19 @@ class InspectionSetupController extends ChangeNotifier {
           : null;
 
       // Obtener nombre del centro para la UI
-      finalCentroNombre = _centros.firstWhere(
-        (c) => c['id'] == centroId,
-        orElse: () => {'nombre': 'Centro Desconocido'},
-      )['nombre'];
+      finalCentroNombre = preZarpe
+          ? 'Sin centro (pre zarpe)'
+          : _centros.firstWhere(
+              (c) => c['id'] == centroId,
+              orElse: () => {'nombre': 'Centro Desconocido'},
+            )['nombre'];
 
       final datosActividad = {
         'id': createdActivityId,
         'usuario_id': userId,
-        'centro_id': centroId,
+        'centro_id': centroFinal,
+        'area_id': areaId,
+        'es_pre_zarpe': preZarpe ? 1 : 0,
         'fecha_realizacion': DateTime.now().toIso8601String(),
         'puerto_abierto': estadoPuerto == 'ABIERTO' ? 1 : 0,
         'tipo_actividad': finalActivityType,
@@ -259,7 +260,10 @@ class InspectionSetupController extends ChangeNotifier {
 
         // -----------------------------------
         'estado_final': 'En Progreso',
-        'numero_seguimiento': _esConsecutiva ? 1 : 0,
+        'numero_seguimiento':
+            esInspeccionCompleta && _tipoInforme == TipoInforme.consecutiva
+            ? 1
+            : 0,
         'subido': 0,
         'numero_reporte': _obtenerNumeroParaGuardar(),
         if (formato != FormatoInspeccion.estandar) 'formato_informe': formato,
@@ -298,18 +302,13 @@ class InspectionSetupController extends ChangeNotifier {
   // Validador manual simple para usar en el Controller
   bool validarFormulario() {
     if (areaId == null) return false;
-    if (centroId == null) return false;
+    // Pre zarpe no lleva centro.
+    if (centroId == null && !esPreZarpe) return false;
     if (estadoPuerto == 'CERRADO' && actividadPuertoCerrado == null) {
       return false;
     }
 
-    // Si es inspección completa, validamos campos técnicos
-    bool requiereTecnicos =
-        estadoPuerto == 'ABIERTO' ||
-        (estadoPuerto == 'CERRADO' &&
-            actividadPuertoCerrado == 'PRE_INSPECCION');
-
-    if (requiereTecnicos) {
+    if (requiereInspeccion) {
       if (tipoActividad == null) return false;
       if (contratistaId == null) return false;
       // Embarcación puede ser opcional dependiendo de tu lógica, asumo que no por el código original

@@ -7,6 +7,18 @@ class InspectionReportData {
       ? 'INSPECCIÓN DE EMBARCACIÓN'
       : 'INSPECCIÓN DE BUCEO';
 
+  /// Texto del tipo de informe en el PDF.
+  String get tipoInformeEtiqueta => esPreZarpe
+      ? 'PRE ZARPE'
+      : esConsecutiva
+      ? 'CONSECUTIVA'
+      : 'INICIAL';
+
+  /// Estado que se muestra en el PDF. En pre zarpe el servicio siempre está
+  /// habilitado; el dato guardado (`estado_faena`) sigue siendo `HABILITADA`.
+  String get estadoParaMostrar =>
+      esPreZarpe ? 'SERVICIO HABILITADO' : estadoGlobal;
+
   final String empresaProveedor;
   final String empresaContratista;
   final String cliente;
@@ -21,6 +33,10 @@ class InspectionReportData {
   final String? numeroZarpe;
 
   final bool esConsecutiva;
+
+  /// Pre zarpe (2026-12-08): inspección antes de zarpar, sin centro y con el
+  /// servicio siempre habilitado. Tiene prioridad sobre [esConsecutiva].
+  final bool esPreZarpe;
   final String appVersion;
 
   final String? encargadoCentro;
@@ -100,6 +116,7 @@ class InspectionReportData {
     this.safetyPhotosPaths = const {},
     this.safetyObservations = const {},
     this.esConsecutiva = false,
+    this.esPreZarpe = false,
     required this.appVersion,
     this.encargadoCentro,
     this.supervisorCentro,

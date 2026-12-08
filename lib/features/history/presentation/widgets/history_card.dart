@@ -55,6 +55,8 @@ class HistoryCard extends StatelessWidget {
 
     final numSeguimiento = item['numero_seguimiento'] as int? ?? 0;
     final esConsecutiva = numSeguimiento > 0;
+    // Solo el historial local trae `es_pre_zarpe` (la RPC en línea aún no).
+    final esPreZarpe = item['es_pre_zarpe'] == 1 || item['es_pre_zarpe'] == true;
 
     final pdfUrl = item['pdf_url'] as String?;
     final pdfCertUrl = item['pdf_certificado_url'] as String?;
@@ -231,9 +233,19 @@ class HistoryCard extends StatelessWidget {
                     ),
                     if (esInspeccion)
                       _MiniChip(
-                        icon: esConsecutiva ? Icons.repeat : Icons.flag,
-                        label: esConsecutiva ? 'CONSECUTIVA' : 'INICIAL',
-                        color: esConsecutiva
+                        icon: esPreZarpe
+                            ? Icons.sailing_outlined
+                            : esConsecutiva
+                            ? Icons.repeat
+                            : Icons.flag,
+                        label: esPreZarpe
+                            ? 'PRE ZARPE'
+                            : esConsecutiva
+                            ? 'CONSECUTIVA'
+                            : 'INICIAL',
+                        color: esPreZarpe
+                            ? Colors.blue.shade700
+                            : esConsecutiva
                             ? Colors.purple.shade700
                             : Colors.teal.shade700,
                       )

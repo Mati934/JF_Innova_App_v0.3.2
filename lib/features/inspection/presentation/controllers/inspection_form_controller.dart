@@ -52,6 +52,17 @@ class InspectionFormController extends ChangeNotifier {
   String? _errorMessage;
   int _numeroSeguimiento = 0;
 
+  /// Pre zarpe (2026-12-08): sin centro y con el servicio siempre habilitado.
+  bool esPreZarpe = false;
+
+  /// Área elegida en la configuración; se usa cuando no hay centro (pre zarpe).
+  String? areaId;
+
+  /// Columnas de la configuración que el formulario no edita. El guardado
+  /// reemplaza la fila completa (`INSERT OR REPLACE`), así que se vuelven a
+  /// enviar para no perderlas (antes se perdía `puerto_abierto`).
+  Map<String, Object?> _columnasConfiguracion = const {};
+
   final Map<String, String> respuestas = {};
   final Map<String, String> observaciones = {};
   final Map<String, String> criticidades = {};
@@ -140,6 +151,7 @@ class InspectionFormController extends ChangeNotifier {
         estado: porPotencialidad.resultado.etiqueta,
       );
     }
+    if (esPreZarpe) return (aprobada: true, estado: 'HABILITADA');
     if (tipoActividad != 'INSPECCION_BUCEO') {
       return (aprobada: true, estado: 'REALIZADA');
     }
@@ -218,6 +230,19 @@ class InspectionFormController extends ChangeNotifier {
           contratistaId = data['contratista_id']?.toString();
           embarcacionId = data['embarcacion_id']?.toString();
           _numeroSeguimiento = data['numero_seguimiento'] as int? ?? 0;
+          esPreZarpe = (data['es_pre_zarpe'] as int? ?? 0) == 1;
+          areaId = data['area_id']?.toString();
+          _columnasConfiguracion = {
+            for (final k in const [
+              'puerto_abierto',
+              'observaciones_generales',
+              'app_version',
+              'empresa_id',
+              'area_id',
+              'es_pre_zarpe',
+            ])
+              if (data.containsKey(k)) k: data[k],
+          };
           formatoInspeccion =
               data['formato_informe']?.toString() ?? FormatoInspeccion.estandar;
           inspectorNombreCtrl.text = data['inspector_nombre']?.toString() ?? '';
@@ -1281,6 +1306,7 @@ class InspectionFormController extends ChangeNotifier {
 
     // 1. Datos Actividad (AHORA INCLUYE PDF_URL y PDF_PATH_LOCAL)
     final actividadMap = {
+      ..._columnasConfiguracion,
       'id': activityId,
       'tipo_actividad': tipoActividad,
       'centro_id': centroId,
@@ -1560,7 +1586,7 @@ class InspectionFormController extends ChangeNotifier {
       // ---------------------------------------------------------
       // PASO D: MOSTRAR PREVISUALIZACIÓN
       // ---------------------------------------------------------
-      final estadoReporteStr = esConsecutivaFinal ? "CONSECUTIVA" : "INICIAL";
+      final estadoReporteStr = reportData.tipoInformeEtiqueta;
       final nombreFinal =
           'Informe N°${reportData.numeroReporte} $estadoReporteStr $tipoActividad.pdf';
 
@@ -1767,6 +1793,32 @@ class InspectionFormController extends ChangeNotifier {
       }
     }
 
+    // Sin centro (pre zarpe): el área y el cliente salen del área elegida.
+    if (centroId == null) {
+      if (esPreZarpe) nombreCentro = "SIN CENTRO (PRE ZARPE)";
+      if (areaId != null) {
+        final resArea = await db.query(
+          'areas',
+          where: 'id = ?',
+          whereArgs: [areaId],
+        );
+        if (resArea.isNotEmpty) {
+          nombreArea = resArea.first['nombre'] as String;
+          final empresaArea = resArea.first['empresa_id'];
+          if (empresaArea != null) {
+            final resCliente = await db.query(
+              'empresas',
+              where: 'id = ?',
+              whereArgs: [empresaArea],
+            );
+            if (resCliente.isNotEmpty) {
+              nombreCliente = resCliente.first['nombre'] as String;
+            }
+          }
+        }
+      }
+    }
+
     if (contratistaId != null) {
       final resContratista = await db.query(
         'contratistas',
@@ -1906,7 +1958,11 @@ class InspectionFormController extends ChangeNotifier {
     bool aprobadoFinal = true;
     String estadoGlobalFinal = "FINALIZADA"; // Por defecto para Embarcación
 
-    if (tipoActividad == 'INSPECCION_BUCEO') {
+    if (esPreZarpe) {
+      // Pre zarpe: el servicio siempre queda habilitado.
+      aprobadoFinal = true;
+      estadoGlobalFinal = "HABILITADA";
+    } else if (tipoActividad == 'INSPECCION_BUCEO') {
       aprobadoFinal = BuceoVerificacionModel.resolverAprobacionFaena(
         verificaciones: usaVerificacionesCriticas ? verificacionesBuceo : null,
         totalIntolerables: countIntolerables,
@@ -1955,6 +2011,7 @@ class InspectionFormController extends ChangeNotifier {
           .toUpperCase(),
       appVersion: versionApp,
       esConsecutiva: esConsecutiva,
+      esPreZarpe: esPreZarpe,
       empresaContratista: nombreEmpresaContratista,
       cliente: nombreCliente,
       logoUrl: "", // No lo necesitamos, el logo pasa en PdfIsolateParams

@@ -150,6 +150,7 @@ class DeferredPdfService {
     final int numeroSeguimiento =
         (activityRow['numero_seguimiento'] as int?) ?? 0;
     final bool esConsecutiva = numeroSeguimiento == 1;
+    final bool esPreZarpe = (activityRow['es_pre_zarpe'] as int? ?? 0) == 1;
 
     // --- Version app ---
     String versionApp = "v1.0.0";
@@ -216,6 +217,33 @@ class DeferredPdfService {
               'empresas',
               where: 'id = ?',
               whereArgs: [resArea.first['empresa_id']],
+            );
+            if (resCliente.isNotEmpty) {
+              nombreCliente = resCliente.first['nombre'] as String;
+            }
+          }
+        }
+      }
+    }
+
+    // Sin centro (pre zarpe): el área y el cliente salen del área elegida.
+    final areaIdFila = activityRow['area_id'] as String?;
+    if (centroId == null) {
+      if (esPreZarpe) nombreCentro = "SIN CENTRO (PRE ZARPE)";
+      if (areaIdFila != null) {
+        final resArea = await db.query(
+          'areas',
+          where: 'id = ?',
+          whereArgs: [areaIdFila],
+        );
+        if (resArea.isNotEmpty) {
+          nombreArea = resArea.first['nombre'] as String;
+          final empresaArea = resArea.first['empresa_id'];
+          if (empresaArea != null) {
+            final resCliente = await db.query(
+              'empresas',
+              where: 'id = ?',
+              whereArgs: [empresaArea],
             );
             if (resCliente.isNotEmpty) {
               nombreCliente = resCliente.first['nombre'] as String;
@@ -528,7 +556,11 @@ class DeferredPdfService {
     bool aprobadoFinal = true;
     String estadoGlobalFinal = "FINALIZADA";
 
-    if (tipoActividad == 'INSPECCION_BUCEO') {
+    if (esPreZarpe) {
+      // Pre zarpe: el servicio siempre queda habilitado.
+      aprobadoFinal = true;
+      estadoGlobalFinal = "HABILITADA";
+    } else if (tipoActividad == 'INSPECCION_BUCEO') {
       aprobadoFinal = BuceoVerificacionModel.resolverAprobacionFaena(
         // Searov no tiene verificaciones críticas: solo cuentan los intolerables.
         verificaciones: formato == FormatoInspeccion.estandar
@@ -573,6 +605,7 @@ class DeferredPdfService {
           .toUpperCase(),
       appVersion: versionApp,
       esConsecutiva: esConsecutiva,
+      esPreZarpe: esPreZarpe,
       empresaContratista: nombreEmpresaContratista,
       cliente: nombreCliente,
       logoUrl: "",

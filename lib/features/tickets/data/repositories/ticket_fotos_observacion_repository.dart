@@ -77,6 +77,9 @@ class TicketFotosObservacionRepository {
           .eq('id', centroId)
           .maybeSingle();
       areaId = c?['area_id'] as String?;
+    } else {
+      // Pre zarpe: sin centro, el área viene en la actividad.
+      areaId = await _areaDeActividad(inspeccionId);
     }
     String? contratistaId;
     if (embarcacionId != null) {
@@ -674,6 +677,21 @@ class TicketFotosObservacionRepository {
             idsLocales[i['referencia_id']],
       ]),
     };
+  }
+
+  /// Área guardada en la actividad (pre zarpe: sin centro). Consulta aparte y
+  /// tolerante: si la columna aún no existe en Supabase, devuelve null.
+  Future<String?> _areaDeActividad(String actividadId) async {
+    try {
+      final r = await _client
+          .from('actividades')
+          .select('area_id')
+          .eq('id', actividadId)
+          .maybeSingle();
+      return r?['area_id'] as String?;
+    } catch (_) {
+      return null;
+    }
   }
 }
 

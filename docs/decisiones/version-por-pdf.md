@@ -20,11 +20,11 @@ cambie de versión por otros motivos.
 
 - Usar la versión de la app: descartada (cambia por motivos ajenos al PDF).
 
-## Versiones actuales (2026-10-28)
+## Versiones actuales (2026-12-08)
 
 | PDF | Versión |
 |---|---|
-| Inspección buceo/embarcación | 0.2.1 |
+| Inspección buceo/embarcación | 0.2.2 (2026-12-08: pre zarpe) |
 | Registro de Visita | 0.1.0 |
 | Extintores R-004 | 0.4.0 |
 | PROSESSO | 1.0 |

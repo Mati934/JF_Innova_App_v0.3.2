@@ -395,7 +395,7 @@ class PdfGeneratorService {
                         verticalRadius: 20,
                         child: pw.Container(
                           padding: pw.EdgeInsets.symmetric(
-                            horizontal: data.esConsecutiva ? 12 : 10,
+                            horizontal: data.esConsecutiva || data.esPreZarpe ? 12 : 10,
                             vertical: 6,
                           ),
                           color: _Aq.teal,
@@ -412,7 +412,7 @@ class PdfGeneratorService {
                               ),
                               pw.SizedBox(width: 6),
                               pw.Text(
-                                data.esConsecutiva ? 'CONSECUTIVA' : 'INICIAL',
+                                data.tipoInformeEtiqueta,
                                 style: pw.TextStyle(
                                   fontSize: 9,
                                   fontWeight: pw.FontWeight.bold,
@@ -625,7 +625,7 @@ class PdfGeneratorService {
               ),
               pw.SizedBox(width: 8),
               pw.Text(
-                'Estado Final de Faena: ${data.estadoGlobal.isEmpty ? '-' : '${data.estadoGlobal[0]}${data.estadoGlobal.substring(1).toLowerCase()}'}',
+                '${data.esPreZarpe ? 'Estado del servicio' : 'Estado Final de Faena'}: ${data.estadoParaMostrar.isEmpty ? '-' : '${data.estadoParaMostrar[0]}${data.estadoParaMostrar.substring(1).toLowerCase()}'}',
                 style: pw.TextStyle(
                   fontSize: 11,
                   fontWeight: pw.FontWeight.bold,
@@ -2090,7 +2090,7 @@ class PdfGeneratorService {
   }
 
   pw.Widget _buildStatusAndStats(InspectionReportData data) {
-    final estadoUpper = data.estadoGlobal.toUpperCase();
+    final estadoUpper = data.estadoParaMostrar.toUpperCase();
     final bool esCritico = estadoUpper.contains("SUSPENDIDA");
     final PdfColor colorEstado = esCritico
         ? PdfColors.red800
@@ -2372,7 +2372,7 @@ class PdfGeneratorService {
     return widgets;
   }
 
-  static const String _pdfVersion = '0.2.1';
+  static const String _pdfVersion = '0.2.2';
 
   pw.Widget _buildFooter(pw.Context context, InspectionReportData data) {
     if (data.tipoFaena.contains('BUCEO')) {
@@ -3564,7 +3564,7 @@ class PdfGeneratorService {
                     ),
                     pw.SizedBox(height: 2),
                     pw.Text(
-                      data.esConsecutiva ? "(CONSECUTIVA)" : "(INICIAL)",
+                      "(${data.tipoInformeEtiqueta})",
                       style: pw.TextStyle(
                         fontSize: 8,
                         fontWeight: pw.FontWeight.bold,
@@ -3701,7 +3701,7 @@ class PdfGeneratorService {
                           ),
                         ),
                         pw.Text(
-                          data.esConsecutiva ? "(CONSECUTIVA)" : "(INICIAL)",
+                          "(${data.tipoInformeEtiqueta})",
                           style: pw.TextStyle(
                             fontSize: 7,
                             fontWeight: pw.FontWeight.bold,

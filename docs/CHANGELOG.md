@@ -5,6 +5,13 @@
 > Desde esa fecha se mantiene con la skill `documentar-app`.
 > Formato: `## AAAA-MM-DD` + líneas `- [Módulo] qué cambió para el usuario`.
 
+## 2026-12-08
+
+- [Inspección] Nuevo tipo de informe **Pre zarpe** (junto a Inicial y Consecutiva) en buceo y embarcación: va sin centro (si se había elegido uno, se quita) y el servicio queda siempre "Servicio Habilitado" (pantalla, PDF e historial local). Se guarda el área elegida. PDF de inspección v0.2.2. Migración `supabase_migration_pre_zarpe_v1.sql` aplicada el 2026-12-08.
+- [Inspección] Pantalla "Nueva inspección" rehecha con el estilo de Turno: listas con buscador, secciones Puerto → Inspección → Ubicación → Servicio, nombres legibles ("Inspección de buceo", "Embarcación · Original", "Pre inspección"…) en vez de códigos, y aviso cuando el servicio no tiene embarcaciones.
+- [Inspección] Arreglado: al guardar o finalizar una inspección se perdía "puerto abierto" (y la observación de puerto cerrado), y subía como puerto cerrado. Las inspecciones anteriores quedaron así en Supabase (872 de 905 de buceo y 87 de 92 de embarcación con `puerto_abierto = false`); no se corrigieron.
+- [Docs] Guía `docs/ACTUALIZAR_INTERFAZ.md` (estilo actual de pantallas) y carpeta `docs/planificacion/02_en_progreso/embarcaciones/` (pautas Seguridad y Habitabilidad, pesos y resultado para revisar con el tío).
+
 ## 2026-12-07
 
 - [Programa de trabajo] Actividades agrupadas: una fila del Excel con varias acciones (como las medidas de control de la matriz IPER, una por línea) se carga como un grupo con una subtarea por acción, cada una con su tipo, su registro y sus meses. En Mes las subtareas van juntas en la tarjeta de su grupo y en Período bajo su encabezado; el % cuenta las subtareas. El admin también puede crear grupos, agregarles subtareas y mover actividades a un grupo. El Excel de ejemplo trae una fila así. Migración `supabase_migration_cronograma_programas_v2.sql` aplicada el 2026-12-07. Sin publicar.

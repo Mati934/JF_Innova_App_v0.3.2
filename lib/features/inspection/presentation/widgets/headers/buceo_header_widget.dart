@@ -410,7 +410,8 @@ class BuceoVerificacionesWidget extends StatelessWidget {
     final verificaciones = controller.verificacionesBuceo;
     if (verificaciones == null) return const SizedBox.shrink();
 
-    final isSafe = verificaciones.faenaHabilitada;
+    // Pre zarpe: el servicio siempre queda habilitado (no se puede suspender).
+    final isSafe = controller.esPreZarpe || verificaciones.faenaHabilitada;
 
     return Column(
       children: [
@@ -450,11 +451,24 @@ class BuceoVerificacionesWidget extends StatelessWidget {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Text(
-                              "ESTADO FINAL DE FAENA",
-                              style: TextStyle(fontWeight: FontWeight.bold),
+                            Text(
+                              controller.esPreZarpe
+                                  ? "ESTADO DEL SERVICIO"
+                                  : "ESTADO FINAL DE FAENA",
+                              style: const TextStyle(
+                                fontWeight: FontWeight.bold,
+                              ),
                             ),
-                            DropdownButton<String?>(
+                            if (controller.esPreZarpe)
+                              Text(
+                                "SERVICIO HABILITADO (pre zarpe)",
+                                style: TextStyle(
+                                  color: Colors.green.shade900,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              )
+                            else
+                              DropdownButton<String?>(
                               value: verificaciones.estadoManual,
                               isDense: true,
                               underline: Container(),

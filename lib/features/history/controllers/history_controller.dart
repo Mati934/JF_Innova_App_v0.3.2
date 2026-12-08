@@ -180,13 +180,16 @@ class HistoryController extends ChangeNotifier {
     'modulo': 'Inspección',
     'tipo_registro': r['tipo_actividad'],
     'estado': r['estado_final'],
-    'ubicacion': r['centro_nombre'] ?? 'Sin ubicación',
+    'ubicacion':
+        r['centro_nombre'] ??
+        ((r['es_pre_zarpe'] == 1) ? 'Sin centro (pre zarpe)' : 'Sin ubicación'),
     'fecha_realizacion': r['fecha_realizacion'],
     'numero_reporte': r['numero_reporte'],
     'pdf_url': r['pdf_url'],
     'pdf_path_local': r['pdf_path_local'],
     'inspector_nombre': r['inspector_nombre'] ?? 'Usuario',
     'numero_seguimiento': r['numero_seguimiento'] ?? 0,
+    'es_pre_zarpe': r['es_pre_zarpe'] ?? 0,
     'usuario_id': r['usuario_id'],
     'centro_id': r['centro_id'],
     'embarcacion_id': r['embarcacion_id'],

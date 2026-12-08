@@ -21,5 +21,6 @@
 | [Home con empresa fija, sin selector](home-empresa-fija.md) | Vigente | Pendiente de confirmar |
 | [Ocultar checklists de herramientas viejos del Registro de Visita](ocultar-checklists-herramientas-viejos.md) | Vigente | 2026-10-22 |
 | [Permisos de checklists configurables por rol](permisos-checklists-por-rol.md) | Vigente | 2026-10-22 |
+| [Pre zarpe en columna propia `es_pre_zarpe`](pre-zarpe-columna-propia.md) | Vigente | 2026-12-08 |
 
 Formato de cada archivo: ver la skill `documentar-app`.

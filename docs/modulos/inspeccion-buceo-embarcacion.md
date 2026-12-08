@@ -2,7 +2,7 @@
 
 > **Para qué es:** Ficha del módulo Inspección de Buceo y Embarcación: qué hace hoy, reglas de negocio, tablas, pantallas y pendientes.
 
-> Clave: `INSPECCION` · Estado: en producción · Última revisión: 2026-11-29
+> Clave: `INSPECCION` · Estado: en producción · Última revisión: 2026-12-08
 > Empresas con el módulo (2026-10-22): AquaChile, JF Innova, Servimaf.
 
 ## Qué hace
@@ -25,6 +25,11 @@ de informe oficial. Los "No cumple" alimentan el módulo de [Tickets](tickets.md
     embarcación rota de servicio; ese selector sigue en AST. Riesgo conocido: si la embarcación está asignada a
     otro servicio, no aparece y hay que reasignarla en Administración (no crearla de nuevo).
   - Puerto cerrado con otra actividad → se registra solo como **BITACORA**.
+- **Tipo de informe** (2026-12-08): Inicial, Consecutiva o **Pre zarpe** (solo formato estándar). Pre zarpe va
+  **sin centro** (si se había elegido, se quita), guarda el área en `actividades.area_id` (el área y el cliente del PDF
+  salen de ahí) y el servicio queda siempre habilitado: se guarda `estado_faena = HABILITADA` y se muestra
+  "Servicio Habilitado". En buceo no se puede forzar suspensión. El historial en línea y el dashboard todavía no lo
+  distinguen (pendiente).
 - **Buceo**: exige al menos **1 participante** en la cuadrilla para finalizar
   (confirmado 2026-10-22). Registra nivel de buceo (`Superficie, Basico,
   Intermedio, Avanzado`), profundidad máxima, compresores y supervisor.
@@ -60,7 +65,9 @@ de informe oficial. Los "No cumple" alimentan el módulo de [Tickets](tickets.md
 
 ## Pantallas
 
-1. `InspectionSetupScreen`: datos iniciales (área, centro, puerto, tipo, contratista, embarcación).
+1. `InspectionSetupScreen` ("Nueva inspección", rehecha 2026-12-08 con `CampoSeleccion`): Puerto → Inspección (tipo y
+   tipo de informe) → Ubicación (área, centro) → Servicio (contratista, embarcación). Nombres legibles en
+   `lib/features/inspection/domain/tipos_inspeccion.dart`.
 2. `InspectionFormScreen`: encabezado según tipo, parámetros de faena, preguntas
    por categoría, verificaciones, fotos y botón Finalizar.
 
@@ -68,11 +75,17 @@ de informe oficial. Los "No cumple" alimentan el módulo de [Tickets](tickets.md
 
 - `lib/features/inspection/presentation/controllers/inspection_setup_controller.dart`
 - `lib/features/inspection/presentation/controllers/inspection_form_controller.dart`
-- `lib/features/inspection/services/pdf_generator_service.dart` (PDF v0.2.1)
+- `lib/features/inspection/services/pdf_generator_service.dart` (PDF v0.2.2)
 - `lib/features/inspection/services/deferred_pdf_service.dart`
 - `lib/features/tickets/data/repositories/ticket_fotos_observacion_repository.dart` (tickets de fotos con observación)
 
 ## Pendientes
+
+- Mostrar pre zarpe en el historial en línea (RPC
+  `historial_unificado`) y en el dashboard (área por `area_id` cuando no hay centro).
+- Decidir si se corrige `puerto_abierto` en las inspecciones antiguas (quedó `false` por un error del guardado,
+  arreglado 2026-12-08).
+- Pautas de embarcación Seguridad y Habitabilidad: [carpeta embarcaciones](../planificacion/02_en_progreso/embarcaciones/README.md).
 
 - Decidir si se regeneran los PDFs de embarcación diferidos emitidos entre
   2026-03-31 y 2026-10-28 (salieron sin dotación).

@@ -120,7 +120,7 @@ class _InspectionFormScreenState extends State<InspectionFormScreen> {
     if (avisarEstado) {
       final continuar = await showEstadoFaenaWarningDialog(
         context,
-        estado: preview.estado,
+        estado: _controller.esPreZarpe ? 'SERVICIO HABILITADO' : preview.estado,
         aprobada: preview.aprobada,
         detalle: intolerables > 0 && preview.aprobada
             ? 'Hay $intolerables hallazgo(s) intolerable(s) y la faena fue aprobada '

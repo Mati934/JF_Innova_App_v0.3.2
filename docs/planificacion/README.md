@@ -45,6 +45,8 @@ la clasificacion indicada aqui.
 
 - [Tickets automaticos por hallazgo AST](03_por_realizar/PLAN_TICKETS_POR_HALLAZGO_AST.md) —
   un ticket por cada registro de hallazgo, con vinculo e idempotencia propios.
+- [Embarcaciones (pautas nuevas + pre zarpe)](02_en_progreso/embarcaciones/README.md) — carpeta con requisitos,
+  estado actual, propuesta, pesos y pautas; pre zarpe hecho en código (2026-12-08).
 - [Cronograma / programa de trabajo](02_en_progreso/cronograma/README.md) — carpeta con requisitos, plan
   vigente (2026-12-07), dashboard y el Excel; en definicion, falta revisar el Excel real.
 - [Boceto de Tickets por Area](03_por_realizar/BOCETO_TICKETS_POR_AREA.md).

@@ -712,6 +712,9 @@ class TicketRepository {
           .eq('id', centroId)
           .maybeSingle();
       areaId = centro?['area_id'] as String?;
+    } else {
+      // Pre zarpe: sin centro, el área viene en la actividad.
+      areaId = await _areaDeActividad(inspeccionId);
     }
 
     // El ticket hereda el contratista dueño de la embarcación (si aplica).
@@ -1198,6 +1201,9 @@ class TicketRepository {
           .eq('id', centroId)
           .maybeSingle();
       areaId = centro?['area_id'] as String?;
+    } else {
+      // Pre zarpe: sin centro, el área viene en la actividad.
+      areaId = await _areaDeActividad(inspeccionId);
     }
 
     final embarcacion = await _client
@@ -1894,5 +1900,20 @@ class TicketRepository {
 
   Future<void> unsubscribe(RealtimeChannel channel) async {
     await _client.removeChannel(channel);
+  }
+
+  /// Área guardada en la actividad (pre zarpe: sin centro). Consulta aparte y
+  /// tolerante: si la columna aún no existe en Supabase, devuelve null.
+  Future<String?> _areaDeActividad(String actividadId) async {
+    try {
+      final r = await _client
+          .from('actividades')
+          .select('area_id')
+          .eq('id', actividadId)
+          .maybeSingle();
+      return r?['area_id'] as String?;
+    } catch (_) {
+      return null;
+    }
   }
 }
