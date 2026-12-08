@@ -108,6 +108,12 @@ void main() {
       );
       expect(_nonBuceoData(esPreZarpe: true).tipoInformeEtiqueta, 'PRE ZARPE');
     });
+    test('puerto cerrado: NO APLICA también en pre zarpe y genera PDF', () async {
+      final data = _nonBuceoData(esPreZarpe: true, estadoGlobal: 'NO APLICA');
+      expect(data.estadoParaMostrar, 'NO APLICA');
+      final bytes = await generatePdfEntryPoint(paramsFor(data));
+      expect(String.fromCharCodes(bytes.sublist(0, 5)), startsWith('%PDF'));
+    });
   });
 
   group('Inspection PDF - No Buceo', () {
@@ -500,7 +506,10 @@ InspectionReportData _pautaData({bool esPreZarpe = false}) {
   );
 }
 
-InspectionReportData _nonBuceoData({bool esPreZarpe = false}) {
+InspectionReportData _nonBuceoData({
+  bool esPreZarpe = false,
+  String estadoGlobal = 'HABILITADA',
+}) {
   return InspectionReportData(
     esPreZarpe: esPreZarpe,
     empresaProveedor: 'SERVIMAF',
@@ -519,7 +528,7 @@ InspectionReportData _nonBuceoData({bool esPreZarpe = false}) {
     profesional: 'Inspector',
     tipoFaena: InspectionReportData.tipoFaenaDe('INSPECCION_EMBARCACION'),
     supervisor: 'Supervisor',
-    estadoGlobal: 'HABILITADA',
+    estadoGlobal: estadoGlobal,
     esAprobado: true,
     equipo: const [],
     items: [

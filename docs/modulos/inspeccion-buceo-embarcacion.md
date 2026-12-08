@@ -24,7 +24,12 @@ de informe oficial. Los "No cumple" alimentan el módulo de [Tickets](tickets.md
     Entre 2026-11-17 y 2026-11-24 mostraba todas ("nombre · servicio") para evitar duplicados cuando una
     embarcación rota de servicio; ese selector sigue en AST. Riesgo conocido: si la embarcación está asignada a
     otro servicio, no aparece y hay que reasignarla en Administración (no crearla de nuevo).
-  - Puerto cerrado con otra actividad → se registra solo como **BITACORA**.
+  - Puerto cerrado con otra actividad → se registra solo como **BITACORA**. Desde 2026-12-08 las actividades con
+    puerto cerrado son solo **Pre inspección**, **Sin actividad** y **Otras labores** (se quitaron Charlas de
+    seguridad y Limpieza de playa).
+  - **Puerto cerrado** (2026-12-08): la faena no se habilita ni se suspende; queda **NO APLICA** (`estado_faena`), también
+    en pre zarpe. Los resultados de pauta y de Searov embarcación no cambian. Solo cuenta `puerto_abierto = 0`
+    explícito (los borradores anteriores al arreglo lo tienen vacío y se tratan como abierto).
 - **Tipo de informe** (2026-12-08): Inicial, Consecutiva o **Pre zarpe** (solo formato estándar). Pre zarpe va
   **sin centro** (si se había elegido, se quita), guarda el área en `actividades.area_id` (el área y el cliente del PDF
   salen de ahí) y el servicio queda siempre habilitado: se guarda `estado_faena = HABILITADA` y se muestra
@@ -85,7 +90,7 @@ de informe oficial. Los "No cumple" alimentan el módulo de [Tickets](tickets.md
 
 - `lib/features/inspection/presentation/controllers/inspection_setup_controller.dart`
 - `lib/features/inspection/presentation/controllers/inspection_form_controller.dart`
-- `lib/features/inspection/services/pdf_generator_service.dart` (PDF v0.2.3)
+- `lib/features/inspection/services/pdf_generator_service.dart` (PDF v0.2.4)
 - `lib/features/inspection/services/deferred_pdf_service.dart`
 - `lib/features/tickets/data/repositories/ticket_fotos_observacion_repository.dart` (tickets de fotos con observación)
 

@@ -600,8 +600,18 @@ class PdfGeneratorService {
 
   pw.Widget _buildBuceoStatusBar(InspectionReportData data) {
     final bool habilitada = data.estadoGlobal.toUpperCase() == 'HABILITADA';
-    final PdfColor bg = habilitada ? _Aq.greenLight : _Aq.redLight;
-    final PdfColor fg = habilitada ? _Aq.green : _Aq.red;
+    // Puerto cerrado: NO APLICA, en gris (ni verde ni rojo).
+    final bool noAplica = data.estadoGlobal.toUpperCase() == 'NO APLICA';
+    final PdfColor bg = habilitada
+        ? _Aq.greenLight
+        : noAplica
+        ? PdfColors.grey200
+        : _Aq.redLight;
+    final PdfColor fg = habilitada
+        ? _Aq.green
+        : noAplica
+        ? PdfColors.grey800
+        : _Aq.red;
 
     return pw.Container(
       padding: const pw.EdgeInsets.symmetric(horizontal: 18, vertical: 11),
@@ -2097,15 +2107,20 @@ class PdfGeneratorService {
     final bool esCritico =
         estadoUpper.contains("SUSPENDIDA") || estadoUpper == "NO CUMPLE";
     final bool conObservaciones = estadoUpper.contains("CON OBSERVACIONES");
+    final bool noAplica = estadoUpper == "NO APLICA";
     final PdfColor colorEstado = esCritico
         ? PdfColors.red800
         : conObservaciones
         ? PdfColors.orange800
+        : noAplica
+        ? PdfColors.grey800
         : PdfColors.green800;
     final PdfColor bgEstado = esCritico
         ? PdfColors.red100
         : conObservaciones
         ? PdfColors.orange50
+        : noAplica
+        ? PdfColors.grey200
         : PdfColors.green100;
     // Embarcación Original no muestra estado; las pautas sí (resultado) y el
     // pre zarpe también (Servicio habilitado).
@@ -2394,7 +2409,7 @@ class PdfGeneratorService {
     return widgets;
   }
 
-  static const String _pdfVersion = '0.2.3';
+  static const String _pdfVersion = '0.2.4';
 
   pw.Widget _buildFooter(pw.Context context, InspectionReportData data) {
     if (data.tipoFaena.contains('BUCEO')) {

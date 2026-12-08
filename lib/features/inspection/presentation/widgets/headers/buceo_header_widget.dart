@@ -411,7 +411,12 @@ class BuceoVerificacionesWidget extends StatelessWidget {
     if (verificaciones == null) return const SizedBox.shrink();
 
     // Pre zarpe: el servicio siempre queda habilitado (no se puede suspender).
-    final isSafe = controller.esPreZarpe || verificaciones.faenaHabilitada;
+    // Puerto cerrado: no aplica (ni habilitada ni suspendida).
+    final puertoCerrado = controller.puertoCerrado;
+    final isSafe =
+        puertoCerrado ||
+        controller.esPreZarpe ||
+        verificaciones.faenaHabilitada;
 
     return Column(
       children: [
@@ -459,7 +464,15 @@ class BuceoVerificacionesWidget extends StatelessWidget {
                                 fontWeight: FontWeight.bold,
                               ),
                             ),
-                            if (controller.esPreZarpe)
+                            if (puertoCerrado)
+                              Text(
+                                "NO APLICA (puerto cerrado)",
+                                style: TextStyle(
+                                  color: Colors.grey.shade800,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              )
+                            else if (controller.esPreZarpe)
                               Text(
                                 "SERVICIO HABILITADO (pre zarpe)",
                                 style: TextStyle(

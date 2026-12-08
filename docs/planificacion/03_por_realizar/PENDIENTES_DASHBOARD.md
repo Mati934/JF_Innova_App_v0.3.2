@@ -110,4 +110,6 @@ No se copian aquí para no duplicar: al empezar ese trabajo, pasarlos a `dashboa
         `src/context/themeTokens.ts`, `charts/chart.constants.ts`, `InspeccionDetallePanel.tsx` y
         `DashboardView.design.tsx`. En tickets equivale a **Alto**.
   - [ ] Separar por pauta (Original / Seguridad / Habitabilidad) donde se agrupa por tipo de inspección.
+  - [ ] `estado_faena = 'NO APLICA'` (puerto cerrado, desde 2026-12-08): mostrarlo como tal, no como habilitada.
+        `esSuspendida` ya lo trata como no suspendida (solo cuenta `SUSPENDIDA`).
 - **Estado:** listo para hacer.

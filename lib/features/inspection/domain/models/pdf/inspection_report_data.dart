@@ -23,7 +23,9 @@ class InspectionReportData {
   /// habilitado; el dato guardado (`estado_faena`) sigue siendo `HABILITADA`.
   /// En las pautas ponderadas manda su resultado, también en pre zarpe.
   String get estadoParaMostrar =>
-      esPreZarpe && !esPautaPonderada ? 'SERVICIO HABILITADO' : estadoGlobal;
+      esPreZarpe && estadoGlobal.toUpperCase() == 'HABILITADA'
+      ? 'SERVICIO HABILITADO'
+      : estadoGlobal;
 
   /// Pauta de embarcación con criticidad fija (Seguridad, Habitabilidad).
   bool get esPautaPonderada =>

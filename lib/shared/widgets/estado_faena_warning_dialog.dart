@@ -67,8 +67,18 @@ class _EstadoFaenaWarningDialogState extends State<_EstadoFaenaWarningDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final color = widget.aprobada ? Colors.green.shade700 : Colors.red.shade700;
-    final fondo = widget.aprobada ? Colors.green.shade50 : Colors.red.shade50;
+    // Puerto cerrado: "NO APLICA" en gris, ni aprobada ni suspendida.
+    final noAplica = widget.estado.toUpperCase() == 'NO APLICA';
+    final color = noAplica
+        ? Colors.grey.shade700
+        : widget.aprobada
+        ? Colors.green.shade700
+        : Colors.red.shade700;
+    final fondo = noAplica
+        ? Colors.grey.shade100
+        : widget.aprobada
+        ? Colors.green.shade50
+        : Colors.red.shade50;
     final habilitado = _restante <= 0;
 
     return AlertDialog(
@@ -76,7 +86,9 @@ class _EstadoFaenaWarningDialogState extends State<_EstadoFaenaWarningDialog> {
       title: Row(
         children: [
           Icon(
-            widget.aprobada
+            noAplica
+                ? Icons.remove_circle_outline
+                : widget.aprobada
                 ? Icons.verified_outlined
                 : Icons.warning_amber_rounded,
             color: color,

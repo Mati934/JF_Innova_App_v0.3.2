@@ -9,6 +9,7 @@ import '../../../core/services/empresa_logo_service.dart';
 import '../../../core/services/user_session.dart';
 import '../domain/formato_inspeccion.dart';
 import '../domain/resultado_pauta.dart';
+import '../domain/tipos_inspeccion.dart';
 import '../domain/models/mandatory_buceo_photo_slot.dart';
 import '../domain/models/participante_model.dart';
 import '../domain/models/pdf/inspection_report_data.dart';
@@ -595,6 +596,16 @@ class DeferredPdfService {
     } else {
       aprobadoFinal = true;
       estadoGlobalFinal = "REALIZADA";
+    }
+    // Puerto cerrado: la faena no se habilita ni se suspende (solo un 0
+    // explícito; vacío = registros anteriores al arreglo de puerto_abierto).
+    final conPuerto = estadoFaenaSegunPuerto(
+      estadoGlobalFinal,
+      puertoCerrado: activityRow['puerto_abierto'] == 0,
+    );
+    if (conPuerto != estadoGlobalFinal) {
+      aprobadoFinal = true;
+      estadoGlobalFinal = conPuerto;
     }
 
     // --- Fecha ---

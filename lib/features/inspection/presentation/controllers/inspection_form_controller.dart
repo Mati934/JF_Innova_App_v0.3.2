@@ -15,6 +15,7 @@ import 'package:printing/printing.dart';
 import 'package:uuid/uuid.dart';
 import '../../domain/formato_inspeccion.dart';
 import '../../domain/resultado_pauta.dart';
+import '../../domain/tipos_inspeccion.dart';
 import '../../domain/models/buceo_verificacion_model.dart';
 import '../../domain/models/foto_evidencia_item_id.dart';
 import '../../domain/models/participante_model.dart';
@@ -173,6 +174,19 @@ class InspectionFormController extends ChangeNotifier {
   /// En las pautas manda su resultado (también en pre zarpe: el PDF agrega
   /// "Servicio habilitado").
   ({bool aprobada, String estado}) get estadoFaenaPreview {
+    final base = _estadoFaenaSinPuerto;
+    final estado = estadoFaenaSegunPuerto(
+      base.estado,
+      puertoCerrado: puertoCerrado,
+    );
+    return estado == base.estado ? base : (aprobada: true, estado: estado);
+  }
+
+  /// Puerto cerrado elegido en la configuración. Solo cuenta un 0 explícito:
+  /// los borradores guardados antes del arreglo de 2026-12-08 lo tienen vacío.
+  bool get puertoCerrado => _columnasConfiguracion['puerto_abierto'] == 0;
+
+  ({bool aprobada, String estado}) get _estadoFaenaSinPuerto {
     final pauta = resultadoPauta;
     if (pauta != null) {
       return (
@@ -2033,6 +2047,14 @@ class InspectionFormController extends ChangeNotifier {
       aprobadoFinal = true;
       estadoGlobalFinal =
           "REALIZADA"; // O "FINALIZADA", elige la palabra técnica correcta para JF Innova
+    }
+    final conPuerto = estadoFaenaSegunPuerto(
+      estadoGlobalFinal,
+      puertoCerrado: puertoCerrado,
+    );
+    if (conPuerto != estadoGlobalFinal) {
+      aprobadoFinal = true;
+      estadoGlobalFinal = conPuerto;
     }
 
     String fmtDate(DateTime? dt) {

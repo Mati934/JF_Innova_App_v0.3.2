@@ -90,10 +90,22 @@ enum TipoInforme {
 }
 
 /// Actividades con puerto cerrado. El código se guarda tal cual.
+/// Desde 2026-12-08 solo estas tres (se quitaron Charlas de seguridad y
+/// Limpieza de playa; los registros viejos conservan su texto en
+/// `observaciones_generales`).
 const actividadesPuertoCerrado = {
   'PRE_INSPECCION': 'Pre inspección',
-  'CHARLAS_SEGURIDAD': 'Charlas de seguridad',
-  'LIMPIEZA_PLAYA': 'Limpieza de playa',
   'SIN_ACTIVIDAD': 'Sin actividad',
   'OTRAS_LABORES': 'Otras labores',
 };
+
+/// Estado de faena con el puerto cerrado (2026-12-08): no se habilita ni se
+/// suspende.
+const estadoFaenaNoAplica = 'NO APLICA';
+
+/// Con el puerto cerrado, HABILITADA / SUSPENDIDA pasan a [estadoFaenaNoAplica].
+/// Los resultados de pauta (Cumple…) y de Searov embarcación no cambian.
+String estadoFaenaSegunPuerto(String estado, {required bool puertoCerrado}) =>
+    puertoCerrado && (estado == 'HABILITADA' || estado == 'SUSPENDIDA')
+    ? estadoFaenaNoAplica
+    : estado;

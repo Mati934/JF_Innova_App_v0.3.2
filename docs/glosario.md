@@ -123,7 +123,7 @@ como Moderado para el resultado (no bloquea) y equivale a Alto en tickets. Se gu
 | Subsanación | Corrección de un ítem del ticket, con foto de evidencia. |
 | Tipo de informe (inspección) | **Inicial** (`numero_seguimiento = 0`), **Consecutiva** (`numero_seguimiento = 1`) o **Pre zarpe** (`es_pre_zarpe = true`, `numero_seguimiento = 0`, sin centro, estado guardado `HABILITADA` y mostrado "Servicio Habilitado"). Código: `TipoInforme` en `lib/features/inspection/domain/tipos_inspeccion.dart`. |
 | Tipo de inspección (nombre visible) | `INSPECCION_BUCEO` = "Inspección de buceo", `INSPECCION_EMBARCACION` = "Embarcación · Original" (desde 2026-12-08, `TipoInspeccion.etiqueta`). El código no cambia. |
-| Faena | Trabajo de buceo en un centro; puede quedar habilitada o no según verificaciones. |
+| Faena | Trabajo de buceo en un centro; puede quedar habilitada o no según verificaciones. Con el puerto cerrado queda `NO APLICA` (`actividades.estado_faena`, desde 2026-12-08; `estadoFaenaSegunPuerto` en `tipos_inspeccion.dart`). |
 | Centro | Centro de cultivo o planta donde se inspecciona. |
 | SAL / SAM | Sistemas de buceo para faenas de 20 m / 36 m. |
 | HH | Horas-hombre (actividades formativas). |
