@@ -117,11 +117,17 @@ class InspectionFormController extends ChangeNotifier {
   List<FormularioItem> get itemsPorBuzo =>
       _items.where((i) => i.aplicaPorBuzo).toList();
 
+  /// En las pautas ponderadas la criticidad es la fija del ítem (como en el
+  /// PDF diferido); en el resto, la elegida por el auditor si la hay.
+  String _criticidadDe(FormularioItem item) => esPautaPonderada
+      ? item.criticidad
+      : (criticidades[item.id] ?? item.criticidad);
+
   int get totalIntolerables {
     int total = 0;
     for (final item in _items) {
       if ((respuestas[item.id] ?? 'N/A') != 'NC') continue;
-      if ((criticidades[item.id] ?? item.criticidad) == 'Intolerable') total++;
+      if (_criticidadDe(item) == 'Intolerable') total++;
     }
     return total;
   }
@@ -426,9 +432,7 @@ class InspectionFormController extends ChangeNotifier {
       return;
     }
 
-    final fotos = await (_repo as LocalInspectionRepository).getFotosPendientes(
-      activityId,
-    );
+    final fotos = await _repo.getFotosPendientes(activityId);
     for (final foto in fotos) {
       final itemId = foto['item_id']?.toString();
       final nombre = FotoEvidenciaItemId.claveVerificacion(itemId);
@@ -1903,7 +1907,7 @@ class InspectionFormController extends ChangeNotifier {
     for (var item in items) {
       final respuesta = respuestas[item.id] ?? 'N/A';
       final observacion = observaciones[item.id] ?? '';
-      final criticidad = criticidades[item.id] ?? item.criticidad;
+      final criticidad = _criticidadDe(item);
 
       if (respuesta == 'C') {
         countC++;

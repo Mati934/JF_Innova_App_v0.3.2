@@ -59,7 +59,7 @@ void main() {
       Database? upgraded;
       try {
         upgraded = await DatabaseHelper.instance.database;
-        expect(await upgraded.getVersion(), 70);
+        expect(await upgraded.getVersion(), 71);
         // v70 agrega las columnas de vínculo (nulas) sin tocar la foto.
         expect((await upgraded.query('fotos_pendientes')).single, {
           ...photo,

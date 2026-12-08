@@ -1,14 +1,15 @@
 -- =============================================================================
 -- HISTORIAL: PRE ZARPE Y PAUTA  ·  2026-12-08
--- Agrega al final de la vista historial_unificado las columnas es_pre_zarpe y formato_informe (solo las
--- inspecciones las llenan; el resto, false / NULL) y muestra "Sin centro (pre zarpe)" como ubicación.
+-- Agrega al final de la vista historial_unificado las columnas es_pre_zarpe, formato_informe y area_id (solo las
+-- inspecciones las llenan: área del centro o, sin centro, la de actividades.area_id; el resto, false / NULL)
+-- y muestra "Sin centro (pre zarpe)" como ubicación. Así el filtro por área del historial incluye el pre zarpe.
 -- historial_autorizado hacía SELECT h.*: se recrea con la lista de columnas explícita y las dos nuevas
 -- (cambia su tipo de retorno, por eso DROP + CREATE, con los mismos permisos).
 -- Nadie más depende de la vista (revisado 2026-12-08); el dashboard no la usa.
 -- Ejecutar MANUALMENTE. Reejecutable: sí. Pasos: 0 -> 1 (BEGIN..COMMIT) -> 2.
 -- =============================================================================
 
--- 0. SOLO LECTURA. Esperado: 15 columnas, sin es_pre_zarpe.
+-- 0. SOLO LECTURA. Esperado: 15 columnas (o 18 si ya se aplicó).
 select count(*) from pg_attribute where attrelid = 'public.historial_unificado'::regclass and attnum > 0;
 
 -- 1. CAMBIO
@@ -34,7 +35,8 @@ CREATE OR REPLACE VIEW public.historial_unificado AS
     a.embarcacion_id,
     a.empresa_id,
     a.es_pre_zarpe,
-    a.formato_informe
+    a.formato_informe,
+    COALESCE(c.area_id, a.area_id) AS area_id
    FROM actividades a
      LEFT JOIN centros c ON c.id = a.centro_id
      LEFT JOIN usuarios u ON u.id = a.usuario_id
@@ -60,7 +62,8 @@ UNION ALL
     NULL::uuid AS embarcacion_id,
     v.empresa_id,
     false AS es_pre_zarpe,
-    NULL::text AS formato_informe
+    NULL::text AS formato_informe,
+    NULL::uuid AS area_id
    FROM visitas_tecnicas v
      LEFT JOIN usuarios u ON u.id = v.usuario_id
   WHERE v.estado_final <> ALL (ARRAY['Eliminada'::text, 'En Progreso'::text])
@@ -81,7 +84,8 @@ UNION ALL
     NULL::uuid AS embarcacion_id,
     h.empresa_id,
     false AS es_pre_zarpe,
-    NULL::text AS formato_informe
+    NULL::text AS formato_informe,
+    NULL::uuid AS area_id
    FROM hidroser_inspecciones h
      LEFT JOIN hidroser_listas hl ON hl.codigo = h.lista_codigo
      LEFT JOIN usuarios u ON u.id = h.usuario_id
@@ -103,7 +107,8 @@ UNION ALL
     a.embarcacion_id,
     a.empresa_id,
     false AS es_pre_zarpe,
-    NULL::text AS formato_informe
+    NULL::text AS formato_informe,
+    NULL::uuid AS area_id
    FROM ast_informes a
      LEFT JOIN usuarios u ON u.id = a.usuario_id
   WHERE a.estado_final <> ALL (ARRAY['Eliminada'::text, 'En Progreso'::text])
@@ -124,7 +129,8 @@ UNION ALL
     NULL::uuid AS embarcacion_id,
     b.empresa_id,
     false AS es_pre_zarpe,
-    NULL::text AS formato_informe
+    NULL::text AS formato_informe,
+    NULL::uuid AS area_id
    FROM buceo_equipamiento_inspecciones b
      LEFT JOIN buceo_equipamiento_listas bl ON bl.codigo = b.lista_codigo
      LEFT JOIN usuarios u ON u.id = b.usuario_id
@@ -149,7 +155,8 @@ UNION ALL
     NULL::uuid AS embarcacion_id,
     m.empresa_id,
     false AS es_pre_zarpe,
-    NULL::text AS formato_informe
+    NULL::text AS formato_informe,
+    NULL::uuid AS area_id
    FROM merieux_visitas m
      LEFT JOIN usuarios u ON u.id = m.usuario_id
   WHERE (m.estado_final <> ALL (ARRAY['Eliminada'::text, 'En Progreso'::text])) AND m.eliminado = false
@@ -170,7 +177,8 @@ UNION ALL
     NULL::uuid AS embarcacion_id,
     i.empresa_id,
     false AS es_pre_zarpe,
-    NULL::text AS formato_informe
+    NULL::text AS formato_informe,
+    NULL::uuid AS area_id
    FROM checklist_inspecciones i
      JOIN checklists c ON c.checklist_key = i.checklist_key
      LEFT JOIN usuarios u ON u.id = i.usuario_id
@@ -192,7 +200,8 @@ UNION ALL
     NULL::uuid AS embarcacion_id,
     r.empresa_id,
     false AS es_pre_zarpe,
-    NULL::text AS formato_informe
+    NULL::text AS formato_informe,
+    NULL::uuid AS area_id
    FROM registros_inmersion r
      LEFT JOIN usuarios u ON u.id = r.usuario_id
   WHERE r.estado_final <> ALL (ARRAY['Eliminada'::text, 'Borrador'::text]);
@@ -205,14 +214,14 @@ CREATE FUNCTION public.historial_autorizado(
  RETURNS TABLE(id text, modulo text, tipo_registro text, estado text, ubicacion text,
    fecha_realizacion timestamp with time zone, numero_reporte text, pdf_url text, pdf_certificado_url text,
    inspector_nombre text, numero_seguimiento integer, usuario_id uuid, centro_id uuid, embarcacion_id uuid,
-   empresa_id uuid, es_pre_zarpe boolean, formato_informe text, empresa_nombre text)
+   empresa_id uuid, es_pre_zarpe boolean, formato_informe text, area_id uuid, empresa_nombre text)
  LANGUAGE sql
  STABLE SECURITY DEFINER
  SET search_path TO 'public'
 AS $function$
   SELECT h.id, h.modulo, h.tipo_registro, h.estado, h.ubicacion, h.fecha_realizacion, h.numero_reporte,
          h.pdf_url, h.pdf_certificado_url, h.inspector_nombre, h.numero_seguimiento, h.usuario_id,
-         h.centro_id, h.embarcacion_id, h.empresa_id, h.es_pre_zarpe, h.formato_informe, e.nombre
+         h.centro_id, h.embarcacion_id, h.empresa_id, h.es_pre_zarpe, h.formato_informe, h.area_id, e.nombre
   FROM public.historial_unificado h
   LEFT JOIN public.empresas e ON e.id = h.empresa_id
   WHERE h.estado NOT IN ('Eliminada', 'En Progreso', 'Borrador')
@@ -231,6 +240,6 @@ GRANT EXECUTE ON FUNCTION public.historial_autorizado(uuid, uuid, uuid, text) TO
 
 COMMIT;
 
--- 2. SOLO LECTURA. Esperado: 17 columnas en la vista; la RPC devuelve es_pre_zarpe y formato_informe.
+-- 2. SOLO LECTURA. Esperado: 18 columnas en la vista; la RPC devuelve es_pre_zarpe, formato_informe y area_id.
 select count(*) from pg_attribute where attrelid = 'public.historial_unificado'::regclass and attnum > 0;
 select pg_get_function_result('public.historial_autorizado(uuid,uuid,uuid,text)'::regprocedure);

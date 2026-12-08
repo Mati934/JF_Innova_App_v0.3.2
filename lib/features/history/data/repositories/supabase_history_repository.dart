@@ -45,8 +45,9 @@ class SupabaseHistoryRepository {
         'formato_informe': item['formato_informe'],
         'usuario_id': item['usuario_id'],
         // IDs de contexto usados para filtros y para pre-rellenar tickets.
-        // La RPC no trae área ni contratista: el controller los deduce del
-        // centro y de la embarcación.
+        // La RPC trae área solo en inspecciones (desde historial_pre_zarpe_v1,
+        // incluido el pre zarpe sin centro); si falta, el controller la deduce
+        // del centro. El contratista se deduce de la embarcación.
         'centro_id': item['centro_id'],
         'embarcacion_id': item['embarcacion_id'],
         'area_id': item['area_id'],
