@@ -57,22 +57,40 @@ class _ProgramaDetalleScreenState extends State<ProgramaDetalleScreen> {
       tareaId: t.id!,
       mesInicial: mes,
       esAdmin: _esAdmin,
-      onEditar: () => _editarTarea(t),
+      onEditar: _editarTarea,
+      onAgregarSubtarea: (g) => _editarTarea(null, grupo: g),
     );
   }
 
-  Future<void> _editarTarea(TareaPrograma? t) async {
+  /// Crea ([t] null) o modifica una actividad. [grupo]: la nueva es subtarea
+  /// de ese grupo; [nuevoGrupo]: se crea un grupo.
+  Future<void> _editarTarea(
+    TareaPrograma? t, {
+    TareaPrograma? grupo,
+    bool nuevoGrupo = false,
+  }) async {
     final p = _ctrl.programa;
     if (p == null) return;
     final cambio = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
-        builder: (_) => TareaFormScreen(ctrl: _ctrl, tarea: t),
+        builder: (_) => TareaFormScreen(
+          ctrl: _ctrl,
+          tarea: t,
+          grupo: grupo,
+          nuevoGrupo: nuevoGrupo,
+        ),
       ),
     );
     if (cambio == true && mounted) {
       mostrarMensaje(
         context,
-        t == null ? 'Actividad agregada.' : 'Actividad guardada.',
+        t != null
+            ? 'Cambios guardados.'
+            : nuevoGrupo
+            ? 'Grupo creado. Agrégale subtareas desde su ficha.'
+            : grupo != null
+            ? 'Subtarea agregada.'
+            : 'Actividad agregada.',
       );
     }
   }
@@ -178,6 +196,7 @@ class _ProgramaDetalleScreenState extends State<ProgramaDetalleScreen> {
                         'editar' => _editarDatos(),
                         'excel' => _cargarExcel(),
                         'tarea' => _editarTarea(null),
+                        'grupo' => _editarTarea(null, nuevoGrupo: true),
                         'eliminar' => _eliminar(),
                         _ => null,
                       },
@@ -205,6 +224,16 @@ class _ProgramaDetalleScreenState extends State<ProgramaDetalleScreen> {
                           child: ListTile(
                             leading: Icon(Icons.add_task_rounded),
                             title: Text('Agregar actividad'),
+                          ),
+                        ),
+                        const PopupMenuItem(
+                          value: 'grupo',
+                          child: ListTile(
+                            leading: Icon(Icons.create_new_folder_outlined),
+                            title: Text('Agregar grupo'),
+                            subtitle: Text(
+                              'Varias acciones bajo un mismo tema',
+                            ),
                           ),
                         ),
                         const PopupMenuDivider(),
@@ -377,19 +406,36 @@ class _PestanaMesState extends State<_PestanaMes> {
     if (_mes >= n) _mes = n - 1;
     final atrasadas = _mes == mesActual
         ? [
-            for (final t in p.tareas)
+            for (final t in p.actividades)
               for (var m = 0; m < mesActual && m < n; m++)
                 if (t.atrasadaEn(m, mesActual)) (t, m),
           ]
         : <(TareaPrograma, int)>[];
     final planMes = p.planMes(_mes);
     final realMes = p.realMes(_mes);
-    final pendientes = tareas
-        .where((t) => t.realEn(_mes) < t.plan[_mes])
-        .toList();
-    final cumplidas = tareas
-        .where((t) => t.realEn(_mes) >= t.plan[_mes])
-        .toList();
+    // Las subtareas del mes van juntas en la tarjeta de su grupo.
+    final items = itemsDelMes(p, tareas);
+    bool cumplida(TareaPrograma t) => t.realEn(_mes) >= t.plan[_mes];
+    final pendientes = items.where((it) => !it.$2.every(cumplida)).toList();
+    final cumplidas = items.where((it) => it.$2.every(cumplida)).toList();
+    Widget tarjeta((TareaPrograma?, List<TareaPrograma>) it) {
+      final (g, subs) = it;
+      if (g == null) {
+        return TarjetaTarea(
+          tarea: subs.first,
+          mes: _mes,
+          mesActual: mesActual,
+          onTap: () => widget.onAbrir(subs.first, _mes),
+        );
+      }
+      return TarjetaGrupo(
+        grupo: g,
+        subtareas: subs,
+        mes: _mes,
+        mesActual: mesActual,
+        onAbrir: widget.onAbrir,
+      );
+    }
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
@@ -463,26 +509,14 @@ class _PestanaMesState extends State<_PestanaMes> {
               ),
             ),
           ),
-        for (final t in pendientes)
-          TarjetaTarea(
-            tarea: t,
-            mes: _mes,
-            mesActual: mesActual,
-            onTap: () => widget.onAbrir(t, _mes),
-          ),
+        for (final it in pendientes) tarjeta(it),
         if (cumplidas.isNotEmpty && pendientes.isNotEmpty)
           _Subtitulo(
             icono: Icons.check_circle_rounded,
             color: EstadoCumplimiento.alDia.color,
             texto: 'Cumplidas (${cumplidas.length})',
           ),
-        for (final t in cumplidas)
-          TarjetaTarea(
-            tarea: t,
-            mes: _mes,
-            mesActual: mesActual,
-            onTap: () => widget.onAbrir(t, _mes),
-          ),
+        for (final it in cumplidas) tarjeta(it),
         if (atrasadas.isNotEmpty) ...[
           const SizedBox(height: 4),
           _Subtitulo(
@@ -502,6 +536,7 @@ class _PestanaMesState extends State<_PestanaMes> {
               tarea: t,
               mes: m,
               mesActual: mesActual,
+              grupo: p.grupoDe(t)?.nombre,
               onTap: () => widget.onAbrir(t, m),
             ),
         ],
@@ -544,12 +579,16 @@ class TarjetaTarea extends StatelessWidget {
   final int mes;
   final int mesActual;
   final VoidCallback onTap;
+
+  /// Nombre del grupo, si es una subtarea que se muestra suelta.
+  final String? grupo;
   const TarjetaTarea({
     super.key,
     required this.tarea,
     required this.mes,
     required this.mesActual,
     required this.onTap,
+    this.grupo,
   });
 
   @override
@@ -604,6 +643,16 @@ class TarjetaTarea extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
+                      if (grupo != null)
+                        Text(
+                          grupo!,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 11.5,
+                            color: tintaTenue,
+                          ),
+                        ),
                       Text(
                         tituloTarea(t),
                         maxLines: 2,
@@ -655,6 +704,253 @@ class TarjetaTarea extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Tarjetas del mes en orden: (null, [actividad]) para una actividad suelta
+/// y (grupo, subtareas del mes) para un grupo.
+List<(TareaPrograma?, List<TareaPrograma>)> itemsDelMes(
+  Programa p,
+  List<TareaPrograma> delMes,
+) {
+  final items = <(TareaPrograma?, List<TareaPrograma>)>[];
+  final porGrupo = <String, List<TareaPrograma>>{};
+  for (final t in delMes) {
+    final g = p.grupoDe(t);
+    if (g == null) {
+      items.add((null, [t]));
+    } else if (porGrupo[g.id!] == null) {
+      final subs = [t];
+      porGrupo[g.id!] = subs;
+      items.add((g, subs));
+    } else {
+      porGrupo[g.id!]!.add(t);
+    }
+  }
+  // Orden estable: a igual `orden`, se mantiene el de llegada.
+  final pos = {for (var i = 0; i < items.length; i++) items[i]: i};
+  items.sort((a, b) {
+    final d = (a.$1 ?? a.$2.first).orden - (b.$1 ?? b.$2.first).orden;
+    return d != 0 ? d : pos[a]! - pos[b]!;
+  });
+  return items;
+}
+
+/// Etiqueta, color e ícono del estado de una actividad en un mes.
+(String, Color, IconData) estadoEnMes(TareaPrograma t, int mes, int mesActual) {
+  final estado = EstadoMes.de(t.plan[mes], t.realEn(mes), mes, mesActual);
+  return switch (estado) {
+    EstadoMes.cumplido => (
+      'Cumplida',
+      EstadoCumplimiento.alDia.color,
+      Icons.check_circle_rounded,
+    ),
+    EstadoMes.atrasado || EstadoMes.parcial => (
+      'Atrasada · ${mesCorto(t.clave(mes))}',
+      EstadoCumplimiento.atrasado.color,
+      Icons.error_rounded,
+    ),
+    EstadoMes.futuro => ('Por venir', tintaTenue, Icons.schedule_rounded),
+    EstadoMes.sinActividades => (
+      'No toca este mes',
+      tintaTenue,
+      Icons.remove_circle_outline_rounded,
+    ),
+    _ => (
+      'Pendiente',
+      const Color(0xFF2E6DB4),
+      Icons.radio_button_unchecked_rounded,
+    ),
+  };
+}
+
+/// Tarjeta de un grupo en un mes: el tema y sus subtareas de ese mes.
+class TarjetaGrupo extends StatelessWidget {
+  final TareaPrograma grupo;
+  final List<TareaPrograma> subtareas;
+  final int mes;
+  final int mesActual;
+  final void Function(TareaPrograma, int) onAbrir;
+  const TarjetaGrupo({
+    super.key,
+    required this.grupo,
+    required this.subtareas,
+    required this.mes,
+    required this.mesActual,
+    required this.onAbrir,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final hechas = subtareas.where((t) => t.realEn(mes) >= t.plan[mes]).length;
+    final todas = hechas == subtareas.length;
+    final atrasada = subtareas.any((t) {
+      final e = EstadoMes.de(t.plan[mes], t.realEn(mes), mes, mesActual);
+      return e == EstadoMes.atrasado || e == EstadoMes.parcial;
+    });
+    final color = todas
+        ? EstadoCumplimiento.alDia.color
+        : atrasada
+        ? EstadoCumplimiento.atrasado.color
+        : mes > mesActual
+        ? tintaTenue
+        : const Color(0xFF2E6DB4);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Material(
+        color: todas ? const Color(0xFFF6FBF8) : Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        clipBehavior: Clip.antiAlias,
+        child: Container(
+          decoration: BoxDecoration(
+            border: Border(left: BorderSide(color: color, width: 4)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              InkWell(
+                onTap: () => onAbrir(grupo, mes),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
+                  child: Row(
+                    children: [
+                      const IconoGrupo(),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              tituloTarea(grupo),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontWeight: FontWeight.w700,
+                                color: todas ? tintaSuave : tinta,
+                              ),
+                            ),
+                            const SizedBox(height: 3),
+                            Text(
+                              '$hechas de ${subtareas.length} subtareas cumplidas',
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: color,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const Icon(
+                        Icons.chevron_right_rounded,
+                        color: tintaTenue,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              for (final t in subtareas)
+                FilaSubtarea(
+                  tarea: t,
+                  mes: mes,
+                  mesActual: mesActual,
+                  onTap: () => onAbrir(t, mes),
+                ),
+              const SizedBox(height: 6),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Fila compacta de una subtarea: cómo se registra, nombre, estado y avance.
+class FilaSubtarea extends StatelessWidget {
+  final TareaPrograma tarea;
+  final int mes;
+  final int mesActual;
+  final VoidCallback onTap;
+  const FilaSubtarea({
+    super.key,
+    required this.tarea,
+    required this.mes,
+    required this.mesActual,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final t = tarea;
+    final (etiqueta, color, icono) = estadoEnMes(t, mes, mesActual);
+    final cumplida = t.plan[mes] > 0 && t.realEn(mes) >= t.plan[mes];
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 7, 12, 7),
+        child: Row(
+          children: [
+            IconoCierre(tarea: t, tamano: 30),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    t.nombre,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: cumplida ? tintaSuave : tinta,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Row(
+                    children: [
+                      Icon(icono, size: 12, color: color),
+                      const SizedBox(width: 4),
+                      Flexible(
+                        child: Text(
+                          '$etiqueta · ${t.tipo.etiqueta}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontSize: 11, color: color),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            _Ranuras(plan: t.plan[mes], real: t.realEn(mes)),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Ícono de un grupo de actividades.
+class IconoGrupo extends StatelessWidget {
+  final double tamano;
+  const IconoGrupo({super.key, this.tamano = 40});
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: tamano,
+    height: tamano,
+    decoration: BoxDecoration(
+      color: const Color(0xFF5B6475).withValues(alpha: 0.10),
+      borderRadius: BorderRadius.circular(tamano * 0.3),
+    ),
+    child: Icon(
+      Icons.folder_open_rounded,
+      color: const Color(0xFF5B6475),
+      size: tamano * 0.55,
+    ),
+  );
 }
 
 /// Círculos: uno por vez planificada, llenos los realizados.
@@ -784,64 +1080,79 @@ class _PestanaPeriodo extends StatelessWidget {
         const LeyendaMeses(),
         const SizedBox(height: 10),
         for (final t in p.tareas)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: Material(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(14),
-              child: InkWell(
-                borderRadius: BorderRadius.circular(14),
-                onTap: () => onAbrir(t, _mesParaFicha(t, mesActual)),
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          IconoCierre(tarea: t, tamano: 26),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              tituloTarea(t),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w600,
-                                fontSize: 13,
-                                color: tinta,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Text(
-                            '${t.realHasta(t.nMeses - 1)}/${t.totalPlan}',
-                            style: const TextStyle(
-                              fontWeight: FontWeight.w800,
-                              fontSize: 12.5,
-                              color: tintaSuave,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 8),
-                      TiraMeses(
-                        plan: t.plan,
-                        real: t.real,
-                        mesActual: mesActual,
-                        claveInicio: p.claveInicio,
-                        alto: 14,
-                        onTap: (m) => onAbrir(t, m),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
+          if (t.esGrupo) ...[
+            _CabeceraGrupo(
+              grupo: t,
+              programa: p,
+              onTap: () => onAbrir(t, mesActual.clamp(0, p.nMeses - 1)),
             ),
-          ),
+            for (final s in p.subtareasDe(t.id))
+              Padding(
+                padding: const EdgeInsets.only(left: 14),
+                child: _tarjeta(p, s, mesActual),
+              ),
+            const SizedBox(height: 6),
+          ] else if (p.grupoDe(t) == null)
+            _tarjeta(p, t, mesActual),
       ],
     );
   }
+
+  Widget _tarjeta(Programa p, TareaPrograma t, int mesActual) => Padding(
+    padding: const EdgeInsets.only(bottom: 8),
+    child: Material(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: () => onAbrir(t, _mesParaFicha(t, mesActual)),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  IconoCierre(tarea: t, tamano: 26),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      tituloTarea(t),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w600,
+                        fontSize: 13,
+                        color: tinta,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    '${t.realHasta(t.nMeses - 1)}/${t.totalPlan}',
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w800,
+                      fontSize: 12.5,
+                      color: tintaSuave,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              TiraMeses(
+                plan: t.plan,
+                real: t.real,
+                mesActual: mesActual,
+                claveInicio: p.claveInicio,
+                alto: 14,
+                onTap: (m) => onAbrir(t, m),
+              ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
 
   /// Abre la ficha en el primer mes atrasado, o en el actual / el próximo.
   static int _mesParaFicha(TareaPrograma t, int mesActual) {
@@ -853,6 +1164,60 @@ class _PestanaPeriodo extends StatelessWidget {
       if (t.plan[m] > 0) return m;
     }
     return desde;
+  }
+}
+
+/// Encabezado de un grupo en la vista del período, con el avance de sus subtareas.
+class _CabeceraGrupo extends StatelessWidget {
+  final TareaPrograma grupo;
+  final Programa programa;
+  final VoidCallback onTap;
+  const _CabeceraGrupo({
+    required this.grupo,
+    required this.programa,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final (plan, real) = programa.avanceGrupo(grupo.id);
+    final n = programa.subtareasDe(grupo.id).length;
+    return InkWell(
+      borderRadius: BorderRadius.circular(12),
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(2, 6, 4, 8),
+        child: Row(
+          children: [
+            const IconoGrupo(tamano: 26),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                tituloTarea(grupo),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontWeight: FontWeight.w800,
+                  fontSize: 13,
+                  color: tinta,
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Text(
+              n == 0
+                  ? 'Sin subtareas'
+                  : '${real.fold(0, (a, b) => a + b)}/${plan.fold(0, (a, b) => a + b)}',
+              style: const TextStyle(
+                fontWeight: FontWeight.w800,
+                fontSize: 12.5,
+                color: tintaSuave,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }
 
@@ -880,14 +1245,16 @@ class _PestanaInfo extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = programa;
     final imp = p.ultimaImportacion;
-    final porModulo = p.tareas
+    final actividades = p.actividades;
+    final nGrupos = p.grupos.length;
+    final porModulo = actividades
         .where((t) => t.tipoCierre == TipoCierre.modulo)
         .length;
     final vecesAnio = p.totalPlan;
     final realAnio = p.realHasta(p.nMeses - 1);
     final cumplimientoAnio = vecesAnio == 0 ? null : realAnio / vecesAnio;
     final porTipo = <TipoActividad, int>{};
-    for (final t in p.tareas) {
+    for (final t in actividades) {
       porTipo[t.tipo] = (porTipo[t.tipo] ?? 0) + 1;
     }
     final importados = p.tareas.fold(
@@ -906,7 +1273,10 @@ class _PestanaInfo extends StatelessWidget {
         Row(
           children: [
             Expanded(
-              child: _Cifra(valor: '${p.tareas.length}', texto: 'Actividades'),
+              child: _Cifra(
+                valor: '${actividades.length}',
+                texto: 'Actividades',
+              ),
             ),
             const SizedBox(width: 10),
             Expanded(
@@ -967,12 +1337,13 @@ class _PestanaInfo extends StatelessWidget {
           titulo: 'Actividades',
           icono: Icons.checklist_rounded,
           filas: [
-            ('Total', '${p.tareas.length}'),
+            ('Total', '${actividades.length}'),
+            if (nGrupos > 0) ('…agrupadas en', '$nGrupos grupos'),
             for (final tipo in TipoActividad.values)
               if ((porTipo[tipo] ?? 0) > 0)
                 ('· ${tipo.etiqueta}', '${porTipo[tipo]}'),
             ('Se cierran con un módulo', '$porModulo'),
-            ('Se cierran con evidencia', '${p.tareas.length - porModulo}'),
+            ('Se cierran con evidencia', '${actividades.length - porModulo}'),
             ('Cumplimientos registrados', '${p.totalCumplimientos}'),
             if (importados > 0)
               ('…de ellos importados del Excel', '$importados'),
@@ -1461,7 +1832,7 @@ class _ConfirmarEliminarState extends State<_ConfirmarEliminar> {
           children: [
             Text(
               '${p.clienteNombre} · ${p.periodo}\n'
-              '${p.tareas.length} actividades y ${p.totalCumplimientos} cumplimientos registrados.',
+              '${p.actividades.length} actividades y ${p.totalCumplimientos} cumplimientos registrados.',
               style: const TextStyle(fontWeight: FontWeight.w600),
             ),
             const SizedBox(height: 10),
@@ -1505,7 +1876,6 @@ class _ConfirmarEliminarState extends State<_ConfirmarEliminar> {
     );
   }
 }
-
 
 // ---------------------------------------------------------------- Historial
 

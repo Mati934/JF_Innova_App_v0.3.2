@@ -123,3 +123,4 @@ Criticidad: inspecciones `Tolerable / Moderado / Intolerable` ↔ tickets
 | Módulo genérico | Tarjeta del motor de checklists configurables: misma pantalla y encabezado base, distinto checklist. Se crea con datos (skill `nuevo-checklist`). |
 | Módulo normal | Módulo con código propio (pantalla, tablas, sync, PDF), registrado en `ModuleRegistry` (skill `nuevo-modulo`). |
 | Tarjeta suelta / grupo | Las dos formas de mostrar módulos genéricos en Inicio: una tarjeta por checklist, o una tarjeta que agrupa varios. |
+| Grupo / subtarea (Programa de trabajo) | Grupo: actividad que solo agrupa (`cronograma_tareas.es_grupo = true`, sin metas ni cumplimientos), ej. una medida de control con varias acciones. Subtarea: actividad de un grupo (`tarea_padre_id`); se realiza y cuenta en el %. En código `TareaPrograma.esGrupo` / `padreId`. |

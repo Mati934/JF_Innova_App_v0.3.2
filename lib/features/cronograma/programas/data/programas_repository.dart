@@ -345,6 +345,7 @@ class ProgramasRepository {
     required bool reemplazar,
     (DateTime, DateTime)? periodo,
     List<String> avisos = const [],
+    Set<int> sinSeparar = const {},
   }) async {
     final inicio = periodo?.$1 ?? programa.fechaInicio;
     final fin = periodo?.$2 ?? programa.fechaFin;
@@ -367,38 +368,50 @@ class ProgramasRepository {
     // carga fallida no queda registrada ni aparece en el historial.
     final importacionId = const Uuid().v4();
 
-    final base = reemplazar
+    var orden = reemplazar
         ? 0
         : programa.tareas.fold<int>(-1, (m, t) => t.orden > m ? t.orden : m) +
               1;
     final filasTareas = <Map<String, dynamic>>[];
     final metas = <Map<String, dynamic>>[];
     final cumplimientos = <Map<String, dynamic>>[];
-    for (var i = 0; i < hoja.filas.length; i++) {
-      final f = hoja.filas[i];
-      final tareaId = const Uuid().v4();
-      filasTareas.add({
-        'id': tareaId,
-        'cronograma_id': programa.id,
-        'numero': f.numero,
-        'nombre': f.nombre,
-        'tipo_actividad': f.tipo.valor,
-        'tipo_cierre': f.destino == null
-            ? TipoCierre.evidencia.valor
-            : TipoCierre.modulo.valor,
-        'modulo_key': f.destino,
-        'responsable_texto': _nulo(f.responsable),
-        'expuestos': _nulo(f.expuestos),
-        'evidencia_esperada': _nulo(f.evidencia),
-        'fecha_programada': f.fechaProgramada == null
-            ? null
-            : fechaIso(f.fechaProgramada!),
-        'detalle': _nulo(f.detalle),
-        'orden': base + i,
-        'origen': 'EXCEL',
-        'importacion_id': importacionId,
-        'created_by': _uid,
-      });
+
+    /// Fila de cronograma_tareas; las subtareas heredan los datos de su fila.
+    Map<String, dynamic> filaTarea(
+      FilaPgr f, {
+      required String id,
+      required String nombre,
+      required TipoActividad tipo,
+      required String? destino,
+      bool esGrupo = false,
+      String? padreId,
+    }) => {
+      'id': id,
+      'cronograma_id': programa.id,
+      'numero': padreId == null ? f.numero : null,
+      'nombre': nombre,
+      'tipo_actividad': tipo.valor,
+      'tipo_cierre': destino == null
+          ? TipoCierre.evidencia.valor
+          : TipoCierre.modulo.valor,
+      'modulo_key': destino,
+      'responsable_texto': _nulo(f.responsable),
+      'expuestos': _nulo(f.expuestos),
+      'evidencia_esperada': _nulo(f.evidencia),
+      'fecha_programada': esGrupo || f.fechaProgramada == null
+          ? null
+          : fechaIso(f.fechaProgramada!),
+      'detalle': padreId == null ? _nulo(f.detalle) : null,
+      'orden': orden++,
+      'origen': 'EXCEL',
+      'importacion_id': importacionId,
+      'created_by': _uid,
+      if (esGrupo) 'es_grupo': true,
+      if (padreId != null) 'tarea_padre_id': padreId,
+    };
+
+    /// Metas y realizado de la fila, para una actividad (no para un grupo).
+    void metasYRealizado(FilaPgr f, String tareaId) {
       final u = ubicarFila(f, claveInicio, nMeses);
       for (final e in u.metas.entries) {
         metas.add({
@@ -408,34 +421,82 @@ class ProgramasRepository {
           'veces': e.value.clamp(0, maxVecesMes),
         });
       }
-      if (conRealizado) {
-        for (final e in u.real.entries) {
-          for (var k = 0; k < e.value; k++) {
-            cumplimientos.add({
-              'cronograma_id': programa.id,
-              'tarea_id': tareaId,
-              'anio': anioDe(e.key),
-              'mes': mesDe(e.key),
-              'tipo': TipoCumplimiento.importado.valor,
-              'comentario': 'Importado del Excel ($archivo)',
-              if (f.fechaRealizada != null)
-                'realizado_at': f.fechaRealizada!.toUtc().toIso8601String(),
-              'usuario_id': _uid,
-            });
-          }
+      if (!conRealizado) return;
+      for (final e in u.real.entries) {
+        for (var k = 0; k < e.value; k++) {
+          cumplimientos.add({
+            'cronograma_id': programa.id,
+            'tarea_id': tareaId,
+            'anio': anioDe(e.key),
+            'mes': mesDe(e.key),
+            'tipo': TipoCumplimiento.importado.valor,
+            'comentario': 'Importado del Excel ($archivo)',
+            if (f.fechaRealizada != null)
+              'realizado_at': f.fechaRealizada!.toUtc().toIso8601String(),
+            'usuario_id': _uid,
+          });
         }
       }
     }
 
+    for (final f in hoja.filas) {
+      final tareaId = const Uuid().v4();
+      if (f.partes.isEmpty || sinSeparar.contains(f.fila)) {
+        filasTareas.add(
+          filaTarea(
+            f,
+            id: tareaId,
+            nombre: f.nombre,
+            tipo: f.tipo,
+            destino: f.destino,
+          ),
+        );
+        metasYRealizado(f, tareaId);
+        continue;
+      }
+      // Fila con varias acciones: la fila es el grupo (sin metas propias) y
+      // cada acción una subtarea con los meses de la fila.
+      filasTareas.add(
+        filaTarea(
+          f,
+          id: tareaId,
+          nombre: f.nombreGrupo,
+          tipo: TipoActividad.otro,
+          destino: null,
+          esGrupo: true,
+        ),
+      );
+      for (final pt in f.partes) {
+        final subId = const Uuid().v4();
+        filasTareas.add(
+          filaTarea(
+            f,
+            id: subId,
+            nombre: pt.nombre,
+            tipo: pt.tipo,
+            destino: pt.destino,
+            padreId: tareaId,
+          ),
+        );
+        metasYRealizado(f, subId);
+      }
+    }
+
+    // defaultToNull: false en los insert de varias filas: una columna que solo
+    // traen algunas filas (es_grupo, tarea_padre_id, realizado_at) toma su
+    // DEFAULT en las demás en vez de NULL (si no, viola NOT NULL).
     try {
       if (filasTareas.isNotEmpty) {
-        await _db.from('cronograma_tareas').insert(filasTareas);
+        await _db
+            .from('cronograma_tareas')
+            .insert(filasTareas, defaultToNull: false);
       }
       for (var i = 0; i < metas.length; i += 500) {
         await _db
             .from('cronograma_tarea_metas')
             .insert(
               metas.sublist(i, i + 500 > metas.length ? metas.length : i + 500),
+              defaultToNull: false,
             );
       }
       for (var i = 0; i < cumplimientos.length; i += 500) {
@@ -446,6 +507,7 @@ class ProgramasRepository {
                 i,
                 i + 500 > cumplimientos.length ? cumplimientos.length : i + 500,
               ),
+              defaultToNull: false,
             );
       }
     } catch (_) {
@@ -547,15 +609,30 @@ class ProgramasRepository {
           ? null
           : fechaIso(t.fechaProgramada!),
       'detalle': _nulo(t.detalle),
-      'tipo_cierre': t.tipoCierre.valor,
-      'modulo_key': t.tipoCierre == TipoCierre.modulo ? t.moduloKey : null,
+      'tipo_cierre': t.esGrupo
+          ? TipoCierre.evidencia.valor
+          : t.tipoCierre.valor,
+      'modulo_key': !t.esGrupo && t.tipoCierre == TipoCierre.modulo
+          ? t.moduloKey
+          : null,
     };
+    // es_grupo y tarea_padre_id solo se envían cuando importan: así una
+    // actividad suelta se sigue guardando aunque falte la migración v2.
+    final padre = t.esGrupo ? null : t.padreId;
+    TareaPrograma? antes;
+    for (final x in programa.tareas) {
+      if (x.id != null && x.id == t.id) antes = x;
+    }
+    if (padre != null || antes?.padreId != null) {
+      datos['tarea_padre_id'] = padre;
+    }
     String id;
     if (t.id == null) {
       final r = await _db
           .from('cronograma_tareas')
           .insert({
             ...datos,
+            if (t.esGrupo) 'es_grupo': true,
             'cronograma_id': programa.id,
             'orden': t.orden,
             'origen': 'MANUAL',
@@ -573,15 +650,18 @@ class ProgramasRepository {
           .select('id');
       _exigirFila(rows);
     }
-    await _db.from('cronograma_tarea_metas').upsert([
-      for (var i = 0; i < t.nMeses; i++)
-        {
-          'tarea_id': id,
-          'anio': anioDe(t.clave(i)),
-          'mes': mesDe(t.clave(i)),
-          'veces': t.plan[i],
-        },
-    ], onConflict: 'tarea_id,anio,mes');
+    // Un grupo no tiene metas: cuentan las de sus subtareas.
+    if (!t.esGrupo) {
+      await _db.from('cronograma_tarea_metas').upsert([
+        for (var i = 0; i < t.nMeses; i++)
+          {
+            'tarea_id': id,
+            'anio': anioDe(t.clave(i)),
+            'mes': mesDe(t.clave(i)),
+            'veces': t.plan[i],
+          },
+      ], onConflict: 'tarea_id,anio,mes');
+    }
     await _tocarPrograma(programa.id);
   }
 
@@ -598,18 +678,32 @@ class ProgramasRepository {
     }
   }
 
-  /// Borrado lógico de una actividad.
-  Future<void> eliminarTarea(String tareaId, {String? programaId}) async {
+  /// Borrado lógico de una actividad. Si es un grupo, también sus subtareas.
+  Future<void> eliminarTarea(
+    String tareaId, {
+    String? programaId,
+    bool esGrupo = false,
+  }) async {
+    final borrado = {
+      'eliminado': true,
+      'eliminado_at': DateTime.now().toUtc().toIso8601String(),
+      'eliminado_por': _uid,
+    };
+    // Primero el grupo: si lo segundo falla, las subtareas quedan visibles
+    // como actividades sueltas (no un grupo vacío con ellas ocultas).
     final rows = await _db
         .from('cronograma_tareas')
-        .update({
-          'eliminado': true,
-          'eliminado_at': DateTime.now().toUtc().toIso8601String(),
-          'eliminado_por': _uid,
-        })
+        .update(borrado)
         .eq('id', tareaId)
         .select('id');
     _exigirFila(rows);
+    if (esGrupo) {
+      await _db
+          .from('cronograma_tareas')
+          .update(borrado)
+          .eq('tarea_padre_id', tareaId)
+          .eq('eliminado', false);
+    }
     if (programaId != null) await _tocarPrograma(programaId);
   }
 

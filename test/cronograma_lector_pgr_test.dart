@@ -151,7 +151,18 @@ void main() {
       expect(hay('el tipo "Taller" no se reconoce'), isTrue);
       expect(hay('"Libro de obra" no es un registro de la app'), isTrue);
       expect(hay('Inspección Extintores, que tu empresa no tiene'), isTrue);
-      expect(hay('junta 2 acciones'), isTrue);
+    });
+
+    test('una fila con dos acciones se carga como grupo de dos', () {
+      final f = h.filas.singleWhere((f) => f.partes.isNotEmpty);
+      expect(f.nombre, 'Charla orden y aseo / Inspección orden y aseo');
+      expect(f.partes.map((pt) => pt.nombre), [
+        'Charla orden y aseo',
+        'Inspección orden y aseo',
+      ]);
+      expect(f.partes.first.destino, moduloRegistroActividad);
+      expect(f.partes.last.tipo, TipoActividad.inspeccion);
+      expect(f.nombreGrupo, 'Charla orden y aseo (+1 acción)');
     });
   }, skip: !File(_filas).existsSync());
 
@@ -162,6 +173,12 @@ void main() {
     expect(leerFecha('2026-09-24'), DateTime(2026, 9, 24));
     expect(leerFecha('A definir'), isNull);
     expect(leerFecha('2026/09/01'), DateTime(2026, 9, 1));
+    expect(vecesEnMes('2'), 2);
+    expect(vecesEnMes('x'), 1);
+    expect(vecesEnMes('XX'), 2);
+    expect(vecesEnMes('✓'), 1);
+    expect(vecesEnMes('-'), 0);
+    expect(vecesEnMes(''), 0);
     expect(leerFecha('31-09-2026'), isNull);
     expect(leerMes('Febrero 2027'), claveMes(2027, 2));
     expect(leerMes('Sept-26'), claveMes(2026, 9));
@@ -170,5 +187,50 @@ void main() {
   test('referencia de celda', () {
     expect(referencia('B7'), (7, 2));
     expect(referencia(r'$AA$10'), (10, 27));
+  });
+
+  test('ejemplo para el tío: 14 actividades sin avisos', () {
+    final f = File('$_carpeta/EJEMPLO_PROGRAMA_TRABAJO.xlsx');
+    final h = leerExcelPgr(f.readAsBytesSync(), 'e.xlsx').hojas.single;
+    expect(h.formato, FormatoHoja.matriz);
+    expect(h.filas.length, 14);
+    // Solo la fila 14 junta varias acciones (una por línea): grupo de 3.
+    expect(h.filas.where((f) => f.partes.isNotEmpty), hasLength(1));
+    final g = h.filas[13];
+    expect(g.partes.map((pt) => pt.tipo), [
+      TipoActividad.charla,
+      TipoActividad.inspeccion,
+      TipoActividad.inspeccion,
+    ]);
+    expect(g.partes.map((pt) => pt.destino), [
+      moduloRegistroActividad,
+      null,
+      null,
+    ]);
+    expect(
+      g.nombreGrupo,
+      'Charla sobre riesgos eléctricos y medidas preventivas (+2 acciones)',
+    );
+    expect(h.periodo, (DateTime(2027, 1, 1), DateTime(2027, 12, 31)));
+    expect(h.filas[3].tipo, TipoActividad.inspeccion);
+    expect(h.filas[3].destino, isNull); // Evidencia
+    expect(h.filas[10].destino, 'AST');
+    expect(h.filas[10].plan, List.filled(12, 2));
+    expect(h.filas[12].destinoDelExcel, isFalse); // en blanco: propone la app
+    final p = h.periodo!;
+    expect(
+      validarCarga(
+        h,
+        p.$1,
+        p.$2,
+        habilitados: {
+          moduloRegistroActividad,
+          'VISITA_R003',
+          'VISITA_R004',
+          'AST',
+        },
+      ),
+      isEmpty,
+    );
   });
 }

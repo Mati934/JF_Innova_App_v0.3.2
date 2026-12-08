@@ -84,6 +84,64 @@ Cumplimiento _cumpl(String tarea, int clave) => Cumplimiento(
   realizadoAt: DateTime.now(),
 );
 
+/// Tareas de un programa con un grupo ("Riesgo eléctrico") de dos subtareas
+/// trimestrales y una actividad suelta mensual.
+List<Map<String, dynamic>> _tareasConGrupo(int anio) => [
+  {
+    'id': 'g1',
+    'cronograma_id': 'p1',
+    'numero': 3,
+    'nombre': 'Riesgo eléctrico',
+    'tipo_actividad': 'OTRO',
+    'tipo_cierre': 'EVIDENCIA',
+    'es_grupo': true,
+    'orden': 0,
+    'cronograma_tarea_metas': <Map<String, dynamic>>[],
+  },
+  for (final (i, id, nombre, tipo, cierre, modulo) in [
+    (
+      1,
+      's1',
+      'Charla riesgos eléctricos',
+      'CHARLA',
+      'MODULO',
+      'ACTIVIDADES_FORMATIVAS',
+    ),
+    (
+      2,
+      's2',
+      'Inspección de herramientas eléctricas',
+      'INSPECCION',
+      'EVIDENCIA',
+      null,
+    ),
+  ])
+    {
+      'id': id,
+      'cronograma_id': 'p1',
+      'nombre': nombre,
+      'tipo_actividad': tipo,
+      'tipo_cierre': cierre,
+      'modulo_key': modulo,
+      'tarea_padre_id': 'g1',
+      'orden': i,
+      'cronograma_tarea_metas': [
+        for (final m in [3, 6, 9, 12]) {'anio': anio, 'mes': m, 'veces': 1},
+      ],
+    },
+  {
+    'id': 't9',
+    'cronograma_id': 'p1',
+    'nombre': 'Charla uso de EPP',
+    'tipo_actividad': 'CHARLA',
+    'tipo_cierre': 'EVIDENCIA',
+    'orden': 3,
+    'cronograma_tarea_metas': [
+      for (var m = 1; m <= 12; m++) {'anio': anio, 'mes': m, 'veces': 1},
+    ],
+  },
+];
+
 class _RepoFalso extends ProgramasRepository {
   final List<Programa> programas;
   _RepoFalso(this.programas, SupabaseClient db) : super(db);
@@ -310,6 +368,72 @@ void main() {
       expect(variasAcciones('Charla A / Charla B'), isNull);
       expect(variasAcciones('Uso de EPP'), isNull);
     });
+
+    test('divide las acciones de una celda en subtareas', () {
+      // Medidas de control de la matriz IPER: una por línea. El "/" dentro
+      // de una línea no corta si lo que sigue no es una acción.
+      expect(
+        dividirAcciones(
+          'Charla correcto desplazamiento por lugares de trabajo\n'
+          'Inspección uso de calzado de seguridad / calzado adecuado\n'
+          'inspección orden y aseo',
+        ),
+        [
+          'Charla correcto desplazamiento por lugares de trabajo',
+          'Inspección uso de calzado de seguridad / calzado adecuado',
+          'Inspección orden y aseo',
+        ],
+      );
+      expect(
+        dividirAcciones(
+          'Charla uso de EPP / Inspección de EPP + Chequeo de stock',
+        ),
+        ['Charla uso de EPP', 'Inspección de EPP', 'Chequeo de stock'],
+      );
+      expect(
+        dividirAcciones(
+          'Chequeo licencia de conducir / documentos del vehículo',
+        ),
+        isNull,
+      );
+      expect(dividirAcciones('Revisar acta/registro'), isNull);
+      expect(dividirAcciones('Demarcar y señalizar'), isNull);
+      expect(dividirAcciones('Uso de EPP\n\n'), isNull);
+    });
+  });
+
+  group('grupos', () {
+    test('el grupo no suma: cuentan sus subtareas', () {
+      final p = Programa.fromMap(
+        _mapa(
+          inicio: '2025-01-01',
+          fin: '2025-12-31',
+          tareas: _tareasConGrupo(2025),
+        ),
+        hoy: DateTime(2025, 6, 15),
+      );
+      final g = p.tareas.first;
+      expect(g.esGrupo, isTrue);
+      expect(p.actividades.map((t) => t.id), ['s1', 's2', 't9']);
+      expect(p.grupos.map((t) => t.id), ['g1']);
+      expect(p.subtareasDe('g1').map((t) => t.id), ['s1', 's2']);
+      expect(p.grupoDe(p.tareas[1])?.id, 'g1');
+      expect(p.grupoDe(p.tareas[3]), isNull);
+      // Marzo: 2 subtareas + la mensual. El grupo no aparece en el mes.
+      expect(p.tareasDelMes(2).map((t) => t.id), ['s1', 's2', 't9']);
+      expect(p.planMes(2), 3);
+      p.tareas[1].cumplimientos.addAll([
+        _cumpl('s1', claveMes(2025, 3)),
+        _cumpl('s1', claveMes(2025, 3)), // de más: no compensa a s2
+      ]);
+      final (plan, real) = p.avanceGrupo('g1');
+      expect(plan[2], 2);
+      expect(real[2], 1);
+      expect(plan[0], 0);
+      // Hasta junio: s1 y s2 en marzo y junio (4) + t9 enero a junio (6).
+      expect(p.planHasta(p.mesActual), 10);
+      expect(p.realHasta(p.mesActual), 1);
+    });
   });
 
   group('pantallas', () {
@@ -359,6 +483,39 @@ void main() {
       expect(find.text('Mati'), findsOneWidget);
       expect(find.text('No vinculada'), findsOneWidget);
       expect(find.text('Meses'), findsOneWidget);
+    });
+
+    testWidgets('grupo: tarjeta con sus subtareas y su ficha', (tester) async {
+      final hoy = DateTime.now();
+      final p = Programa.fromMap(
+        _mapa(
+          inicio: '${hoy.year}-01-01',
+          fin: '${hoy.year}-12-31',
+          tareas: _tareasConGrupo(hoy.year),
+        ),
+      );
+      await abrir(tester, [p]);
+      await tester.tap(find.text('Empresa Benji').last);
+      await tester.pumpAndSettle();
+
+      // Pestaña Período: el grupo como encabezado y sus subtareas debajo.
+      await tester.tap(find.text('Período'));
+      await tester.pumpAndSettle();
+      expect(find.text('3. Riesgo eléctrico'), findsOneWidget);
+      expect(find.text('Charla riesgos eléctricos'), findsOneWidget);
+
+      // Ficha del grupo: lista sus subtareas; tocar una abre su ficha.
+      await tester.tap(find.text('3. Riesgo eléctrico'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Grupo de 2 subtareas'), findsOneWidget);
+      await tester.tap(find.text('Inspección de herramientas eléctricas').last);
+      await tester.pumpAndSettle();
+      expect(find.text('Parte de: Riesgo eléctrico'), findsOneWidget);
+      expect(find.textContaining('subir evidencia'), findsOneWidget);
+      // Volver al grupo desde la subtarea.
+      await tester.tap(find.text('Parte de: Riesgo eléctrico'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Grupo de 2 subtareas'), findsOneWidget);
     });
 
     testWidgets('programa que todavía no empieza no se cae', (tester) async {

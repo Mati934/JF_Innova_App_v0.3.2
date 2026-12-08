@@ -1,7 +1,7 @@
 # Mensaje para Jorge: columnas del Excel del programa de trabajo
 
 > **Para qué es:** Borrador del mensaje para Jorge Fuenzalida (elabora los programas de trabajo). Revisarlo con
-> Mati antes de enviarlo. Escrito el 2026-12-07. Adjuntar `excel/PLANTILLA_PROGRAMA_TRABAJO.xlsx`.
+> Mati antes de enviarlo. Escrito el 2026-12-07. Adjuntar `excel/EJEMPLO_PROGRAMA_TRABAJO.xlsx`.
 
 ---
 
@@ -10,8 +10,8 @@
 Hola Jorge:
 
 Para que tu Excel del programa de trabajo se suba a la app sin retoques, te pedimos **agregar dos columnas** a cada
-actividad, al lado de EVIDENCIA. Lo demás queda igual que siempre. Te adjunto una plantilla con las columnas ya
-puestas (en amarillo) y con listas para elegir.
+actividad, al lado de EVIDENCIA. Lo demás queda igual que siempre. Te adjunto un programa de ejemplo (de una empresa
+ficticia) con las columnas ya puestas en amarillo, listas para elegir y una hoja "Cómo llenar".
 
 **1. TIPO: qué es la actividad.** Escribe una de estas palabras:
 
@@ -35,8 +35,10 @@ puestas (en amarillo) y con listas para elegir.
 
 **Tres cosas más:**
 
-- **Una acción por fila.** Si una medida junta varias cosas (por ejemplo, "Charla de desplazamiento + Inspección
-  de orden y aseo"), sepárala en una fila por cada una: cada una se registra distinto.
+- **Varias acciones en una misma fila sí se pueden.** Si una medida junta varias cosas (como las medidas de
+  control de la matriz IPER: "Charla de desplazamiento", "Inspección de calzado", "Inspección de orden y aseo"),
+  escribe una por línea en la misma celda (Alt+Enter) y deja TIPO y REGISTRO EN APP en blanco. La app la carga
+  como un grupo con una subtarea por acción, y cada una se registra por su lado. El ejemplo trae una fila así (la 14).
 - **Si no sabes qué poner, déjalo en blanco.** La app propone el tipo y el registro según el nombre de la
   actividad, y lo revisamos al cargar.
 - **El período puede ser cualquiera**, por ejemplo de septiembre 2026 a septiembre 2027. Escríbelo arriba, en el

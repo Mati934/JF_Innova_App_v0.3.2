@@ -167,6 +167,44 @@ String? destinoPorTipo(TipoActividad tipo, String nombre) {
   return (false, null);
 }
 
+/// Separa un texto con varias acciones en sus partes, para cargarlas como
+/// subtareas de un grupo. El salto de línea siempre separa (así vienen las
+/// medidas de control de una matriz IPER). "/", "+" o ";" con un espacio al
+/// lado separan solo si lo que sigue empieza con una acción reconocida
+/// ("Charla X / Inspección Y" sí; "calzado de seguridad / calzado adecuado" o
+/// "acta/registro" no). null si no hay al menos 2 partes.
+List<String>? dividirAcciones(String texto) {
+  final sep = RegExp(r'\s+[/+;]\s*|\s*[/+;]\s+');
+  final partes = <String>[];
+  for (final linea in texto.split(RegExp(r'\r?\n'))) {
+    var actual = '';
+    var desde = 0;
+    void cortar(int hasta, String separador) {
+      final trozo = linea.substring(desde, hasta).trim();
+      if (trozo.isEmpty) return;
+      if (actual.isEmpty) {
+        actual = trozo;
+      } else if (detectarTipo(trozo) != TipoActividad.otro) {
+        partes.add(actual);
+        actual = trozo;
+      } else {
+        actual = '$actual$separador$trozo';
+      }
+    }
+
+    var separador = '';
+    for (final m in sep.allMatches(linea)) {
+      cortar(m.start, separador);
+      separador = m.group(0)!;
+      desde = m.end;
+    }
+    cortar(linea.length, separador);
+    if (actual.isNotEmpty) partes.add(actual);
+  }
+  if (partes.length < 2) return null;
+  return [for (final p in partes) p[0].toUpperCase() + p.substring(1)];
+}
+
 /// Si el texto junta varias acciones de tipos distintos ("Charla X /
 /// Inspección Y"), devuelve las partes; si no, null.
 List<String>? variasAcciones(String texto) {
@@ -320,6 +358,13 @@ class TareaPrograma {
   int orden;
   String origen;
 
+  /// Grupo: agrupa subtareas (ej. una medida de control de la IPER con varias
+  /// acciones). No tiene metas ni cumplimientos propios.
+  bool esGrupo;
+
+  /// Grupo al que pertenece esta subtarea (null = actividad suelta o grupo).
+  String? padreId;
+
   /// Clave del primer mes del programa (índice 0 de [plan]).
   final int claveInicio;
 
@@ -347,6 +392,8 @@ class TareaPrograma {
     this.moduloKey,
     this.orden = 0,
     this.origen = 'MANUAL',
+    this.esGrupo = false,
+    this.padreId,
     required this.claveInicio,
     required int nMeses,
     List<int>? plan,
@@ -417,6 +464,8 @@ class TareaPrograma {
     moduloKey: moduloKey,
     orden: orden,
     origen: origen,
+    esGrupo: esGrupo,
+    padreId: padreId,
     claveInicio: claveInicio,
     nMeses: nMeses,
     plan: List.of(plan),
@@ -462,6 +511,8 @@ class TareaPrograma {
       moduloKey: m['modulo_key'] as String?,
       orden: (m['orden'] as num?)?.toInt() ?? 0,
       origen: m['origen'] as String? ?? 'MANUAL',
+      esGrupo: m['es_grupo'] as bool? ?? false,
+      padreId: m['tarea_padre_id'] as String?,
       claveInicio: claveInicio,
       nMeses: nMeses,
       plan: plan,
@@ -663,6 +714,38 @@ class Programa {
 
   int get atrasadas => tareas.fold(0, (s, t) => s + t.atrasadas(mesActual));
 
+  /// Actividades que se realizan (sin los grupos, que solo agrupan).
+  List<TareaPrograma> get actividades =>
+      tareas.where((t) => !t.esGrupo).toList();
+  List<TareaPrograma> get grupos => tareas.where((t) => t.esGrupo).toList();
+
+  /// Subtareas de un grupo, en orden.
+  List<TareaPrograma> subtareasDe(String? grupoId) => grupoId == null
+      ? const []
+      : tareas.where((t) => t.padreId == grupoId && !t.esGrupo).toList();
+
+  /// Planificado y realizado por mes de un grupo: suma de sus subtareas (lo
+  /// realizado de más en una subtarea no compensa a otra).
+  (List<int> plan, List<int> real) avanceGrupo(String? grupoId) {
+    final subs = subtareasDe(grupoId);
+    return (
+      [for (var i = 0; i < nMeses; i++) subs.fold(0, (s, t) => s + t.plan[i])],
+      [
+        for (var i = 0; i < nMeses; i++)
+          subs.fold(0, (s, t) => s + t._realTope(i)),
+      ],
+    );
+  }
+
+  /// Grupo de una subtarea (null si es suelta o el grupo ya no existe).
+  TareaPrograma? grupoDe(TareaPrograma t) {
+    if (t.padreId == null) return null;
+    for (final g in tareas) {
+      if (g.id == t.padreId && g.esGrupo) return g;
+    }
+    return null;
+  }
+
   int get totalCumplimientos =>
       tareas.fold(0, (s, t) => s + t.cumplimientos.length);
 
@@ -786,6 +869,7 @@ const _camposCambio = <String, String>{
   'evidencia_esperada': 'evidencia esperada',
   'fecha_programada': 'fecha programada',
   'detalle': 'detalle',
+  'tarea_padre_id': 'grupo',
 };
 
 String _valorCambio(String campo, dynamic v) {
@@ -817,7 +901,10 @@ String _camposCambiados(Map<String, dynamic> d) {
   for (final e in d.entries) {
     final etiqueta = _camposCambio[e.key] ?? e.key;
     final v = (e.value as Map?) ?? const {};
-    if (e.key == 'cliente_empresa_id' || e.key == 'detalle') {
+    // Ids y textos largos: solo se nombra el campo.
+    if (e.key == 'cliente_empresa_id' ||
+        e.key == 'detalle' ||
+        e.key == 'tarea_padre_id') {
       partes.add(etiqueta);
     } else {
       partes.add(

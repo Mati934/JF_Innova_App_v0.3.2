@@ -36,6 +36,10 @@ class _CargarExcelScreenState extends State<CargarExcelScreen> {
   bool _usarPeriodoExcel = false;
   Set<String>? _habilitados;
 
+  /// Filas con varias acciones que se cargan como una sola actividad (por
+  /// defecto se separan en un grupo con subtareas).
+  final Set<int> _sinSeparar = {};
+
   Programa get _p => widget.programa;
 
   @override
@@ -64,6 +68,7 @@ class _CargarExcelScreenState extends State<CargarExcelScreen> {
   void _elegirHoja(HojaPgr? h) {
     _hoja = h;
     _conRealizado = false;
+    _sinSeparar.clear();
     // Programa sin actividades: se propone el período del Excel.
     _usarPeriodoExcel =
         h != null && _p.tareas.isEmpty && _periodoExcel(h) != null;
@@ -183,7 +188,14 @@ class _CargarExcelScreenState extends State<CargarExcelScreen> {
         conRealizado: _conRealizado,
         reemplazar: reemplazar,
         periodo: _usarPeriodoExcel ? (inicio, fin) : null,
-        avisos: validarCarga(hoja, inicio, fin, habilitados: _habilitados),
+        avisos: validarCarga(
+          hoja,
+          inicio,
+          fin,
+          habilitados: _habilitados,
+          sinSeparar: _sinSeparar,
+        ),
+        sinSeparar: Set.of(_sinSeparar),
       );
       if (mounted) Navigator.pop(context, true);
     } catch (e) {
@@ -342,15 +354,37 @@ class _CargarExcelScreenState extends State<CargarExcelScreen> {
     );
   }
 
+  bool _separada(FilaPgr f) =>
+      f.partes.isNotEmpty && !_sinSeparar.contains(f.fila);
+
   Widget _resumen(HojaPgr h) {
-    final porModulo = h.filas.where((f) => f.destino != null).length;
+    // Cuentan las actividades que se crean: las subtareas de cada grupo.
+    var nActividades = 0, porModulo = 0, veces = 0;
+    for (final f in h.filas) {
+      if (_separada(f)) {
+        nActividades += f.partes.length;
+        porModulo += f.partes.where((pt) => pt.destino != null).length;
+        veces += f.totalPlan * f.partes.length;
+      } else {
+        nActividades++;
+        if (f.destino != null) porModulo++;
+        veces += f.totalPlan;
+      }
+    }
+    final nGrupos = h.filas.where(_separada).length;
     final pe = _periodoExcel(h);
     final (inicio, fin) = _periodo(h);
     final claveInicio = claveDe(inicio);
     final nMeses = claveDe(fin) - claveInicio + 1;
     final avisos = [
       ...h.avisos,
-      ...validarCarga(h, inicio, fin, habilitados: _habilitados),
+      ...validarCarga(
+        h,
+        inicio,
+        fin,
+        habilitados: _habilitados,
+        sinSeparar: _sinSeparar,
+      ),
     ];
     return _Paso(
       numero: 3,
@@ -362,8 +396,9 @@ class _CargarExcelScreenState extends State<CargarExcelScreen> {
             spacing: 8,
             runSpacing: 8,
             children: [
-              _Numero(valor: '${h.filas.length}', texto: 'actividades'),
-              _Numero(valor: '${h.totalPlan}', texto: 'veces en total'),
+              _Numero(valor: '$nActividades', texto: 'actividades'),
+              if (nGrupos > 0) _Numero(valor: '$nGrupos', texto: 'grupos'),
+              _Numero(valor: '$veces', texto: 'veces en total'),
               _Numero(valor: '$porModulo', texto: 'con módulo'),
               if (h.totalReal > 0)
                 _Numero(valor: '${h.totalReal}', texto: 'ya realizadas'),
@@ -425,7 +460,9 @@ class _CargarExcelScreenState extends State<CargarExcelScreen> {
           ),
           const Text(
             'El tipo y dónde se registra se proponen si el Excel no los trae; '
-            'después puedes modificar cada actividad.',
+            'después puedes modificar cada actividad. Una fila con varias '
+            'acciones (una por línea) se carga como grupo con una subtarea por '
+            'acción.',
             style: TextStyle(fontSize: 12, color: tintaSuave),
           ),
           const SizedBox(height: 4),
@@ -437,9 +474,15 @@ class _CargarExcelScreenState extends State<CargarExcelScreen> {
               claveInicio: claveInicio,
               nMeses: nMeses,
               conRealizado: _conRealizado,
-              habilitado:
-                  f.destino == null ||
-                  (_habilitados?.contains(f.destino) ?? true),
+              habilitados: _habilitados,
+              separada: _separada(f),
+              onSeparar: f.partes.isEmpty
+                  ? null
+                  : (v) => setState(
+                      () => v
+                          ? _sinSeparar.remove(f.fila)
+                          : _sinSeparar.add(f.fila),
+                    ),
             ),
         ],
       ),
@@ -593,14 +636,58 @@ class _FilaPreview extends StatelessWidget {
   final int claveInicio;
   final int nMeses;
   final bool conRealizado;
-  final bool habilitado;
+  final Set<String>? habilitados;
+
+  /// Se carga como grupo con una subtarea por acción.
+  final bool separada;
+
+  /// null si la fila no junta varias acciones.
+  final ValueChanged<bool>? onSeparar;
   const _FilaPreview({
     required this.fila,
     required this.claveInicio,
     required this.nMeses,
     required this.conRealizado,
-    required this.habilitado,
+    required this.habilitados,
+    required this.separada,
+    required this.onSeparar,
   });
+
+  /// Línea "tipo · dónde se registra" de una actividad o subtarea.
+  Widget _registro(
+    TipoActividad tipo,
+    String? destino,
+    bool delExcel, {
+    Widget? fin,
+  }) {
+    final habilitado =
+        destino == null || (habilitados?.contains(destino) ?? true);
+    final esModulo = destino != null;
+    return Row(
+      children: [
+        Icon(
+          esModulo ? Icons.open_in_new_rounded : Icons.add_a_photo_outlined,
+          size: 14,
+          color: esModulo ? const Color(0xFF7A4FB3) : const Color(0xFF00897B),
+        ),
+        const SizedBox(width: 4),
+        Expanded(
+          child: Text(
+            '${tipo.etiqueta} · '
+            '${esModulo ? (destinosPrograma[destino] ?? destino) : 'Evidencia'}'
+            '${habilitado ? '' : ' (tu empresa no lo tiene)'}'
+            '${delExcel ? '' : ' · propuesto'}',
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 11.5,
+              color: habilitado ? tintaSuave : const Color(0xFFB7791F),
+            ),
+          ),
+        ),
+        ?fin,
+      ],
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -614,10 +701,12 @@ class _FilaPreview extends StatelessWidget {
         conRealizado ? (u.real[claveInicio + i] ?? 0) : 0,
     ];
     final mesActual = (claveDe(DateTime.now()) - claveInicio).clamp(-1, nMeses);
-    final esModulo = f.destino != null;
-    final destino = esModulo
-        ? (destinosPrograma[f.destino] ?? f.destino!)
-        : 'Evidencia';
+    final cuando = Text(
+      f.fechaProgramada != null
+          ? fechaCorta(f.fechaProgramada!)
+          : '${f.totalPlan} veces',
+      style: const TextStyle(fontSize: 11.5, color: tintaSuave),
+    );
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
@@ -629,47 +718,75 @@ class _FilaPreview extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            f.numero == null ? f.nombre : '${f.numero}. ${f.nombre}',
-            style: const TextStyle(
-              fontWeight: FontWeight.w600,
-              fontSize: 13,
-              color: tinta,
-            ),
-          ),
-          const SizedBox(height: 4),
           Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(
-                esModulo
-                    ? Icons.open_in_new_rounded
-                    : Icons.add_a_photo_outlined,
-                size: 14,
-                color: esModulo
-                    ? const Color(0xFF7A4FB3)
-                    : const Color(0xFF00897B),
-              ),
-              const SizedBox(width: 4),
+              if (separada) ...[
+                const Padding(
+                  padding: EdgeInsets.only(top: 1, right: 6),
+                  child: Icon(
+                    Icons.folder_open_rounded,
+                    size: 16,
+                    color: Color(0xFF5B6475),
+                  ),
+                ),
+              ],
               Expanded(
                 child: Text(
-                  '${f.tipo.etiqueta} · $destino'
-                  '${habilitado ? '' : ' (tu empresa no lo tiene)'}'
-                  '${f.destinoDelExcel ? '' : ' · propuesto'}',
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 11.5,
-                    color: habilitado ? tintaSuave : const Color(0xFFB7791F),
+                  separada
+                      ? '${f.numero == null ? '' : '${f.numero}. '}'
+                            '${f.nombreGrupo} · ${f.partes.length} subtareas'
+                      : f.numero == null
+                      ? f.nombre
+                      : '${f.numero}. ${f.nombre}',
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w600,
+                    fontSize: 13,
+                    color: tinta,
                   ),
                 ),
               ),
-              Text(
-                f.fechaProgramada != null
-                    ? fechaCorta(f.fechaProgramada!)
-                    : '${f.totalPlan} veces',
-                style: const TextStyle(fontSize: 11.5, color: tintaSuave),
-              ),
+              if (separada) cuando,
             ],
           ),
+          const SizedBox(height: 4),
+          if (!separada)
+            _registro(f.tipo, f.destino, f.destinoDelExcel, fin: cuando)
+          else
+            for (final pt in f.partes)
+              Padding(
+                padding: const EdgeInsets.only(left: 22, top: 4),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      pt.nombre,
+                      style: const TextStyle(fontSize: 12.5, color: tinta),
+                    ),
+                    _registro(pt.tipo, pt.destino, pt.destinoDelExcel),
+                  ],
+                ),
+              ),
+          if (onSeparar != null)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                style: TextButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  visualDensity: VisualDensity.compact,
+                ),
+                onPressed: () => onSeparar!(!separada),
+                icon: Icon(
+                  separada ? Icons.merge_rounded : Icons.call_split_rounded,
+                  size: 16,
+                ),
+                label: Text(
+                  separada
+                      ? 'Cargar como una sola actividad'
+                      : 'Separar en ${f.partes.length} subtareas',
+                ),
+              ),
+            ),
           const SizedBox(height: 8),
           TiraMeses(
             plan: plan,

@@ -1,6 +1,7 @@
 // Ficha de una actividad: elegir el mes, ver su estado y registros, y
 // realizarla (con su módulo o con evidencia + comentario). El admin además
-// la puede modificar.
+// la puede modificar. Si es un grupo, muestra sus subtareas (al tocar una se
+// abre su ficha en la misma hoja, con un enlace de vuelta al grupo).
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart' show Uint8List, kIsWeb;
@@ -14,7 +15,8 @@ import '../../../../formative_activities/presentation/screens/formative_activity
 import '../../domain/programa.dart';
 import '../controllers/programas_controllers.dart';
 import '../widgets/widgets_programa.dart';
-import 'programa_detalle_screen.dart' show IconoCierre, tituloTarea;
+import 'programa_detalle_screen.dart'
+    show FilaSubtarea, IconoCierre, IconoGrupo, tituloTarea;
 
 Future<void> mostrarFichaTarea(
   BuildContext context, {
@@ -22,7 +24,8 @@ Future<void> mostrarFichaTarea(
   required String tareaId,
   required int mesInicial,
   required bool esAdmin,
-  required VoidCallback onEditar,
+  required void Function(TareaPrograma) onEditar,
+  required void Function(TareaPrograma grupo) onAgregarSubtarea,
 }) {
   return showModalBottomSheet<void>(
     context: context,
@@ -38,6 +41,7 @@ Future<void> mostrarFichaTarea(
       mesInicial: mesInicial,
       esAdmin: esAdmin,
       onEditar: onEditar,
+      onAgregarSubtarea: onAgregarSubtarea,
     ),
   );
 }
@@ -47,13 +51,15 @@ class _FichaTarea extends StatefulWidget {
   final String tareaId;
   final int mesInicial;
   final bool esAdmin;
-  final VoidCallback onEditar;
+  final void Function(TareaPrograma) onEditar;
+  final void Function(TareaPrograma grupo) onAgregarSubtarea;
   const _FichaTarea({
     required this.ctrl,
     required this.tareaId,
     required this.mesInicial,
     required this.esAdmin,
     required this.onEditar,
+    required this.onAgregarSubtarea,
   });
 
   @override
@@ -63,14 +69,24 @@ class _FichaTarea extends StatefulWidget {
 class _FichaTareaState extends State<_FichaTarea> {
   late int _mes = widget.mesInicial;
 
+  /// Actividad o grupo que se muestra (cambia al pasar de grupo a subtarea).
+  late String _id = widget.tareaId;
+
   ProgramaDetalleController get _ctrl => widget.ctrl;
 
   TareaPrograma? _tarea(Programa? p) {
     if (p == null) return null;
     for (final t in p.tareas) {
-      if (t.id == widget.tareaId) return t;
+      if (t.id == _id) return t;
     }
     return null;
+  }
+
+  void _ver(TareaPrograma t) => setState(() => _id = t.id!);
+
+  void _editar(TareaPrograma t) {
+    Navigator.pop(context);
+    widget.onEditar(t);
   }
 
   Future<void> _registrarEvidencia(Programa p, TareaPrograma t) async {
@@ -249,10 +265,13 @@ class _FichaTareaState extends State<_FichaTarea> {
               Flexible(
                 child: SingleChildScrollView(
                   padding: const EdgeInsets.fromLTRB(20, 4, 20, 16),
-                  child: _contenido(p, t),
+                  child: t.esGrupo ? _contenidoGrupo(p, t) : _contenido(p, t),
                 ),
               ),
-              _barraAcciones(p, t),
+              if (!t.esGrupo)
+                _barraAcciones(p, t)
+              else if (widget.esAdmin)
+                _barraGrupo(t),
             ],
           ),
         );
@@ -264,9 +283,40 @@ class _FichaTareaState extends State<_FichaTarea> {
     final plan = t.plan[_mes];
     final registros = t.cumplimientosDe(_mes);
     final yo = UserSession().userId;
+    final grupo = p.grupoDe(t);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        if (grupo != null)
+          InkWell(
+            borderRadius: BorderRadius.circular(10),
+            onTap: () => _ver(grupo),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.arrow_back_rounded,
+                    size: 16,
+                    color: tintaSuave,
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      'Parte de: ${grupo.nombre}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                        color: tintaSuave,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
         // Encabezado
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -407,6 +457,183 @@ class _FichaTareaState extends State<_FichaTarea> {
     );
   }
 
+  /// Ficha de un grupo: sus datos, el avance por mes y sus subtareas.
+  Widget _contenidoGrupo(Programa p, TareaPrograma g) {
+    final subs = p.subtareasDe(g.id);
+    final (plan, real) = p.avanceGrupo(g.id);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const IconoGrupo(tamano: 48),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    tituloTarea(g),
+                    style: const TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w800,
+                      color: tinta,
+                      height: 1.25,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    subs.isEmpty
+                        ? 'Grupo sin subtareas'
+                        : 'Grupo de ${subs.length} subtareas: cada una se realiza por separado',
+                    style: const TextStyle(fontSize: 12.5, color: tintaSuave),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        if (g.responsable.isNotEmpty ||
+            g.expuestos.isNotEmpty ||
+            g.evidencia.isNotEmpty ||
+            g.detalle.isNotEmpty) ...[
+          const SizedBox(height: 14),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              if (g.responsable.isNotEmpty)
+                _Etiqueta(Icons.badge_outlined, g.responsable),
+              if (g.expuestos.isNotEmpty)
+                _Etiqueta(Icons.groups_outlined, g.expuestos),
+              if (g.evidencia.isNotEmpty)
+                _Etiqueta(
+                  Icons.inventory_2_outlined,
+                  'Evidencia: ${g.evidencia}',
+                ),
+              if (g.detalle.isNotEmpty)
+                _Etiqueta(Icons.notes_rounded, g.detalle),
+            ],
+          ),
+        ],
+        if (subs.isNotEmpty) ...[
+          const SizedBox(height: 18),
+          const Text(
+            'Mes',
+            style: TextStyle(fontWeight: FontWeight.w700, color: tinta),
+          ),
+          const SizedBox(height: 6),
+          TiraMeses(
+            plan: plan,
+            real: real,
+            mesActual: p.mesActual,
+            claveInicio: p.claveInicio,
+            alto: 18,
+            seleccionado: _mes,
+            onTap: (m) => setState(() => _mes = m),
+          ),
+        ],
+        const SizedBox(height: 18),
+        Text(
+          subs.isEmpty
+              ? 'Subtareas'
+              : 'Subtareas en ${nombreMes(p.clave(_mes)).toLowerCase()}',
+          style: const TextStyle(fontWeight: FontWeight.w700, color: tinta),
+        ),
+        const SizedBox(height: 8),
+        if (subs.isEmpty)
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: const Color(0xFFE6E8EE)),
+            ),
+            child: Text(
+              widget.esAdmin
+                  ? 'Todavía no tiene subtareas. Agrega una por cada acción.'
+                  : 'Todavía no tiene subtareas.',
+              style: const TextStyle(color: tintaSuave, height: 1.35),
+            ),
+          )
+        else
+          Container(
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(16),
+            ),
+            clipBehavior: Clip.antiAlias,
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: Column(
+              children: [
+                for (final t in subs)
+                  FilaSubtarea(
+                    tarea: t,
+                    mes: _mes,
+                    mesActual: p.mesActual,
+                    onTap: () => _ver(t),
+                  ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _barraGrupo(TareaPrograma g) {
+    final ocupado = _ctrl.guardando;
+    return Material(
+      color: Colors.white,
+      elevation: 8,
+      shadowColor: const Color(0x3310172D),
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+          child: Row(
+            children: [
+              Expanded(
+                child: FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                  onPressed: ocupado
+                      ? null
+                      : () {
+                          Navigator.pop(context);
+                          widget.onAgregarSubtarea(g);
+                        },
+                  icon: const Icon(Icons.add_task_rounded),
+                  label: const Text('Agregar subtarea'),
+                ),
+              ),
+              const SizedBox(width: 8),
+              OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(
+                    vertical: 14,
+                    horizontal: 14,
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                ),
+                onPressed: ocupado ? null : () => _editar(g),
+                icon: const Icon(Icons.edit_outlined, size: 18),
+                label: const Text('Modificar'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   String _textoCierre(TareaPrograma t) {
     if (t.tipoCierre == TipoCierre.modulo) {
       final m = ModuleRegistry.byKey(t.moduloKey ?? '');
@@ -450,12 +677,7 @@ class _FichaTareaState extends State<_FichaTarea> {
                 borderRadius: BorderRadius.circular(14),
               ),
             ),
-            onPressed: ocupado
-                ? null
-                : () {
-                    Navigator.pop(context);
-                    widget.onEditar();
-                  },
+            onPressed: ocupado ? null : () => _editar(t),
             icon: const Icon(Icons.edit_outlined, size: 18),
             label: const Text('Modificar'),
           )
@@ -494,12 +716,7 @@ class _FichaTareaState extends State<_FichaTarea> {
                     if (widget.esAdmin)
                       IconButton(
                         tooltip: 'Modificar actividad',
-                        onPressed: ocupado
-                            ? null
-                            : () {
-                                Navigator.pop(context);
-                                widget.onEditar();
-                              },
+                        onPressed: ocupado ? null : () => _editar(t),
                         icon: const Icon(Icons.edit_outlined),
                       ),
                   ],

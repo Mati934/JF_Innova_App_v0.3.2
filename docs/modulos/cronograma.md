@@ -40,6 +40,12 @@ por mes. Cada actividad tiene un **tipo** (charla, capacitación, inspección…
   vehículos) o, si no hay módulo, **Evidencia con check** (decisión de Mati, 2026-12-07; Registro de Visita se
   puede elegir a mano); lo demás → Evidencia. Al crear o modificar solo se ofrecen los módulos
   habilitados para la empresa (`empresa_modulos` local, igual que Inicio).
+- **Grupos y subtareas** (`es_grupo`, `tarea_padre_id`; migración v2): un grupo junta varias acciones
+  bajo un mismo tema (ej. una medida de control de la matriz IPER con charla + dos inspecciones). Cada **subtarea**
+  tiene su tipo, su registro, sus meses y sus cumplimientos; el **grupo** no tiene metas ni se realiza (la base
+  rechaza cumplimientos de un grupo, y una subtarea solo puede colgar de un grupo del mismo programa). Un solo nivel. El % y los conteos cuentan subtareas y actividades sueltas,
+  nunca grupos. Eliminar un grupo elimina sus subtareas. El admin crea un grupo ("Agregar grupo"), le agrega
+  subtareas desde su ficha y puede mover una actividad a un grupo (Más opciones → Grupo).
 - **Realizar**:
   - Registro de Actividad: abre el formulario con el **tipo y el tema ya puestos**; al finalizarlo la actividad
     queda cumplida y **vinculada al registro** (`registro_id`, un registro no puede cumplir dos veces). Si el
@@ -51,19 +57,28 @@ por mes. Cada actividad tiene un **tipo** (charla, capacitación, inspección…
   - Si el módulo de destino no está habilitado para la empresa, se cierra con evidencia y se explica por qué.
   - Un borrador del Registro de Actividad finalizado después desde Inicio **no** queda vinculado (pendiente).
 - **Excel** (detalle en [PLAN.md](../planificacion/02_en_progreso/cronograma/PLAN.md)): se aceptan dos formatos.
-  - **Matriz** (PGR): una fila por actividad y columnas ENE…DIC con P/R. Cada mes se ubica en su primera
+  - **Matriz** (PGR): una fila por actividad y columnas ENE…DIC con P/R. Cada mes acepta un número o una marca
+    ("X" = 1, "XX" = 2, "✓"). Cada mes se ubica en su primera
     aparición dentro del período (avisa si un mes queda sin lugar).
   - **Filas**: una fila por actividad con FECHA PROGRAMADA (o MES); la fecha queda en la actividad.
+  - **Varias acciones en una celda** se cargan como **grupo con una subtarea por acción**: una por línea
+    (Alt+Enter, como las medidas de control de la IPER) o separadas por " / ", " + " o " ; " cuando lo que sigue
+    empieza con una acción reconocida ("Charla…", "Inspección…"); así "calzado de seguridad / calzado adecuado" no
+    se corta. Las subtareas heredan meses, responsable, dirigido a y evidencia de la fila; el tipo y el registro
+    se proponen por acción (o se toman de TIPO / REGISTRO EN APP si traen un valor por acción). El grupo se nombra
+    con la columna PELIGRO o RIESGO si viene; si no, "primera acción (+N acciones)". En la vista previa cada fila
+    se puede "Cargar como una sola actividad". Lo "Realizado" de la fila se copia a cada subtarea.
   - Columnas opcionales **TIPO** y **REGISTRO EN APP**; si faltan o están en blanco, la app propone. Encabezado
     opcional FECHA INICIO / FECHA TÉRMINO para el período (switch "Usar el período del Excel").
-  - Encabezados por sinónimos (TEMA = actividad, DIRIGIDO A = expuestos; línea, modalidad, duración, peligro y
+  - Encabezados por sinónimos (ACTIVIDAD…, ACCIÓN, TAREA o TEMA = actividad, DIRIGIDO A = expuestos; línea, modalidad, duración, peligro y
     riesgo van a "Detalle").
   - Avisos (se muestran y se guardan en `cronograma_importaciones.avisos`): fechas fuera del período, MES que no
-    calza con la fecha, TIPO o REGISTRO EN APP desconocidos, módulo no habilitado, varias acciones en una fila,
-    meses con muchas actividades. Filas sin nombre se omiten; valores 0–31 se ajustan.
+    calza con la fecha, TIPO o REGISTRO EN APP desconocidos, módulo no habilitado (por subtarea si la fila se
+    separa), meses con muchas actividades. Filas sin nombre se omiten; valores 0–31 se ajustan.
   - Opcional: cargar lo "Realizado" como registros `IMPORTADO` (con su fecha si la hay). Reemplazar el Excel
     elimina (lógico) las actividades anteriores solo después de guardar las nuevas.
-  - Plantilla para clientes: `docs/planificacion/02_en_progreso/cronograma/excel/PLANTILLA_PROGRAMA_TRABAJO.xlsx`.
+  - Para clientes: `docs/planificacion/02_en_progreso/cronograma/excel/EJEMPLO_PROGRAMA_TRABAJO.xlsx` (ejemplo completo
+    con hoja "Cómo llenar"); `PLANTILLA_PROGRAMA_TRABAJO.xlsx` es la versión corta.
 - **Cumplimiento**: realizado ÷ planificado hasta el mes en curso, con tope por mes (registrar de más no
   compensa otro mes). Programa por comenzar: nada vence; terminado: vencen todos sus meses. Umbrales
   provisorios: al día ≥ 90%, en riesgo ≥ 70%, atrasado bajo eso.
@@ -83,7 +98,9 @@ Supabase, sin espejo local: `cronogramas`, `cronograma_tareas`, `cronograma_tare
 `cronograma_cumplimientos`, `cronograma_importaciones`, `cronograma_accesos`, `cronograma_cambios` (ver
 [esquema](../base-de-datos/esquema-por-modulo.md#cronograma-solo-online)). Script:
 `supabase_migration_cronograma_programas_v1.sql` (**aplicado el 2026-12-07** por Mati en el SQL Editor;
-verificado: 7 tablas con RLS, 15 políticas, 8 triggers). Evidencias en el bucket `evidencias`, carpeta `cronograma/<programa>/<actividad>/`.
+verificado: 7 tablas con RLS, 15 políticas, 8 triggers) y `supabase_migration_cronograma_programas_v2.sql` (grupos
+y subtareas; **aplicado el 2026-12-07** por Mati en el SQL Editor; verificado: columnas, check, trigger del padre,
+política de cumplimientos e historial). Evidencias en el bucket `evidencias`, carpeta `cronograma/<programa>/<actividad>/`.
 
 Las tablas del sistema anterior (`cronograma_clientes_empresas`, plantillas, planes…) siguen en la base sin uso.
 
@@ -92,16 +109,20 @@ Las tablas del sistema anterior (`cronograma_clientes_empresas`, plantillas, pla
 1. **Programas de trabajo** (lista): resumen, avisos (días que quedan del mes, clientes con atrasos), búsqueda,
    filtro por estado, vista (vigentes y por comenzar / terminados / todos) y tarjeta por programa con su período
    y %. Admin: "Nuevo programa" (cliente + período propuesto).
-2. **Detalle**: pestañas **Mes** (pendientes, cumplidas y atrasadas), **Período** (como el Excel, todos los meses
-   del período) e **Info** (cliente, período, actividades por tipo, documento, carga de Excel, quién modificó y
+2. **Detalle**: pestañas **Mes** (pendientes, cumplidas y atrasadas; las subtareas del mes van juntas en la tarjeta
+   de su grupo, "x de y subtareas cumplidas"), **Período** (como el Excel, todos los meses del período; cada grupo
+   como encabezado con sus subtareas debajo) e **Info** (cliente, período, actividades por tipo, documento, carga de Excel, quién modificó y
    "Modificar programa" e "Historial de cambios").
 3. **Ficha de actividad** (hoja inferior): mes, estado con círculos por vez planificada, registros con miniatura,
-   botón **"Realizar en <módulo>"** o "Realizar: subir evidencia" y, para admin, **"Modificar"**.
+   botón **"Realizar en <módulo>"** o "Realizar: subir evidencia" y, para admin, **"Modificar"**. Una subtarea
+   muestra "Parte de: <grupo>" (vuelve al grupo). La ficha de un **grupo** muestra su avance por mes y sus
+   subtareas (al tocar una se abre su ficha); admin: "Agregar subtarea" y "Modificar".
 4. **Registrar evidencia**: cámara (no en web), galería o archivo + comentario.
 5. **Actividad** (crear/modificar, admin): nombre, tipo, dónde se registra (tarjetas), veces por mes (atajos
    "Todos los meses", "Cada 3", "Cada 6") y **Más opciones** (N°, fecha programada, responsable, dirigido a,
-   evidencia esperada, detalle).
-6. **Cargar Excel** (admin): elegir el `.xlsx`, la hoja, revisar (tipo, destino y meses de cada fila, avisos) y cargar.
+   evidencia esperada, detalle, grupo). Un grupo solo tiene nombre y datos generales.
+6. **Cargar Excel** (admin): elegir el `.xlsx`, la hoja, revisar (tipo, destino y meses de cada fila, grupos con
+   sus subtareas, avisos) y cargar.
 
 ## Archivos principales
 

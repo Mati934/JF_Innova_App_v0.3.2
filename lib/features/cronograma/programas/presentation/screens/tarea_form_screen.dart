@@ -1,6 +1,7 @@
 // Crear o modificar una actividad del programa. Pocas decisiones: nombre,
 // tipo (se propone según el nombre), dónde se registra (se propone según el
-// tipo) y veces por mes. Lo demás va en "Más opciones".
+// tipo) y veces por mes. Lo demás va en "Más opciones". Un grupo solo tiene
+// nombre y datos generales: sus subtareas son las que se realizan.
 
 import 'package:flutter/material.dart';
 
@@ -13,7 +14,19 @@ import '../widgets/widgets_programa.dart';
 class TareaFormScreen extends StatefulWidget {
   final ProgramaDetalleController ctrl;
   final TareaPrograma? tarea;
-  const TareaFormScreen({super.key, required this.ctrl, this.tarea});
+
+  /// Para una actividad nueva: el grupo al que pertenece (subtarea).
+  final TareaPrograma? grupo;
+
+  /// Crear un grupo nuevo (en vez de una actividad).
+  final bool nuevoGrupo;
+  const TareaFormScreen({
+    super.key,
+    required this.ctrl,
+    this.tarea,
+    this.grupo,
+    this.nuevoGrupo = false,
+  });
 
   @override
   State<TareaFormScreen> createState() => _TareaFormScreenState();
@@ -35,6 +48,10 @@ class _TareaFormScreenState extends State<TareaFormScreen> {
         orden: _siguienteOrden(_p),
         claveInicio: _p.claveInicio,
         nMeses: _p.nMeses,
+        esGrupo: widget.nuevoGrupo,
+        padreId: widget.grupo?.id,
+        responsable: widget.grupo?.responsable ?? '',
+        expuestos: widget.grupo?.expuestos ?? '',
       );
   late final _nombre = TextEditingController(text: _t.nombre);
   late final _numero = TextEditingController(text: _t.numero?.toString() ?? '');
@@ -50,6 +67,13 @@ class _TareaFormScreenState extends State<TareaFormScreen> {
   late bool _destinoManual = !_nueva;
 
   bool get _nueva => widget.tarea == null;
+  bool get _esGrupo => _t.esGrupo;
+
+  String get _que => _esGrupo
+      ? 'grupo'
+      : _t.padreId != null
+      ? 'subtarea'
+      : 'actividad';
 
   /// Destinos que se ofrecen: los habilitados para la empresa del usuario,
   /// más el que ya tenga la actividad (aunque no esté habilitado).
@@ -77,7 +101,9 @@ class _TareaFormScreenState extends State<TareaFormScreen> {
 
   bool get _valida =>
       _nombre.text.trim().isNotEmpty &&
-      (_t.tipoCierre == TipoCierre.evidencia || _t.moduloKey != null);
+      (_esGrupo ||
+          _t.tipoCierre == TipoCierre.evidencia ||
+          _t.moduloKey != null);
 
   void _alEscribirNombre(String v) {
     setState(() {
@@ -112,6 +138,10 @@ class _TareaFormScreenState extends State<TareaFormScreen> {
       ..expuestos = _expuestos.text
       ..evidencia = _evidencia.text
       ..detalle = _detalle.text;
+    // Grupo que ya no existe (eliminado): la actividad queda suelta.
+    if (_t.padreId != null && !_p.grupos.any((g) => g.id == _t.padreId)) {
+      _t.padreId = null;
+    }
     setState(() => _guardando = true);
     final error = await widget.ctrl.ejecutar(
       () => widget.ctrl.repo.guardarTarea(_p, _t),
@@ -128,12 +158,14 @@ class _TareaFormScreenState extends State<TareaFormScreen> {
   Future<void> _eliminar() async {
     final t = widget.tarea;
     if (t?.id == null) return;
+    final subtareas = t!.esGrupo ? _p.subtareasDe(t.id) : const [];
     final ok = await showDialog<bool>(
       context: context,
       builder: (_) => AlertDialog(
-        title: const Text('¿Eliminar esta actividad?'),
+        title: Text('¿Eliminar ${_esGrupo ? 'este' : 'esta'} $_que?'),
         content: Text(
-          '"${t!.nombre}" deja de verse en el programa'
+          '"${t.nombre}" deja de verse en el programa'
+          '${subtareas.isEmpty ? '' : ' junto con sus ${subtareas.length} subtareas'}'
           '${t.cumplimientos.isEmpty ? '' : ' junto con sus ${t.cumplimientos.length} registros'}. '
           'No se borra de la base de datos.',
         ),
@@ -155,7 +187,11 @@ class _TareaFormScreenState extends State<TareaFormScreen> {
     if (ok != true || !mounted) return;
     setState(() => _guardando = true);
     final error = await widget.ctrl.ejecutar(
-      () => widget.ctrl.repo.eliminarTarea(t!.id!, programaId: _p.id),
+      () => widget.ctrl.repo.eliminarTarea(
+        t.id!,
+        programaId: _p.id,
+        esGrupo: t.esGrupo,
+      ),
     );
     if (!mounted) return;
     setState(() => _guardando = false);
@@ -163,7 +199,11 @@ class _TareaFormScreenState extends State<TareaFormScreen> {
       mostrarMensaje(context, error, error: true);
       return;
     }
-    mostrarMensaje(context, 'Actividad eliminada.');
+    mostrarMensaje(context, switch (_que) {
+      'grupo' => 'Grupo eliminado.',
+      'subtarea' => 'Subtarea eliminada.',
+      _ => 'Actividad eliminada.',
+    });
     Navigator.pop(context, false);
   }
 
@@ -201,11 +241,19 @@ class _TareaFormScreenState extends State<TareaFormScreen> {
     return Scaffold(
       backgroundColor: const Color(0xFFF4F6F8),
       appBar: GradientAppBar(
-        title: Text(_nueva ? 'Nueva actividad' : 'Modificar actividad'),
+        title: Text(
+          _nueva
+              ? (_esGrupo
+                    ? 'Nuevo grupo'
+                    : _t.padreId != null
+                    ? 'Nueva subtarea'
+                    : 'Nueva actividad')
+              : 'Modificar $_que',
+        ),
         actions: [
           if (!_nueva)
             IconButton(
-              tooltip: 'Eliminar actividad',
+              tooltip: 'Eliminar $_que',
               onPressed: _guardando ? null : _eliminar,
               icon: const Icon(Icons.delete_outline_rounded),
             ),
@@ -229,7 +277,7 @@ class _TareaFormScreenState extends State<TareaFormScreen> {
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
                 : const Icon(Icons.check_rounded),
-            label: Text(_nueva ? 'Agregar actividad' : 'Guardar cambios'),
+            label: Text(_nueva ? 'Agregar $_que' : 'Guardar cambios'),
           ),
         ),
       ),
@@ -238,125 +286,153 @@ class _TareaFormScreenState extends State<TareaFormScreen> {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
           children: [
+            if (widget.grupo != null || _p.grupoDe(_t) != null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: Text(
+                  'Parte de: ${(widget.grupo ?? _p.grupoDe(_t))!.nombre}',
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                    color: tintaSuave,
+                  ),
+                ),
+              ),
             _Bloque(
-              titulo: 'Actividad',
+              titulo: _esGrupo ? 'Grupo' : 'Actividad',
               children: [
                 TextField(
                   controller: _nombre,
                   textCapitalization: TextCapitalization.sentences,
                   maxLines: null,
-                  decoration: const InputDecoration(
+                  decoration: InputDecoration(
                     labelText: 'Nombre *',
-                    hintText: 'Ej. Charla uso de EPP',
+                    hintText: _esGrupo
+                        ? 'Ej. Riesgo eléctrico en planta'
+                        : 'Ej. Charla uso de EPP',
                   ),
                   onChanged: _alEscribirNombre,
                 ),
-                const SizedBox(height: 14),
-                const Text(
-                  'Tipo',
-                  style: TextStyle(
-                    fontWeight: FontWeight.w600,
-                    color: tintaSuave,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    for (final tipo in TipoActividad.values)
-                      ChoiceChip(
-                        label: Text(tipo.etiqueta),
-                        selected: _t.tipo == tipo,
-                        onSelected: (_) =>
-                            setState(() => _ponerTipo(tipo, manual: true)),
-                      ),
-                  ],
-                ),
-                if (variasAcciones(_nombre.text) != null)
+                if (_esGrupo)
                   const Padding(
                     padding: EdgeInsets.only(top: 8),
                     child: Text(
-                      'Parece que junta varias acciones de distinto tipo. Conviene '
-                      'crear una actividad por cada una: cada una se registra distinto.',
-                      style: TextStyle(fontSize: 12, color: Color(0xFFB7791F)),
+                      'Un grupo junta varias acciones (subtareas). Cada subtarea '
+                      'tiene su tipo, su registro y sus meses; el grupo no se '
+                      'realiza por sí solo.',
+                      style: TextStyle(fontSize: 12, color: tintaSuave),
                     ),
                   ),
               ],
             ),
-            _Bloque(
-              titulo: '¿Dónde se registra?',
-              children: [
-                for (final k in destinos) ...[
-                  _OpcionCierre(
-                    seleccionada:
-                        _t.tipoCierre == TipoCierre.modulo && _t.moduloKey == k,
-                    icono: ModuleRegistry.byKey(k)!.icon,
-                    color: ModuleRegistry.byKey(k)!.color,
-                    titulo: destinosPrograma[k]!,
-                    texto: _textoDestino(k),
-                    onTap: () => setState(() => _ponerDestino(k, manual: true)),
+            if (!_esGrupo) ...[
+              _Bloque(
+                titulo: 'Tipo',
+                children: [
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final tipo in TipoActividad.values)
+                        ChoiceChip(
+                          label: Text(tipo.etiqueta),
+                          selected: _t.tipo == tipo,
+                          onSelected: (_) =>
+                              setState(() => _ponerTipo(tipo, manual: true)),
+                        ),
+                    ],
                   ),
-                  const SizedBox(height: 8),
-                ],
-                _OpcionCierre(
-                  seleccionada: _t.tipoCierre == TipoCierre.evidencia,
-                  icono: Icons.add_a_photo_outlined,
-                  color: const Color(0xFF00897B),
-                  titulo: 'Evidencia',
-                  texto:
-                      'Foto o archivo y un comentario. Para lo que no tiene módulo: '
-                      'protocolos, chequeos, medidas, difusiones.',
-                  onTap: () =>
-                      setState(() => _ponerDestino(null, manual: true)),
-                ),
-              ],
-            ),
-            _Bloque(
-              titulo: 'Veces por mes',
-              subtitulo: 'Total: ${_t.totalPlan}',
-              children: [
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    ActionChip(
-                      label: const Text('Todos los meses'),
-                      onPressed: () => _atajo(1, 1),
-                    ),
-                    ActionChip(
-                      label: const Text('Cada 3 meses'),
-                      onPressed: () => _atajo(3, 1),
-                    ),
-                    ActionChip(
-                      label: const Text('Cada 6 meses'),
-                      onPressed: () => _atajo(6, 1),
-                    ),
-                    ActionChip(
-                      label: const Text('Limpiar'),
-                      onPressed: () => _atajo(0, 0),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                GridView.count(
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  crossAxisCount: 3,
-                  mainAxisSpacing: 8,
-                  crossAxisSpacing: 8,
-                  childAspectRatio: 1.35,
-                  children: [
-                    for (var i = 0; i < _t.nMeses; i++)
-                      _MesStepper(
-                        etiqueta: mesCorto(_t.clave(i)),
-                        valor: _t.plan[i],
-                        onCambio: (v) => setState(() => _t.plan[i] = v),
+                  if (variasAcciones(_nombre.text) != null)
+                    const Padding(
+                      padding: EdgeInsets.only(top: 8),
+                      child: Text(
+                        'Parece que junta varias acciones de distinto tipo. Conviene '
+                        'crear un grupo con una subtarea por acción: cada una se '
+                        'registra distinto.',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: Color(0xFFB7791F),
+                        ),
                       ),
+                    ),
+                ],
+              ),
+              _Bloque(
+                titulo: '¿Dónde se registra?',
+                children: [
+                  for (final k in destinos) ...[
+                    _OpcionCierre(
+                      seleccionada:
+                          _t.tipoCierre == TipoCierre.modulo &&
+                          _t.moduloKey == k,
+                      icono: ModuleRegistry.byKey(k)!.icon,
+                      color: ModuleRegistry.byKey(k)!.color,
+                      titulo: destinosPrograma[k]!,
+                      texto: _textoDestino(k),
+                      onTap: () =>
+                          setState(() => _ponerDestino(k, manual: true)),
+                    ),
+                    const SizedBox(height: 8),
                   ],
-                ),
-              ],
-            ),
+                  _OpcionCierre(
+                    seleccionada: _t.tipoCierre == TipoCierre.evidencia,
+                    icono: Icons.add_a_photo_outlined,
+                    color: const Color(0xFF00897B),
+                    titulo: 'Evidencia',
+                    texto:
+                        'Foto o archivo y un comentario. Para lo que no tiene módulo: '
+                        'protocolos, chequeos, medidas, difusiones.',
+                    onTap: () =>
+                        setState(() => _ponerDestino(null, manual: true)),
+                  ),
+                ],
+              ),
+              _Bloque(
+                titulo: 'Veces por mes',
+                subtitulo: 'Total: ${_t.totalPlan}',
+                children: [
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      ActionChip(
+                        label: const Text('Todos los meses'),
+                        onPressed: () => _atajo(1, 1),
+                      ),
+                      ActionChip(
+                        label: const Text('Cada 3 meses'),
+                        onPressed: () => _atajo(3, 1),
+                      ),
+                      ActionChip(
+                        label: const Text('Cada 6 meses'),
+                        onPressed: () => _atajo(6, 1),
+                      ),
+                      ActionChip(
+                        label: const Text('Limpiar'),
+                        onPressed: () => _atajo(0, 0),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  GridView.count(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    crossAxisCount: 3,
+                    mainAxisSpacing: 8,
+                    crossAxisSpacing: 8,
+                    childAspectRatio: 1.35,
+                    children: [
+                      for (var i = 0; i < _t.nMeses; i++)
+                        _MesStepper(
+                          etiqueta: mesCorto(_t.clave(i)),
+                          valor: _t.plan[i],
+                          onCambio: (v) => setState(() => _t.plan[i] = v),
+                        ),
+                    ],
+                  ),
+                ],
+              ),
+            ],
             Container(
               decoration: BoxDecoration(
                 color: Colors.white,
@@ -368,13 +444,45 @@ class _TareaFormScreenState extends State<TareaFormScreen> {
                   'Más opciones',
                   style: TextStyle(fontWeight: FontWeight.w800, color: tinta),
                 ),
-                subtitle: const Text(
-                  'N°, fecha, responsable, dirigido a, evidencia esperada, detalle',
-                  style: TextStyle(fontSize: 12, color: tintaSuave),
+                subtitle: Text(
+                  _esGrupo
+                      ? 'N°, responsable, dirigido a, evidencia esperada, detalle'
+                      : 'Grupo, N°, fecha, responsable, dirigido a, evidencia, detalle',
+                  style: const TextStyle(fontSize: 12, color: tintaSuave),
                 ),
                 initiallyExpanded: _t.fechaProgramada != null,
                 childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
                 children: [
+                  if (!_esGrupo && _p.grupos.isNotEmpty) ...[
+                    DropdownButtonFormField<String?>(
+                      initialValue: _p.grupos.any((g) => g.id == _t.padreId)
+                          ? _t.padreId
+                          : null,
+                      isExpanded: true,
+                      decoration: const InputDecoration(
+                        labelText: 'Grupo',
+                        prefixIcon: Icon(Icons.folder_outlined),
+                      ),
+                      items: [
+                        const DropdownMenuItem<String?>(
+                          value: null,
+                          child: Text('Sin grupo'),
+                        ),
+                        for (final g in _p.grupos)
+                          DropdownMenuItem<String?>(
+                            value: g.id,
+                            child: Text(
+                              g.numero == null
+                                  ? g.nombre
+                                  : '${g.numero}. ${g.nombre}',
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                      ],
+                      onChanged: (v) => setState(() => _t.padreId = v),
+                    ),
+                    const SizedBox(height: 12),
+                  ],
                   Row(
                     children: [
                       SizedBox(
@@ -386,30 +494,31 @@ class _TareaFormScreenState extends State<TareaFormScreen> {
                         ),
                       ),
                       const SizedBox(width: 12),
-                      Expanded(
-                        child: InkWell(
-                          onTap: _elegirFecha,
-                          child: InputDecorator(
-                            decoration: InputDecoration(
-                              labelText: 'Fecha programada',
-                              suffixIcon: _t.fechaProgramada == null
-                                  ? const Icon(Icons.event_outlined)
-                                  : IconButton(
-                                      tooltip: 'Quitar fecha',
-                                      onPressed: () => setState(
-                                        () => _t.fechaProgramada = null,
+                      if (!_esGrupo)
+                        Expanded(
+                          child: InkWell(
+                            onTap: _elegirFecha,
+                            child: InputDecorator(
+                              decoration: InputDecoration(
+                                labelText: 'Fecha programada',
+                                suffixIcon: _t.fechaProgramada == null
+                                    ? const Icon(Icons.event_outlined)
+                                    : IconButton(
+                                        tooltip: 'Quitar fecha',
+                                        onPressed: () => setState(
+                                          () => _t.fechaProgramada = null,
+                                        ),
+                                        icon: const Icon(Icons.close_rounded),
                                       ),
-                                      icon: const Icon(Icons.close_rounded),
-                                    ),
-                            ),
-                            child: Text(
-                              _t.fechaProgramada == null
-                                  ? 'Sin fecha'
-                                  : fechaCorta(_t.fechaProgramada!),
+                              ),
+                              child: Text(
+                                _t.fechaProgramada == null
+                                    ? 'Sin fecha'
+                                    : fechaCorta(_t.fechaProgramada!),
+                              ),
                             ),
                           ),
                         ),
-                      ),
                     ],
                   ),
                   const SizedBox(height: 12),

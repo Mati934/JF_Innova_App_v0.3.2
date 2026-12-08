@@ -17,6 +17,52 @@ import 'dart:typed_data';
 import '../domain/programa.dart';
 import 'lector_xlsx.dart';
 
+/// Una acción de una fila que junta varias (se carga como subtarea del grupo).
+class ParteFila {
+  final String nombre;
+  final TipoActividad tipo;
+  final String tipoDesconocido;
+  final String? destino;
+  final bool destinoDelExcel;
+  final String destinoDesconocido;
+
+  const ParteFila({
+    required this.nombre,
+    required this.tipo,
+    this.tipoDesconocido = '',
+    required this.destino,
+    required this.destinoDelExcel,
+    this.destinoDesconocido = '',
+  });
+}
+
+/// Tipo y destino de una parte. [textoTipo] y [textoDestino] son su pedazo de
+/// las celdas TIPO y REGISTRO EN APP (vacío si no se pudieron repartir).
+ParteFila parteDeFila(
+  String nombre, {
+  String textoTipo = '',
+  String textoDestino = '',
+}) {
+  final tipoExcel = tipoPorTexto(textoTipo);
+  final tipo = tipoExcel ?? detectarTipo(nombre);
+  final (ok, modulo) = destinoPorTexto(textoDestino);
+  return ParteFila(
+    nombre: nombre,
+    tipo: tipo,
+    tipoDesconocido: textoTipo.isNotEmpty && tipoExcel == null ? textoTipo : '',
+    destino: ok ? modulo : destinoPorTipo(tipo, nombre),
+    destinoDelExcel: ok,
+    destinoDesconocido: textoDestino.isNotEmpty && !ok ? textoDestino : '',
+  );
+}
+
+/// Pedazos de una celda TIPO o REGISTRO EN APP con un valor por acción.
+List<String> _partirCelda(String texto) => texto
+    .split(RegExp(r'[\n/;+]'))
+    .map((t) => t.trim())
+    .where((t) => t.isNotEmpty)
+    .toList();
+
 class FilaPgr {
   /// Fila del Excel (para los avisos).
   final int fila;
@@ -47,6 +93,13 @@ class FilaPgr {
   /// Mes escrito en la columna MES (formato FILAS), como clave; null si no venía.
   final int? mesTexto;
 
+  /// Si la actividad junta varias acciones (dividirAcciones), cada una; se
+  /// carga como grupo con subtareas salvo que se pida no separarla.
+  final List<ParteFila> partes;
+
+  /// Texto de la columna PELIGRO o RIESGO, para nombrar el grupo.
+  final String peligro;
+
   const FilaPgr({
     required this.fila,
     required this.numero,
@@ -65,7 +118,18 @@ class FilaPgr {
     this.fechaProgramada,
     this.fechaRealizada,
     this.mesTexto,
+    this.partes = const [],
+    this.peligro = '',
   });
+
+  /// Nombre del grupo cuando la fila se separa en subtareas: el peligro o
+  /// riesgo si el Excel lo trae; si no, la primera acción "(+N acciones)".
+  String get nombreGrupo => peligro.isNotEmpty
+      ? peligro
+      : partes.isEmpty
+      ? nombre
+      : '${partes.first.nombre} (+${partes.length - 1} '
+            '${partes.length == 2 ? 'acción' : 'acciones'})';
 
   int get totalPlan => plan.fold(0, (a, b) => a + b);
   int get totalReal => real.fold(0, (a, b) => a + b);
@@ -215,7 +279,11 @@ _Col? _columna(String t) {
       t == 'ID') {
     return _Col.numero;
   }
-  if (t == 'ACTIVIDAD' || t == 'ACTIVIDADES' || t == 'TAREA' || t == 'TEMA') {
+  if (t.startsWith('ACTIVIDAD') ||
+      t == 'TAREA' ||
+      t == 'TAREAS' ||
+      t == 'TEMA' ||
+      t.startsWith('ACCION')) {
     return _Col.actividad;
   }
   if (t == 'TIPO' ||
@@ -411,7 +479,7 @@ HojaPgr? _leerHoja(HojaXlsx h) {
         0
       else
         () {
-          final v = _entero(h.texto(r, colMes[m]!));
+          final v = vecesEnMes(h.texto(r, colMes[m]!));
           if (v < 0 || v > maxVecesMes) recortados++;
           return v.clamp(0, maxVecesMes);
         }(),
@@ -493,6 +561,29 @@ HojaPgr? _leerHoja(HojaXlsx h) {
         destino = destinoPorTipo(tipo, nombre);
       }
     }
+    final acciones = dividirAcciones(nombre);
+    final tiposCelda = _partirCelda(textoTipo);
+    final destinosCelda = _partirCelda(textoDestino);
+    final partes = acciones == null
+        ? const <ParteFila>[]
+        : [
+            for (var i = 0; i < acciones.length; i++)
+              parteDeFila(
+                acciones[i],
+                textoTipo: tiposCelda.length == acciones.length
+                    ? tiposCelda[i]
+                    : '',
+                textoDestino: destinosCelda.length == acciones.length
+                    ? destinosCelda[i]
+                    : '',
+              ),
+          ];
+    final peligro = [
+      for (final e in colsDetalle.entries)
+        if (RegExp(r'^(PELIGRO|RIESGO)').hasMatch(_norm(e.value)) &&
+            h.texto(r, e.key).trim().isNotEmpty)
+          h.texto(r, e.key).trim().replaceAll(RegExp(r'\s*\n\s*'), ' / '),
+    ].firstOrNull;
     final detalle = [
       for (final e in colsDetalle.entries)
         if (h.texto(r, e.key).trim().isNotEmpty)
@@ -522,6 +613,8 @@ HojaPgr? _leerHoja(HojaXlsx h) {
         fechaProgramada: fechaProg,
         fechaRealizada: fechaReal,
         mesTexto: mesTexto,
+        partes: partes,
+        peligro: peligro ?? '',
       ),
     );
   }
@@ -600,6 +693,18 @@ LecturaExcel leerExcelPgrAislado((Uint8List, String) datos) =>
 
 int _entero(String s) => _enteroONull(s) ?? 0;
 
+/// Veces de un mes en la matriz: un número, o una marca ("X", "✓", "P"…)
+/// que cuenta como 1 ("XX" = 2). Vacío, "-" o texto = 0.
+int vecesEnMes(String s) {
+  final n = _enteroONull(s);
+  if (n != null) return n;
+  final t = s.trim().toUpperCase();
+  if (t.isEmpty) return 0;
+  if (RegExp(r'^X+$').hasMatch(t)) return t.length;
+  const marcas = {'✓', '✔', '•', '●', '*', 'P', 'SI', 'SÍ'};
+  return marcas.contains(t) ? 1 : 0;
+}
+
 int? _enteroONull(String s) {
   final v = double.tryParse(s.replaceAll(',', '.').trim());
   return v?.round();
@@ -619,14 +724,18 @@ DateTime? leerFecha(String s) {
     }
     return null;
   }
-  final m = RegExp(r'^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4}|\d{2})(?!\d)').firstMatch(t);
+  final m = RegExp(
+    r'^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4}|\d{2})(?!\d)',
+  ).firstMatch(t);
   if (m != null) {
     final d = int.parse(m.group(1)!), mes = int.parse(m.group(2)!);
     var a = int.parse(m.group(3)!);
     if (a < 100) a += 2000;
     return _fechaValida(a, mes, d);
   }
-  final ymd = RegExp(r'^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})(?!\d)').firstMatch(t);
+  final ymd = RegExp(
+    r'^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})(?!\d)',
+  ).firstMatch(t);
   if (ymd != null) {
     return _fechaValida(
       int.parse(ymd.group(1)!),
@@ -715,6 +824,7 @@ List<String> validarCarga(
   DateTime inicio,
   DateTime fin, {
   Set<String>? habilitados,
+  Set<int> sinSeparar = const {},
 }) {
   final avisos = <String>[];
   final a = claveDe(inicio), b = claveDe(fin);
@@ -762,32 +872,58 @@ List<String> validarCarga(
         'del programa. Revisa si es correcto.',
       );
     }
-    if (f.tipoDesconocido.isNotEmpty) {
-      avisos.add(
-        '${quien(f)}: el tipo "${f.tipoDesconocido}" no se reconoce; queda '
-        'como ${f.tipo.etiqueta}.',
-      );
+    final separada = f.partes.isNotEmpty && !sinSeparar.contains(f.fila);
+    final revisar = separada
+        ? [
+            for (final pt in f.partes)
+              (
+                '${quien(f)}, subtarea "${pt.nombre}"',
+                pt.tipo,
+                pt.tipoDesconocido,
+                pt.destino,
+                pt.destinoDesconocido,
+              ),
+          ]
+        : [
+            (
+              quien(f),
+              f.tipo,
+              f.tipoDesconocido,
+              f.destino,
+              f.destinoDesconocido,
+            ),
+          ];
+    if (separada) {
+      for (final pt in f.partes.skip(1)) {
+        if (pt.tipo == TipoActividad.otro && pt.tipoDesconocido.isEmpty) {
+          avisos.add(
+            '${quien(f)}: la subtarea "${pt.nombre}" no parece una acción (queda '
+            'como Otro). Si es continuación de la línea anterior, cárgala como '
+            'una sola actividad.',
+          );
+        }
+      }
     }
-    if (f.destinoDesconocido.isNotEmpty) {
-      avisos.add(
-        '${quien(f)}: "${f.destinoDesconocido}" no es un registro de la app; '
-        'se propone ${f.destino == null ? 'Evidencia' : destinosPrograma[f.destino]}.',
-      );
-    }
-    if (habilitados != null &&
-        f.destino != null &&
-        !habilitados.contains(f.destino)) {
-      avisos.add(
-        '${quien(f)}: se registra en ${destinosPrograma[f.destino] ?? f.destino}, '
-        'que tu empresa no tiene habilitado. Quien no lo tenga la cerrará con evidencia.',
-      );
-    }
-    final partes = variasAcciones(f.nombre);
-    if (partes != null) {
-      avisos.add(
-        '${quien(f)}: junta ${partes.length} acciones de distinto tipo. '
-        'Conviene separarla en una fila por acción.',
-      );
+    for (final (q, tipo, tipoMal, destino, destinoMal) in revisar) {
+      if (tipoMal.isNotEmpty) {
+        avisos.add(
+          '$q: el tipo "$tipoMal" no se reconoce; queda como ${tipo.etiqueta}.',
+        );
+      }
+      if (destinoMal.isNotEmpty) {
+        avisos.add(
+          '$q: "$destinoMal" no es un registro de la app; se propone '
+          '${destino == null ? 'Evidencia' : destinosPrograma[destino]}.',
+        );
+      }
+      if (habilitados != null &&
+          destino != null &&
+          !habilitados.contains(destino)) {
+        avisos.add(
+          '$q: se registra en ${destinosPrograma[destino] ?? destino}, que tu '
+          'empresa no tiene habilitado. Quien no lo tenga la cerrará con evidencia.',
+        );
+      }
     }
   }
 

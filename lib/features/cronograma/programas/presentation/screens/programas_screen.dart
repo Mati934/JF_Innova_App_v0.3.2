@@ -960,7 +960,7 @@ class _TarjetaPrograma extends StatelessWidget {
                     Expanded(
                       child: _MiniDato(
                         titulo: 'Actividades',
-                        valor: '${p.tareas.length}',
+                        valor: '${p.actividades.length}',
                       ),
                     ),
                     const SizedBox(width: 12),

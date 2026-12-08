@@ -35,7 +35,13 @@ Pedido de Mati ([TRASPASO_SIGUIENTE_CHAT.md](TRASPASO_SIGUIENTE_CHAT.md)) y aná
 7. **Respuestas de Mati (2026-12-07)**: período de 12 meses completos; inspección sin módulo = check + evidencia
    (no Registro de Visita por defecto); historial de cambios (`cronograma_cambios`, por triggers); visibilidad por
    cliente se deja como está; habilitar solo `CRONOGRAMA_EMPRESAS` para JF Innova (no Checklist Vehículos).
-8. **Pendiente**: vincular un registro ya hecho (borrador finalizado desde Inicio).
+8. **Grupos y subtareas** (pedido de Mati, 2026-12-07, para programas como el de San Agustín, donde cada medida de
+   control junta varias acciones): la fila es un grupo (`es_grupo`, sin metas) y cada acción una subtarea
+   (`tarea_padre_id`) con su tipo, registro, meses y cumplimientos. Un solo nivel; el % cuenta subtareas. Se separa
+   por línea o por " / ", " + ", " ; " si lo que sigue empieza con una acción; en la vista previa se puede no separar.
+   Migración `supabase_migration_cronograma_programas_v2.sql` (aplicada 2026-12-07). Alternativa descartada: pedir
+   una fila por acción (pierde el vínculo con la medida y obliga a reescribir la IPER).
+9. **Pendiente**: vincular un registro ya hecho (borrador finalizado desde Inicio).
 
 ---
 
