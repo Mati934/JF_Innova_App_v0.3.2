@@ -7,6 +7,7 @@
 
 ## 2026-12-08
 
+- [App] Versión 0.8.0+67 subida a Firebase App Distribution (testeo-yashin, lanzamiento) y build iOS por Codemagic. El Cronograma nuevo (programas de trabajo) queda oculto en la versión publicada: la tarjeta abre la pantalla de la 0.7.10.
 - [Inspección] Formulario con la interfaz nueva (la de Turno y "Nueva inspección"): cuadrilla, datos del informe, personal del centro, supervisor del contratista, compresores, estado de faena, verificaciones críticas, observaciones, fotos, firmas y botón Finalizar. Las tarjetas de preguntas no cambian. Agregar integrante valida RUT y nombre y avisa si lo encontró en registros anteriores. El recuadro de estado de faena ahora muestra el mismo estado que queda en el informe (antes no consideraba los hallazgos intolerables) y dice por qué. "Naviera" pasa a llamarse "Contratista" en Nueva inspección. Se guardan los mismos datos que antes.
 - [Programa de trabajo] El grupo se distingue más de sus subtareas (cabecera teñida con barra de avance, subtareas con sangría y línea guía) y al tocar una tarjeta se achica apenas y se tiñe del color de su estado.
 - [Inspección] Con el **puerto cerrado** la faena ya no queda Habilitada ni Suspendida: queda **No aplica** (pantalla, PDF v0.2.4 en gris y `estado_faena`), también en pre zarpe. Las actividades con puerto cerrado quedan solo Pre inspección, Sin actividad y Otras labores.
