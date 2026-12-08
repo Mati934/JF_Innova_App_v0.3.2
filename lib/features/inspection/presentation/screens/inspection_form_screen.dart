@@ -2,7 +2,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../../../core/services/connectivity_service.dart';
-import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/widgets/gradient_app_bar.dart';
 import 'package:jf_innova_app/features/inspection/presentation/widgets/headers/buceo_header_widget.dart';
 import '../../../../shared/services/image_service.dart';
@@ -22,6 +21,8 @@ import '../widgets/firmas_inspeccion_widget.dart';
 import '../widgets/fotos_observacion_widget.dart';
 import '../widgets/mandatory_buceo_photos_widget.dart';
 import '../widgets/headers/inspection_header_factory.dart';
+import '../../../../shared/widgets/formulario_ui.dart';
+import '../../domain/tipos_inspeccion.dart';
 
 class InspectionFormScreen extends StatefulWidget {
   final String activityId;
@@ -271,7 +272,7 @@ class _InspectionFormScreenState extends State<InspectionFormScreen> {
             mainAxisSize: MainAxisSize.min,
             children: [
               const Text(
-                'Inspección en Curso',
+                'Inspección en curso',
                 style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
               ),
               const SizedBox(height: 2),
@@ -346,7 +347,8 @@ class _InspectionFormScreenState extends State<InspectionFormScreen> {
                     ),
                     const SizedBox(height: 16),
                     Text(
-                      "No hay preguntas descargadas para:\n${widget.tipoActividad}",
+                      'No hay preguntas descargadas para '
+                      '${TipoInspeccion.etiqueta(widget.tipoActividad).toLowerCase()}.',
                       textAlign: TextAlign.center,
                       style: const TextStyle(
                         fontSize: 16,
@@ -355,7 +357,7 @@ class _InspectionFormScreenState extends State<InspectionFormScreen> {
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      "Sincroniza los datos maestros o revisa la versión de tu BD.",
+                      'Sincroniza los datos maestros desde Inicio y vuelve a abrir la inspección.',
                       textAlign: TextAlign.center,
                       style: TextStyle(color: Colors.grey.shade600),
                     ),
@@ -423,60 +425,17 @@ class _InspectionFormScreenState extends State<InspectionFormScreen> {
         ],
         FotosConObservacionWidget(controller: _controller),
         const SizedBox(height: 18),
-        // Sección "Fotos Generales"
-        Container(
+        SeccionFormulario(
+          titulo: 'Fotos generales',
+          icono: Icons.collections_outlined,
           margin: const EdgeInsets.symmetric(horizontal: 14),
-          padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: Colors.grey.shade200),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.04),
-                blurRadius: 10,
-                offset: const Offset(0, 4),
-              ),
-            ],
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Container(
-                    width: 32,
-                    height: 32,
-                    decoration: BoxDecoration(
-                      color: AppTheme.primaryBlue.withValues(alpha: 0.08),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: const Icon(
-                      Icons.collections_outlined,
-                      size: 18,
-                      color: AppTheme.primaryBlue,
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  const Text(
-                    'Fotos Generales',
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.bold,
-                      color: AppTheme.primaryBlue,
-                      letterSpacing: 0.2,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 14),
-              GalleryInput(
-                images: _controller.fotosGenerales,
-                onImagesChanged: (newFiles) =>
-                    _controller.setFotosGenerales(newFiles),
-              ),
-            ],
-          ),
+          children: [
+            GalleryInput(
+              images: _controller.fotosGenerales,
+              onImagesChanged: (newFiles) =>
+                  _controller.setFotosGenerales(newFiles),
+            ),
+          ],
         ),
         // Formato Searov: usuario general, el inspector se identifica aquí.
         if (!_controller.usaVerificacionesCriticas) ...[
@@ -487,71 +446,58 @@ class _InspectionFormScreenState extends State<InspectionFormScreen> {
           ),
         ],
         const SizedBox(height: 22),
-        // Botón Finalizar con gradiente
-        Container(
-          margin: const EdgeInsets.symmetric(horizontal: 16),
-          width: double.infinity,
-          height: 56,
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14),
           child: StreamBuilder<bool>(
             stream: ConnectivityService().onStatusChange,
             initialData: ConnectivityService().isOnline,
             builder: (context, snapshot) {
               final isOnline = snapshot.data ?? true;
-              return DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: isOnline
-                        ? [Colors.green.shade600, Colors.green.shade800]
-                        : [Colors.green.shade400, Colors.green.shade600],
-                  ),
-                  borderRadius: BorderRadius.circular(14),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.green.withValues(alpha: 0.3),
-                      blurRadius: 12,
-                      offset: const Offset(0, 5),
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  SizedBox(
+                    height: 54,
+                    child: FilledButton.icon(
+                      onPressed: _finalizar,
+                      style: FilledButton.styleFrom(
+                        backgroundColor: const Color(0xFF1E8E3E),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        textStyle: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      icon: const Icon(Icons.check_circle_outline_rounded),
+                      label: const Text('Finalizar inspección'),
                     ),
-                  ],
-                ),
-                child: Material(
-                  color: Colors.transparent,
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(14),
-                    onTap: _finalizar,
-                    child: Center(
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(
-                            isOnline ? Icons.check_circle : Icons.cloud_off,
-                            color: Colors.white,
-                            size: 22,
-                          ),
-                          const SizedBox(width: 10),
-                          Text(
-                            isOnline
-                                ? 'FINALIZAR INSPECCIÓN'
-                                : 'FINALIZAR (sin conexión)',
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 15,
-                              fontWeight: FontWeight.bold,
-                              letterSpacing: 0.5,
+                  ),
+                  if (!isOnline) ...[
+                    const SizedBox(height: 8),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          Icons.cloud_off_rounded,
+                          size: 16,
+                          color: Colors.grey.shade600,
+                        ),
+                        const SizedBox(width: 6),
+                        Flexible(
+                          child: Text(
+                            'Sin conexión: el PDF se genera al sincronizar.',
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              color: Colors.grey.shade600,
                             ),
                           ),
-                          const SizedBox(width: 8),
-                          const Icon(
-                            Icons.arrow_forward,
-                            color: Colors.white,
-                            size: 20,
-                          ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
-                  ),
-                ),
+                  ],
+                ],
               );
             },
           ),

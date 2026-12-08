@@ -9,19 +9,31 @@ Pantallas de referencia (2026-12-08):
 - `lib/features/turno/presentation/screens/turno_module_screen.dart` (`_FormularioIngreso`): primera en usar el estilo.
 - `lib/features/inspection/presentation/screens/inspection_setup_screen.dart`: formulario de configuración con secciones,
   segmentos y campos que dependen de otros.
+- Formulario de inspección (`inspection_form_screen.dart` y `widgets/headers/buceo_header_widget.dart`): formulario
+  largo con listas que se agregan (cuadrilla), campos de texto, fechas y horas, interruptores con detalle y fotos.
+  Las tarjetas de preguntas (`QuestionCard`) y las cabeceras de categoría tienen su propio estilo y no se tocan.
 
 ## 1. Piezas
 
-| Pieza | Dónde | Cuándo |
-|---|---|---|
-| `CampoSeleccion<T>` + `OpcionSeleccion` | `lib/shared/widgets/campo_seleccion.dart` | **Toda lista desplegable.** Abre una hoja inferior y muestra buscador si hay más de 8 opciones. Trabaja con ids, no con textos (dos opciones con el mismo nombre no se confunden). Reemplaza a `CustomDropdown`. |
-| Segmentos (2–3 botones grandes con ícono) | `_Segmentos` en `inspection_setup_screen.dart` | Opciones cortas y fijas (Abierto/Cerrado, Inicial/Consecutiva/Pre zarpe). Se tocan sin abrir nada y funcionan con guantes. |
-| Sección | `_Seccion` en `inspection_setup_screen.dart` | Bloque blanco con borde suave y título en el color del módulo. Una sección por tema. |
-| Aviso | `_Aviso` en `inspection_setup_screen.dart`, avisos en `_FormularioIngreso` | Fondo del color al 8 %, ícono y texto en negrita. Verde = información/OK, naranjo = atención, rojo = error. |
-| Botón principal | `FilledButton.icon`, alto 54, radio 14, texto 16 w700 | Uno por pantalla, al final. Se deshabilita mientras falten datos. El texto dice qué hace ("Comenzar inspección", "Guardar bitácora"). |
+Todas las piezas, salvo `CampoSeleccion`, están en `lib/shared/widgets/formulario_ui.dart`.
 
-`_Segmentos`, `_Seccion` y `_Aviso` son privados de esa pantalla. **Cuando otra pantalla los necesite, moverlos a
-`lib/shared/widgets/`** (no copiarlos).
+| Pieza | Cuándo |
+|---|---|
+| `CampoSeleccion<T>` + `OpcionSeleccion` (`campo_seleccion.dart`) | **Toda lista desplegable.** Abre una hoja inferior y muestra buscador si hay más de 8 opciones. Trabaja con ids, no con textos. Reemplaza a `CustomDropdown` y `DropdownButton`. |
+| `CampoTexto` | Todo campo de texto. Mismo aspecto que `CampoSeleccion`: fondo blanco, radio 14, ícono en el color del módulo, `opcional: true` agrega "· opcional", `errorText` para validar. Acepta `controller` o `valorInicial`. |
+| `CampoToque` | Campo que se toca para elegir fecha u hora (abre el selector). Muestra el valor en grande, o `vacio` en gris. |
+| `SegmentosFormulario<T>` | 2–3 opciones cortas y fijas (Abierto/Cerrado, Automático/Habilitar/Suspender). Se tocan sin abrir nada y funcionan con guantes. Acepta `null` como opción. |
+| `SeccionFormulario` | Bloque blanco con borde suave y título en el color del módulo. Una sección por tema. Opcionales: `icono` (cuadrito de color a la izquierda), `subtitulo` (ej. "3 integrantes") y `accion` (botón a la derecha, ej. "Agregar" con `FilledButton.tonalIcon`). |
+| `RotuloFormulario` | Rótulo chico dentro de una sección para separar subgrupos ("Compresor 1", "Verificaciones críticas"). |
+| `AvisoFormulario` | Fondo del color al 8 %, ícono y texto en negrita. Verde = información/OK, naranjo = atención, rojo = error. |
+| Botón principal | `FilledButton.icon`, alto 54, radio 14, texto 16 w700. Uno por pantalla, al final. El texto dice qué hace ("Comenzar inspección", "Finalizar inspección"). Verde solo para finalizar. |
+
+**Elementos que se repiten dentro de una sección** (integrantes, fotos, compresores): tarjeta `0xFFF8F9FB` con borde
+`grey.shade200`, radio 14. Quitar con una ✕ gris (`Icons.close_rounded`), no con un tacho rojo.
+**Estado vacío**: una frase que dice qué agregar ("Todavía no hay personal. Agrega al supervisor…"), y si se puede,
+que al tocarla haga la acción.
+**Estado calculado** (ej. estado de faena): mostrar el mismo cálculo que se guarda en el informe, nunca uno parecido,
+y explicar en una línea por qué quedó así.
 
 ## 2. Reglas
 
@@ -38,6 +50,7 @@ Pantallas de referencia (2026-12-08):
 - **Color del módulo**: una constante por pantalla (`kTurnoColor`, `_kColor`), usada en AppBar, campos, segmentos y
   botón. Fondo de la pantalla `0xFFF4F6F8`.
 - **Texto**: oraciones normales, sin MAYÚSCULAS ni emojis. Títulos en w800.
+- **Nombres**: "Contratista" para la empresa que presta el servicio (no "Naviera"); "Empresa de buceo" se mantiene en buceo.
 - Sin `Provider` nuevo: la pantalla crea y dispone su controller (las pantallas viejas que ya lo usan se dejan así).
 - Errores: `SnackBar` rojo, y limpiar el error en el controller para que no se repita en cada `build`.
 
@@ -45,7 +58,9 @@ Pantallas de referencia (2026-12-08):
 
 1. Leer la pantalla y su controller. Anotar qué campos dependen de otros y qué reglas de negocio tiene.
 2. No cambiar qué se guarda: solo cómo se ve y el orden. Si hay que cambiar la lógica, decirlo aparte.
-3. Reemplazar cada `CustomDropdown`/`DropdownButton` por `CampoSeleccion` (con ids).
-4. Agrupar en `_Seccion` y reordenar según las dependencias.
+3. Reemplazar cada `CustomDropdown`/`DropdownButton` por `CampoSeleccion` (con ids), cada `TextFormField` con
+   `InputDecoration` propio por `CampoTexto`, y fechas/horas por `CampoToque`.
+4. Agrupar en `SeccionFormulario` y reordenar según las dependencias. Cambiar `Card`, `ExpansionTile` y bandas de
+   color con título en MAYÚSCULAS por secciones.
 5. Opciones cortas → segmentos. Códigos → nombres legibles.
 6. `flutter analyze` y probar en el teléfono: listas largas con buscador, campos deshabilitados, teclado abierto.

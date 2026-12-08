@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:signature/signature.dart';
 
 import '../../../../core/theme/app_theme.dart';
+import '../../../../shared/widgets/formulario_ui.dart';
 import '../controllers/inspection_form_controller.dart';
 
 /// Quién realiza y quién recibe la inspección, con firma en pizarra.
@@ -21,43 +22,31 @@ class FirmasInspeccionWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    return SeccionFormulario(
+      titulo: 'Firmas',
+      icono: Icons.draw_outlined,
       margin: const EdgeInsets.symmetric(horizontal: 14),
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.grey.shade200),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text(
-            'Firmas',
-            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
-          ),
-          const SizedBox(height: 12),
-          _FirmaBlock(
-            titulo: esBuceo
-                ? 'Quien realiza la inspección (nombre / cargo) *'
-                : 'Quien realiza la inspección *',
-            nombreCtrl: controller.inspectorNombreCtrl,
-            firmaPath: controller.firmaInspectorPath,
-            onNombreChanged: controller.onFirmanteChanged,
-            onFirmar: () => _firmar(context, inspector: true),
-          ),
-          const SizedBox(height: 12),
-          _FirmaBlock(
-            titulo: esBuceo
-                ? 'Jefe de centro, supervisor de buceo o rep. empresa contratista'
-                : 'Quien recibe la inspección',
-            nombreCtrl: controller.recibeNombreCtrl,
-            firmaPath: controller.firmaRecibePath,
-            onNombreChanged: controller.onFirmanteChanged,
-            onFirmar: () => _firmar(context, inspector: false),
-          ),
-        ],
-      ),
+      children: [
+        _FirmaBlock(
+          titulo: esBuceo
+              ? 'Quien realiza la inspección (nombre / cargo) *'
+              : 'Quien realiza la inspección *',
+          nombreCtrl: controller.inspectorNombreCtrl,
+          firmaPath: controller.firmaInspectorPath,
+          onNombreChanged: controller.onFirmanteChanged,
+          onFirmar: () => _firmar(context, inspector: true),
+        ),
+        const SizedBox(height: 12),
+        _FirmaBlock(
+          titulo: esBuceo
+              ? 'Jefe de centro, supervisor de buceo o rep. empresa contratista'
+              : 'Quien recibe la inspección',
+          nombreCtrl: controller.recibeNombreCtrl,
+          firmaPath: controller.firmaRecibePath,
+          onNombreChanged: controller.onFirmanteChanged,
+          onFirmar: () => _firmar(context, inspector: false),
+        ),
+      ],
     );
   }
 

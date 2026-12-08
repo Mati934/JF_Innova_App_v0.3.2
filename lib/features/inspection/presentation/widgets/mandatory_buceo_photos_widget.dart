@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../shared/services/image_service.dart';
 import '../../domain/models/mandatory_buceo_photo_slot.dart';
+import '../../../../shared/widgets/formulario_ui.dart';
 import '../controllers/inspection_form_controller.dart';
 
 class MandatoryBuceoPhotosWidget extends StatelessWidget {
@@ -13,58 +14,25 @@ class MandatoryBuceoPhotosWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      elevation: 2,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            decoration: BoxDecoration(
-              color: const Color(0xFFEAF7FC),
-              borderRadius: const BorderRadius.vertical(
-                top: Radius.circular(12),
-              ),
-            ),
-            child: const Row(
-              children: [
-                Icon(
-                  Icons.photo_camera_back_outlined,
-                  color: Color(0xFF0059A3),
-                  size: 20,
-                ),
-                SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    'REGISTROS FOTOGRAFICOS COMPLEMENTARIOS',
-                    style: TextStyle(
-                      fontWeight: FontWeight.bold,
-                      color: Color(0xFF0059A3),
-                    ),
-                  ),
-                ),
-              ],
-            ),
+    final listas = mandatoryBuceoPhotoSlots
+        .where((x) => controller.mandatoryPhotos[x.key] != null)
+        .length;
+    return SeccionFormulario(
+      titulo: 'Registros fotográficos complementarios',
+      icono: Icons.photo_camera_back_outlined,
+      subtitulo: '$listas de ${mandatoryBuceoPhotoSlots.length} fotos',
+      margin: const EdgeInsets.symmetric(horizontal: 14),
+      children: [
+        for (final slot in mandatoryBuceoPhotoSlots)
+          _MandatoryPhotoTile(
+            slot: slot,
+            photo: controller.mandatoryPhotos[slot.key],
+            onPick: () => _pickPhoto(context, slot.key),
+            onRemove: controller.mandatoryPhotos[slot.key] == null
+                ? null
+                : () => controller.removeMandatoryPhoto(slot.key),
           ),
-          Padding(
-            padding: const EdgeInsets.all(12),
-            child: Column(
-              children: mandatoryBuceoPhotoSlots.map((slot) {
-                final photo = controller.mandatoryPhotos[slot.key];
-                return _MandatoryPhotoTile(
-                  slot: slot,
-                  photo: photo,
-                  onPick: () => _pickPhoto(context, slot.key),
-                  onRemove: photo == null
-                      ? null
-                      : () => controller.removeMandatoryPhoto(slot.key),
-                );
-              }).toList(),
-            ),
-          ),
-        ],
-      ),
+      ],
     );
   }
 
@@ -101,8 +69,8 @@ class _MandatoryPhotoTile extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
+        color: const Color(0xFFF8F9FB),
+        borderRadius: BorderRadius.circular(14),
         border: Border.all(color: Colors.grey.shade200),
       ),
       child: Row(

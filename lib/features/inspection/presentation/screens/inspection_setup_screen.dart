@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../../shared/widgets/campo_seleccion.dart';
+import '../../../../shared/widgets/formulario_ui.dart';
 import '../../domain/formato_inspeccion.dart';
 import '../../domain/tipos_inspeccion.dart';
 import '../controllers/inspection_setup_controller.dart';
@@ -89,10 +90,11 @@ class _InspectionSetupView extends StatelessWidget {
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
                 children: [
-                  _Seccion(
+                  SeccionFormulario(
+                    color: _kColor,
                     titulo: 'Puerto',
                     children: [
-                      _Segmentos<String>(
+                      SegmentosFormulario<String>(
                         valor: c.estadoPuerto ?? 'ABIERTO',
                         opciones: const [
                           ('ABIERTO', 'Abierto', Icons.lock_open_rounded),
@@ -124,7 +126,8 @@ class _InspectionSetupView extends StatelessWidget {
                   ),
 
                   if (c.requiereInspeccion)
-                    _Seccion(
+                    SeccionFormulario(
+                      color: _kColor,
                       titulo: 'Inspección',
                       children: [
                         CampoSeleccion<String>(
@@ -147,8 +150,8 @@ class _InspectionSetupView extends StatelessWidget {
                         ),
                         if (c.eligeTipoInforme) ...[
                           const SizedBox(height: 14),
-                          const _Rotulo('Tipo de informe'),
-                          _Segmentos<TipoInforme>(
+                          const RotuloFormulario('Tipo de informe'),
+                          SegmentosFormulario<TipoInforme>(
                             valor: c.tipoInforme,
                             opciones: const [
                               (
@@ -171,7 +174,7 @@ class _InspectionSetupView extends StatelessWidget {
                           ),
                           if (c.esPreZarpe) ...[
                             const SizedBox(height: 10),
-                            const _Aviso(
+                            const AvisoFormulario(
                               icono: Icons.verified_outlined,
                               color: Color(0xFF2E7D32),
                               texto:
@@ -183,7 +186,8 @@ class _InspectionSetupView extends StatelessWidget {
                       ],
                     ),
 
-                  _Seccion(
+                  SeccionFormulario(
+                    color: _kColor,
                     titulo: 'Ubicación',
                     children: [
                       CampoSeleccion<String>(
@@ -229,13 +233,14 @@ class _InspectionSetupView extends StatelessWidget {
                   ),
 
                   if (c.requiereInspeccion && c.tipoActividad != null)
-                    _Seccion(
+                    SeccionFormulario(
+                      color: _kColor,
                       titulo: 'Servicio',
                       children: [
                         CampoSeleccion<String>(
                           etiqueta: c.tipoActividad == TipoInspeccion.buceo
                               ? 'Empresa de buceo'
-                              : 'Naviera',
+                              : 'Contratista',
                           icono: Icons.business_outlined,
                           color: _kColor,
                           hint: 'Elige el servicio',
@@ -330,156 +335,6 @@ class _InspectionSetupView extends StatelessWidget {
 }
 
 /// Bloque blanco con título.
-class _Seccion extends StatelessWidget {
-  final String titulo;
-  final List<Widget> children;
-
-  const _Seccion({required this.titulo, required this.children});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 14),
-      padding: const EdgeInsets.fromLTRB(14, 14, 14, 16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: Colors.grey.shade200),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: const EdgeInsets.only(left: 2, bottom: 12),
-            child: Text(
-              titulo,
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.w800,
-                color: _kColor,
-              ),
-            ),
-          ),
-          ...children,
-        ],
-      ),
-    );
-  }
-}
-
-class _Rotulo extends StatelessWidget {
-  final String texto;
-  const _Rotulo(this.texto);
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(left: 2, bottom: 8),
-      child: Text(
-        texto,
-        style: TextStyle(
-          fontSize: 12.5,
-          fontWeight: FontWeight.w600,
-          color: Colors.grey.shade600,
-        ),
-      ),
-    );
-  }
-}
-
-/// Selector de 2–3 opciones siempre visibles (botones grandes, fáciles de
-/// tocar con guantes).
-class _Segmentos<T> extends StatelessWidget {
-  final T valor;
-  final List<(T, String, IconData)> opciones;
-  final ValueChanged<T> onChanged;
-
-  const _Segmentos({
-    required this.valor,
-    required this.opciones,
-    required this.onChanged,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        for (var i = 0; i < opciones.length; i++) ...[
-          if (i > 0) const SizedBox(width: 8),
-          Expanded(child: _segmento(opciones[i])),
-        ],
-      ],
-    );
-  }
-
-  Widget _segmento((T, String, IconData) o) {
-    final (v, texto, icono) = o;
-    final sel = v == valor;
-    return Material(
-      color: sel ? _kColor : Colors.white,
-      borderRadius: BorderRadius.circular(14),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(14),
-        onTap: () => onChanged(v),
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: sel ? _kColor : Colors.grey.shade300),
-          ),
-          child: Column(
-            children: [
-              Icon(icono, size: 22, color: sel ? Colors.white : _kColor),
-              const SizedBox(height: 4),
-              Text(
-                texto,
-                textAlign: TextAlign.center,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w700,
-                  color: sel ? Colors.white : Colors.black87,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _Aviso extends StatelessWidget {
-  final IconData icono;
-  final Color color;
-  final String texto;
-
-  const _Aviso({required this.icono, required this.color, required this.texto});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Row(
-        children: [
-          Icon(icono, color: color),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              texto,
-              style: TextStyle(fontWeight: FontWeight.w600, color: color),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 /// El número real lo asigna Supabase al finalizar; aquí solo se muestra el
 /// estimado (`~N`) si hay.
 class _NumeroInforme extends StatelessWidget {

@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:jf_innova_app/shared/services/image_service.dart';
 import 'dart:io';
-// Ajusta las rutas a tu proyecto
+import '../../../../core/theme/app_theme.dart';
+import '../../../../shared/widgets/formulario_ui.dart';
 import '../controllers/inspection_form_controller.dart';
 import '../../../ast/domain/ast_hallazgo_vinculo.dart';
 import '../../../ast/presentation/widgets/ast_vinculo_widgets.dart';
@@ -11,152 +12,110 @@ class FotosConObservacionWidget extends StatelessWidget {
 
   const FotosConObservacionWidget({super.key, required this.controller});
 
+  void _agregar(BuildContext context) {
+    ImageService.mostrarOpciones(
+      context,
+      soloUna: false,
+      onFotoTomada: (File foto) =>
+          controller.agregarFotosConObservacion([foto]),
+      onGaleriaSeleccionada: (List<File> fotos) =>
+          controller.agregarFotosConObservacion(fotos),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    return Card(
-      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      elevation: 2,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // CABECERA
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            decoration: BoxDecoration(
-              color: Colors.amber.shade50,
-              borderRadius: const BorderRadius.vertical(
-                top: Radius.circular(12),
-              ),
-            ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                const Row(
-                  children: [
-                    Icon(
-                      Icons.camera_alt_outlined,
-                      color: Colors.amber,
-                      size: 20,
-                    ),
-                    SizedBox(width: 8),
-                    Text(
-                      "FOTOGRAFÍAS CON OBSERVACIÓN",
-                      style: TextStyle(
-                        fontWeight: FontWeight.bold,
-                        color: Colors.amber,
-                      ),
-                    ),
-                  ],
-                ),
-                IconButton(
-                  icon: const Icon(Icons.add_a_photo, color: Colors.amber),
-                  onPressed: () {
-                    // 1. Usamos tu servicio centralizado
-                    ImageService.mostrarOpciones(
-                      context,
-                      soloUna: false,
-                      onFotoTomada: (File foto) {
-                        controller.agregarFotosConObservacion([foto]);
-                      },
-                      onGaleriaSeleccionada: (List<File> fotos) {
-                        controller.agregarFotosConObservacion(fotos);
-                      },
-                    );
-                  },
-                ),
-              ],
-            ),
+    final fotos = controller.fotosConObservacion;
+    return SeccionFormulario(
+      titulo: 'Fotos con observación',
+      icono: Icons.add_photo_alternate_outlined,
+      subtitulo: fotos.isEmpty
+          ? null
+          : fotos.length == 1
+          ? '1 foto'
+          : '${fotos.length} fotos',
+      margin: const EdgeInsets.symmetric(horizontal: 14),
+      accion: FilledButton.tonalIcon(
+        onPressed: () => _agregar(context),
+        icon: const Icon(Icons.add_a_photo_outlined, size: 19),
+        label: const Text('Agregar'),
+        style: FilledButton.styleFrom(
+          foregroundColor: AppTheme.primaryBlue,
+          backgroundColor: AppTheme.primaryBlue.withValues(alpha: 0.08),
+          textStyle: const TextStyle(fontWeight: FontWeight.w700),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
           ),
+        ),
+      ),
+      children: [
+        if (fotos.isEmpty)
+          Text(
+            'Sin fotos con observación. Úsalas para dejar registro de algo '
+            'puntual con su comentario.',
+            style: TextStyle(fontSize: 13.5, color: Colors.grey.shade600),
+          )
+        else
+          for (final item in fotos) _foto(context, item),
+      ],
+    );
+  }
 
-          // LISTA DE FOTOS
-          if (controller.fotosConObservacion.isEmpty)
-            const Padding(
-              padding: EdgeInsets.all(16.0),
-              child: Text(
-                "No hay fotografías adicionales.",
-                style: TextStyle(color: Colors.grey, fontSize: 13),
+  Widget _foto(BuildContext context, Map<String, dynamic> item) {
+    final File file = item['file'];
+    final String id = item['id'];
+    final vinculo = _vinculo(context, item, id);
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF8F9FB),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: Colors.grey.shade200),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(12),
+                child: Image.file(
+                  file,
+                  width: 84,
+                  height: 84,
+                  fit: BoxFit.cover,
+                  cacheWidth: 220,
+                ),
               ),
-            )
-          else
-            ListView.builder(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              itemCount: controller.fotosConObservacion.length,
-              itemBuilder: (context, index) {
-                final item = controller.fotosConObservacion[index];
-                final File file = item['file'];
-                final String id = item['id'];
-
-                final vinculo = _vinculo(context, item, id);
-                return Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 8,
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          // MINIATURA
-                          ClipRRect(
-                            borderRadius: BorderRadius.circular(8),
-                            child: Image.file(
-                              file,
-                              width: 80,
-                              height: 80,
-                              fit: BoxFit.cover,
-                              cacheWidth: 200, // Optimización de memoria
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-
-                          // TEXTFIELD OBSERVACIÓN
-                          Expanded(
-                            child: TextFormField(
-                              // Cambia al vincular: así muestra el texto que
-                              // se copió de la observación anterior.
-                              key: ValueKey(
-                                'obs-$id-${item['repite_titulo'] ?? ''}',
-                              ),
-                              initialValue: item['observacion'],
-                              decoration: const InputDecoration(
-                                hintText: "Escriba la observación aquí...",
-                                border: OutlineInputBorder(),
-                                isDense: true,
-                              ),
-                              maxLines: 3,
-                              minLines: 2,
-                              style: const TextStyle(fontSize: 13),
-                              onChanged: (val) => controller
-                                  .actualizarTextoFotoObservacion(id, val),
-                            ),
-                          ),
-
-                          // BOTÓN ELIMINAR
-                          IconButton(
-                            icon: const Icon(
-                              Icons.delete_outline,
-                              color: Colors.red,
-                            ),
-                            onPressed: () =>
-                                controller.eliminarFotoObservacion(id),
-                          ),
-                        ],
-                      ),
-                      if (vinculo != null) ...[
-                        const SizedBox(height: 6),
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(10),
-                          child: vinculo,
-                        ),
-                      ],
-                    ],
-                  ),
-                );
-              },
-            ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: CampoTexto(
+                  // Cambia al vincular: así muestra el texto que se copió de
+                  // la observación anterior.
+                  key: ValueKey('obs-$id-${item['repite_titulo'] ?? ''}'),
+                  etiqueta: 'Observación',
+                  hint: 'Qué se ve en la foto',
+                  valorInicial: item['observacion'],
+                  maxLines: 3,
+                  minLines: 2,
+                  mayusculas: TextCapitalization.sentences,
+                  onChanged: (val) =>
+                      controller.actualizarTextoFotoObservacion(id, val),
+                ),
+              ),
+              IconButton(
+                tooltip: 'Quitar foto',
+                icon: Icon(Icons.close_rounded, color: Colors.grey.shade500),
+                onPressed: () => controller.eliminarFotoObservacion(id),
+              ),
+            ],
+          ),
+          if (vinculo != null) ...[
+            const SizedBox(height: 8),
+            ClipRRect(borderRadius: BorderRadius.circular(10), child: vinculo),
+          ],
         ],
       ),
     );

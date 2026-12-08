@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../../../../core/theme/app_theme.dart';
+import '../../../../shared/widgets/formulario_ui.dart';
 import '../controllers/inspection_form_controller.dart';
 
 /// Preguntas que se responden por cada buzo de la cuadrilla (formato Searov).
@@ -21,80 +21,55 @@ class ChecklistPorBuzoWidget extends StatelessWidget {
     final items = controller.itemsPorBuzo;
     final buzos = controller.participantes;
 
-    return Container(
-      margin: const EdgeInsets.fromLTRB(14, 12, 14, 4),
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.grey.shade200),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text(
-            'Checklist por buzo',
-            style: TextStyle(
-              fontSize: 15,
-              fontWeight: FontWeight.bold,
-              color: AppTheme.primaryBlue,
+    return SeccionFormulario(
+      titulo: 'Checklist por buzo',
+      icono: Icons.scuba_diving_outlined,
+      subtitulo: buzos.isEmpty
+          ? 'Agrega buzos a la cuadrilla para responder estos ítems.'
+          : 'Cada buzo parte con todo en Cumple. Marca lo que falla.',
+      margin: const EdgeInsets.fromLTRB(14, 0, 14, 14),
+      children: [
+        for (final buzo in buzos)
+          ExpansionTile(
+            key: PageStorageKey('buzo_${buzo.personalId}'),
+            tilePadding: EdgeInsets.zero,
+            title: Text(
+              buzo.nombreCompleto,
+              style: const TextStyle(fontWeight: FontWeight.w600),
             ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            buzos.isEmpty
-                ? 'Agrega buzos a la cuadrilla para responder estos ítems.'
-                : 'Cada buzo parte con todo en Cumple. Marca lo que falla.',
-            style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
-          ),
-          for (final buzo in buzos)
-            ExpansionTile(
-              key: PageStorageKey('buzo_${buzo.personalId}'),
-              tilePadding: EdgeInsets.zero,
-              title: Text(
-                buzo.nombreCompleto,
-                style: const TextStyle(fontWeight: FontWeight.w600),
-              ),
-              subtitle: _resumen(buzo.respuestasPersonal, items.length),
-              children: [
-                for (final item in items)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 10),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          item.pregunta,
-                          style: const TextStyle(fontSize: 13),
+            subtitle: _resumen(buzo.respuestasPersonal, items.length),
+            children: [
+              for (final item in items)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(item.pregunta, style: const TextStyle(fontSize: 13)),
+                      const SizedBox(height: 6),
+                      SegmentedButton<String>(
+                        showSelectedIcon: false,
+                        style: const ButtonStyle(
+                          visualDensity: VisualDensity.compact,
                         ),
-                        const SizedBox(height: 6),
-                        SegmentedButton<String>(
-                          showSelectedIcon: false,
-                          style: const ButtonStyle(
-                            visualDensity: VisualDensity.compact,
-                          ),
-                          segments: [
-                            for (final (valor, etiqueta) in _opciones)
-                              ButtonSegment(
-                                value: valor,
-                                label: Text(etiqueta),
-                              ),
-                          ],
-                          selected: {buzo.respuestasPersonal[item.id] ?? 'C'},
-                          onSelectionChanged: (sel) =>
-                              controller.setRespuestaBuzo(
-                                buzo.personalId,
-                                item.id,
-                                sel.first,
-                              ),
-                        ),
-                      ],
-                    ),
+                        segments: [
+                          for (final (valor, etiqueta) in _opciones)
+                            ButtonSegment(value: valor, label: Text(etiqueta)),
+                        ],
+                        selected: {buzo.respuestasPersonal[item.id] ?? 'C'},
+                        onSelectionChanged: (sel) =>
+                            controller.setRespuestaBuzo(
+                              buzo.personalId,
+                              item.id,
+                              sel.first,
+                            ),
+                      ),
+                    ],
                   ),
-              ],
-            ),
-        ],
-      ),
+                ),
+            ],
+          ),
+      ],
     );
   }
 
