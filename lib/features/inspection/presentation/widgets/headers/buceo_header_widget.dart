@@ -469,39 +469,40 @@ class BuceoVerificacionesWidget extends StatelessWidget {
                               )
                             else
                               DropdownButton<String?>(
-                              value: verificaciones.estadoManual,
-                              isDense: true,
-                              underline: Container(),
-                              isExpanded: true,
-                              hint: Text(
-                                isSafe
-                                    ? "APROBADA (Automático)"
-                                    : "SUSPENDIDA (Automático)",
-                                style: TextStyle(
-                                  color: isSafe
-                                      ? Colors.green.shade900
-                                      : Colors.red.shade900,
-                                  fontWeight: FontWeight.bold,
+                                value: verificaciones.estadoManual,
+                                isDense: true,
+                                underline: Container(),
+                                isExpanded: true,
+                                hint: Text(
+                                  isSafe
+                                      ? "APROBADA (Automático)"
+                                      : "SUSPENDIDA (Automático)",
+                                  style: TextStyle(
+                                    color: isSafe
+                                        ? Colors.green.shade900
+                                        : Colors.red.shade900,
+                                    fontWeight: FontWeight.bold,
+                                  ),
                                 ),
+                                items: const [
+                                  DropdownMenuItem(
+                                    value: null,
+                                    child: Text("Automático"),
+                                  ),
+                                  DropdownMenuItem(
+                                    value: "APROBADO",
+                                    child: Text("Forzar APROBACIÓN"),
+                                  ),
+                                  DropdownMenuItem(
+                                    value: "SUSPENDIDO",
+                                    child: Text("Forzar SUSPENSIÓN"),
+                                  ),
+                                ],
+                                onChanged: (val) =>
+                                    controller.updateVerificacion(
+                                      (m) => m.estadoManual = val,
+                                    ),
                               ),
-                              items: const [
-                                DropdownMenuItem(
-                                  value: null,
-                                  child: Text("Automático"),
-                                ),
-                                DropdownMenuItem(
-                                  value: "APROBADO",
-                                  child: Text("Forzar APROBACIÓN"),
-                                ),
-                                DropdownMenuItem(
-                                  value: "SUSPENDIDO",
-                                  child: Text("Forzar SUSPENSIÓN"),
-                                ),
-                              ],
-                              onChanged: (val) => controller.updateVerificacion(
-                                (m) => m.estadoManual = val,
-                              ),
-                            ),
                           ],
                         ),
                       ),

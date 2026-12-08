@@ -2,10 +2,15 @@ class InspectionReportData {
   /// Texto de `tipoFaena` para cada tipo de actividad. El generador PDF elige
   /// el diseño con `tipoFaena.contains('EMBARCACIÓN')`, así que el controller y
   /// DeferredPdfService deben usar siempre esta función (no escribir el texto a mano).
-  static String tipoFaenaDe(String tipoActividad) =>
-      tipoActividad == 'INSPECCION_EMBARCACION'
-      ? 'INSPECCIÓN DE EMBARCACIÓN'
-      : 'INSPECCIÓN DE BUCEO';
+  /// Las pautas de embarcación agregan su nombre ("· SEGURIDAD").
+  static String tipoFaenaDe(String tipoActividad, [String? formato]) {
+    if (tipoActividad != 'INSPECCION_EMBARCACION') return 'INSPECCIÓN DE BUCEO';
+    return switch (formato) {
+      'SEGURIDAD' => 'INSPECCIÓN DE EMBARCACIÓN · SEGURIDAD',
+      'HABITABILIDAD' => 'INSPECCIÓN DE EMBARCACIÓN · HABITABILIDAD',
+      _ => 'INSPECCIÓN DE EMBARCACIÓN',
+    };
+  }
 
   /// Texto del tipo de informe en el PDF.
   String get tipoInformeEtiqueta => esPreZarpe
@@ -16,8 +21,13 @@ class InspectionReportData {
 
   /// Estado que se muestra en el PDF. En pre zarpe el servicio siempre está
   /// habilitado; el dato guardado (`estado_faena`) sigue siendo `HABILITADA`.
+  /// En las pautas ponderadas manda su resultado, también en pre zarpe.
   String get estadoParaMostrar =>
-      esPreZarpe ? 'SERVICIO HABILITADO' : estadoGlobal;
+      esPreZarpe && !esPautaPonderada ? 'SERVICIO HABILITADO' : estadoGlobal;
+
+  /// Pauta de embarcación con criticidad fija (Seguridad, Habitabilidad).
+  bool get esPautaPonderada =>
+      formato == 'SEGURIDAD' || formato == 'HABITABILIDAD';
 
   final String empresaProveedor;
   final String empresaContratista;

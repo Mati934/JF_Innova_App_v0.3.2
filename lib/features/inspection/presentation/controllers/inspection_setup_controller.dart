@@ -46,7 +46,31 @@ class InspectionSetupController extends ChangeNotifier {
   bool esInspeccionCompleta = false;
 
   // Constantes de UI
-  final List<String> tiposInspeccion = TipoInspeccion.disponibles;
+  /// Opciones de "Tipo de inspección". El módulo Searov solo tiene buceo y
+  /// embarcación en su formato; el estándar suma las pautas de embarcación.
+  List<OpcionInspeccion> get opcionesTipo =>
+      formato == FormatoInspeccion.estandar
+      ? TipoInspeccion.opciones
+      : [
+          for (final t in [TipoInspeccion.buceo, TipoInspeccion.embarcacion])
+            OpcionInspeccion(
+              tipoActividad: t,
+              formato: formato,
+              etiqueta: TipoInspeccion.etiqueta(t, formato),
+              descripcion: '',
+            ),
+        ];
+
+  /// Formato elegido con el tipo (pautas de embarcación); si no, el del módulo.
+  String _formatoElegido = FormatoInspeccion.estandar;
+
+  /// Formato que queda guardado en `actividades.formato_informe`.
+  String get formatoFinal =>
+      formato == FormatoInspeccion.estandar ? _formatoElegido : formato;
+
+  /// Clave de la opción elegida en "Tipo de inspección".
+  String? get opcionTipo =>
+      tipoActividad == null ? null : '$tipoActividad|$formatoFinal';
 
   // Getters
   bool get isLoading => _isLoading;
@@ -58,8 +82,7 @@ class InspectionSetupController extends ChangeNotifier {
   /// pre inspección.
   bool get requiereInspeccion =>
       estadoPuerto == 'ABIERTO' ||
-      (estadoPuerto == 'CERRADO' &&
-          actividadPuertoCerrado == 'PRE_INSPECCION');
+      (estadoPuerto == 'CERRADO' && actividadPuertoCerrado == 'PRE_INSPECCION');
 
   /// Searov no distingue inicial / consecutiva / pre zarpe.
   bool get eligeTipoInforme => formato == FormatoInspeccion.estandar;
@@ -148,6 +171,21 @@ class InspectionSetupController extends ChangeNotifier {
   void setActividadPuertoCerrado(String? v) {
     actividadPuertoCerrado = v;
     notifyListeners();
+  }
+
+  /// Elige tipo y formato. Entre pautas de embarcación se conservan el
+  /// servicio y la embarcación ya elegidos.
+  void setOpcionTipo(String clave) {
+    final o = opcionesTipo.where((x) => x.clave == clave).firstOrNull;
+    if (o == null) return;
+    _formatoElegido = formato == FormatoInspeccion.estandar
+        ? o.formato
+        : FormatoInspeccion.estandar;
+    if (o.tipoActividad == tipoActividad) {
+      notifyListeners();
+    } else {
+      setTipoActividad(o.tipoActividad);
+    }
   }
 
   void setTipoActividad(String? v) {
@@ -266,7 +304,8 @@ class InspectionSetupController extends ChangeNotifier {
             : 0,
         'subido': 0,
         'numero_reporte': _obtenerNumeroParaGuardar(),
-        if (formato != FormatoInspeccion.estandar) 'formato_informe': formato,
+        if (esInspeccionCompleta && formatoFinal != FormatoInspeccion.estandar)
+          'formato_informe': formatoFinal,
       };
 
       await _dbHelper.saveActividadOffline(datosActividad);

@@ -87,6 +87,29 @@ void main() {
     });
   });
 
+  group('Inspection PDF - Pautas de embarcación y pre zarpe', () {
+    test('pauta Seguridad con Importante, en pre zarpe y sin centro', () async {
+      final bytes = await generatePdfEntryPoint(
+        paramsFor(_pautaData(esPreZarpe: true)),
+      );
+      expect(String.fromCharCodes(bytes.sublist(0, 5)), startsWith('%PDF'));
+    });
+    test('embarcación Original en pre zarpe', () async {
+      final bytes = await generatePdfEntryPoint(
+        paramsFor(_nonBuceoData(esPreZarpe: true)),
+      );
+      expect(String.fromCharCodes(bytes.sublist(0, 5)), startsWith('%PDF'));
+    });
+    test('estado mostrado: pauta manda sobre pre zarpe', () {
+      expect(_pautaData(esPreZarpe: true).estadoParaMostrar, 'NO CUMPLE');
+      expect(
+        _nonBuceoData(esPreZarpe: true).estadoParaMostrar,
+        'SERVICIO HABILITADO',
+      );
+      expect(_nonBuceoData(esPreZarpe: true).tipoInformeEtiqueta, 'PRE ZARPE');
+    });
+  });
+
   group('Inspection PDF - No Buceo', () {
     test('genera PDF no-buceo sin crash (checklist clasico)', () async {
       final bytes = await generatePdfEntryPoint(paramsFor(_nonBuceoData()));
@@ -416,8 +439,70 @@ InspectionReportData _dataWithEmptyOptionalValues() {
   );
 }
 
-InspectionReportData _nonBuceoData() {
+InspectionReportData _pautaData({bool esPreZarpe = false}) {
+  final base = _nonBuceoData(esPreZarpe: esPreZarpe);
   return InspectionReportData(
+    empresaContratista: base.empresaContratista,
+    cliente: base.cliente,
+    logoUrl: '',
+    numeroReporte: '002',
+    fecha: base.fecha,
+    centro: 'SIN CENTRO (PRE ZARPE)',
+    area: base.area,
+    embarcacion: base.embarcacion,
+    matricula: base.matricula,
+    esPreZarpe: esPreZarpe,
+    appVersion: base.appVersion,
+    tipoFaena: InspectionReportData.tipoFaenaDe(
+      'INSPECCION_EMBARCACION',
+      'SEGURIDAD',
+    ),
+    supervisor: base.supervisor,
+    estadoGlobal: 'NO CUMPLE',
+    esAprobado: false,
+    equipo: const [],
+    items: [
+      InspectionItemDto(
+        categoria: 'Puente',
+        pregunta: 'Sistemas de navegación y comunicación operativos',
+        respuesta: 'NC',
+        criticidad: 'Intolerable',
+        comentario: 'Radio sin señal',
+        orden: 10,
+      ),
+      InspectionItemDto(
+        categoria: 'Puente',
+        pregunta: 'Se cuenta con luces de navegación operativas',
+        respuesta: 'NC',
+        criticidad: 'Importante',
+        comentario: 'Luz de babor quemada',
+        orden: 11,
+      ),
+      InspectionItemDto(
+        categoria: 'Cubierta',
+        pregunta: 'Se cuenta con bote auxiliar en buen estado y operativo',
+        respuesta: 'C',
+        criticidad: 'Moderado',
+        orden: 20,
+      ),
+    ],
+    fotosGeneralesPaths: const [],
+    fotosExtraObservaciones: const [],
+    totalCumple: 1,
+    totalNoCumple: 2,
+    totalNoAplica: 0,
+    totalIntolerables: 1,
+    sumPesoCumple: 2,
+    sumPesoNoCumple: 7,
+    observacionPrevencionista: '',
+    verificacionesBuceo: const {},
+    formato: 'SEGURIDAD',
+  );
+}
+
+InspectionReportData _nonBuceoData({bool esPreZarpe = false}) {
+  return InspectionReportData(
+    esPreZarpe: esPreZarpe,
     empresaProveedor: 'SERVIMAF',
     empresaContratista: 'Empresa Test',
     cliente: 'Cliente Test',

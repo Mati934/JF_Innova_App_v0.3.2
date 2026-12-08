@@ -14,6 +14,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:printing/printing.dart';
 import 'package:uuid/uuid.dart';
 import '../../domain/formato_inspeccion.dart';
+import '../../domain/resultado_pauta.dart';
 import '../../domain/models/buceo_verificacion_model.dart';
 import '../../domain/models/foto_evidencia_item_id.dart';
 import '../../domain/models/participante_model.dart';
@@ -129,7 +130,7 @@ class InspectionFormController extends ChangeNotifier {
   /// el resto. Es una medición distinta de la criticidad.
   ResultadoPotencialidad? get resultadoPorPotencialidad {
     if (tipoActividad != 'INSPECCION_EMBARCACION' ||
-        formatoInspeccion == FormatoInspeccion.estandar) {
+        formatoInspeccion != FormatoInspeccion.searov) {
       return null;
     }
     return FormatoInspeccion.resultadoPorPotencialidad(
@@ -142,8 +143,37 @@ class InspectionFormController extends ChangeNotifier {
     );
   }
 
+  /// Pautas de embarcación con criticidad fija (Seguridad, Habitabilidad):
+  /// la criticidad no se cambia y se muestra al marcar No cumple.
+  bool get esPautaPonderada =>
+      tipoActividad == 'INSPECCION_EMBARCACION' &&
+      FormatoInspeccion.esPautaPonderada(formatoInspeccion);
+
+  /// Resultado ponderado de la pauta; null si no es pauta ponderada.
+  CalculoPauta? get resultadoPauta {
+    if (!esPautaPonderada) return null;
+    return CalculoPauta.calcular(
+      _items.map(
+        (i) => (
+          respuesta: respuestas[i.id] ?? 'N/A',
+          criticidad: i.criticidad,
+          peso: i.peso,
+        ),
+      ),
+    );
+  }
+
   /// Estado que quedará registrado en el informe, calculado antes de finalizar.
+  /// En las pautas manda su resultado (también en pre zarpe: el PDF agrega
+  /// "Servicio habilitado").
   ({bool aprobada, String estado}) get estadoFaenaPreview {
+    final pauta = resultadoPauta;
+    if (pauta != null) {
+      return (
+        aprobada: pauta.resultado != ResultadoPauta.noCumple,
+        estado: pauta.resultado.etiqueta,
+      );
+    }
     final porPotencialidad = resultadoPorPotencialidad;
     if (porPotencialidad != null) {
       return (
@@ -166,7 +196,7 @@ class InspectionFormController extends ChangeNotifier {
   /// complementarias: solo en el formato estándar. Searov no las tiene y su
   /// estado de buceo sale solo de los hallazgos intolerables.
   bool get usaVerificacionesCriticas =>
-      formatoInspeccion == FormatoInspeccion.estandar;
+      formatoInspeccion != FormatoInspeccion.searov;
 
   bool _disposed = false;
 
@@ -267,7 +297,13 @@ class InspectionFormController extends ChangeNotifier {
       _items = await _repo.getItems(
         FormatoInspeccion.bancoPreguntas(tipoActividad, formatoInspeccion),
       );
-      if (_items.isEmpty && formatoInspeccion != FormatoInspeccion.estandar) {
+      if (_items.isEmpty && esPautaPonderada) {
+        // Sin el banco de la pauta no hay que caer al de la Original.
+        _errorMessage =
+            "No están descargadas las preguntas de esta pauta. Sincroniza con "
+            "internet y vuelve a abrir la inspección.";
+      } else if (_items.isEmpty &&
+          formatoInspeccion != FormatoInspeccion.estandar) {
         debugPrint(
           "⚠️ Sin preguntas para el formato $formatoInspeccion; uso el banco estándar.",
         );
@@ -997,9 +1033,18 @@ class InspectionFormController extends ChangeNotifier {
     _errorPdfNoRecuperable = false;
 
     // Usuario general por empresa: el informe debe decir quién inspeccionó.
-    if (formatoInspeccion != FormatoInspeccion.estandar &&
+    if (formatoInspeccion == FormatoInspeccion.searov &&
         inspectorNombreCtrl.text.trim().isEmpty) {
       _errorMessage = "Indica quién realiza la inspección (sección Firmas).";
+      notifyListeners();
+      return false;
+    }
+
+    // Pauta ponderada: sin ninguna respuesta Cumple / No cumple no hay %.
+    final pauta = resultadoPauta;
+    if (pauta != null && !pauta.hayAplicables) {
+      _errorMessage =
+          "Responde al menos una pregunta con Cumple o No cumple para calcular el resultado.";
       notifyListeners();
       return false;
     }
@@ -1343,8 +1388,10 @@ class InspectionFormController extends ChangeNotifier {
         'item_id': key,
         'estado': val,
         'observacion': observaciones[key],
-        'criticidad_registrada':
-            criticidades[key] ?? criticidadPorItem[key] ?? 'Tolerable',
+        // Pautas ponderadas: siempre la criticidad fija de la pregunta.
+        'criticidad_registrada': esPautaPonderada
+            ? criticidadPorItem[key] ?? 'Tolerable'
+            : criticidades[key] ?? criticidadPorItem[key] ?? 'Tolerable',
       });
     });
 
@@ -1958,7 +2005,11 @@ class InspectionFormController extends ChangeNotifier {
     bool aprobadoFinal = true;
     String estadoGlobalFinal = "FINALIZADA"; // Por defecto para Embarcación
 
-    if (esPreZarpe) {
+    final pautaFinal = resultadoPauta;
+    if (pautaFinal != null) {
+      aprobadoFinal = pautaFinal.resultado != ResultadoPauta.noCumple;
+      estadoGlobalFinal = pautaFinal.resultado.etiqueta;
+    } else if (esPreZarpe) {
       // Pre zarpe: el servicio siempre queda habilitado.
       aprobadoFinal = true;
       estadoGlobalFinal = "HABILITADA";
@@ -2046,7 +2097,10 @@ class InspectionFormController extends ChangeNotifier {
       encargadoCentro: verificacionesBuceo?.encargadoCentro,
       correoEmpresaServicios: correoEmpresaServiciosCtrl.text.trim(),
       profesional: nombreProfesional,
-      tipoFaena: InspectionReportData.tipoFaenaDe(tipoActividad),
+      tipoFaena: InspectionReportData.tipoFaenaDe(
+        tipoActividad,
+        formatoInspeccion,
+      ),
       supervisor: verificacionesBuceo?.supervisorNombre ?? "No asignado",
       horaInicio: horaInicioController.text.isNotEmpty
           ? horaInicioController.text

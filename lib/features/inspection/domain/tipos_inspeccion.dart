@@ -1,3 +1,5 @@
+import 'formato_inspeccion.dart';
+
 /// Nombres para mostrar de los tipos de inspección del módulo `INSPECCION`.
 /// El código (`tipo_actividad`) no cambia: es el que usan Supabase, la
 /// numeración, los tickets y el dashboard. Solo cambia el texto en pantalla.
@@ -5,23 +7,74 @@ class TipoInspeccion {
   static const buceo = 'INSPECCION_BUCEO';
   static const embarcacion = 'INSPECCION_EMBARCACION';
 
-  /// Tipos que se pueden elegir hoy, en orden. Las pautas de embarcación
-  /// Seguridad y Habitabilidad se agregan cuando estén cargadas
-  /// (docs/planificacion/02_en_progreso/embarcaciones/).
-  static const disponibles = [buceo, embarcacion];
+  /// Opciones de "Tipo de inspección" en el módulo estándar, en orden.
+  /// Las pautas Seguridad y Habitabilidad son formatos de embarcación
+  /// (misma numeración, tickets y dashboard que la Original).
+  static const opciones = [
+    OpcionInspeccion(
+      tipoActividad: buceo,
+      formato: FormatoInspeccion.estandar,
+      etiqueta: 'Inspección de buceo',
+      descripcion: 'Faena de buceo, cuadrilla y verificaciones críticas',
+    ),
+    OpcionInspeccion(
+      tipoActividad: embarcacion,
+      formato: FormatoInspeccion.estandar,
+      etiqueta: 'Embarcación · Original',
+      descripcion: 'Pauta de embarcaciones de siempre',
+    ),
+    OpcionInspeccion(
+      tipoActividad: embarcacion,
+      formato: FormatoInspeccion.seguridad,
+      etiqueta: 'Embarcación · Seguridad',
+      descripcion: 'Puente, cubierta, sala de máquinas y brazo hidráulico',
+    ),
+    OpcionInspeccion(
+      tipoActividad: embarcacion,
+      formato: FormatoInspeccion.habitabilidad,
+      etiqueta: 'Embarcación · Habitabilidad',
+      descripcion: 'Documentos, cocina, servicios higiénicos y camarotes',
+    ),
+  ];
 
-  static String etiqueta(String? codigo) => switch (codigo) {
-    buceo => 'Inspección de buceo',
-    embarcacion => 'Embarcación · Original',
-    null => '',
-    _ => codigo,
-  };
+  static OpcionInspeccion? opcion(String? clave) {
+    for (final o in opciones) {
+      if (o.clave == clave) return o;
+    }
+    return null;
+  }
 
-  static String? descripcion(String codigo) => switch (codigo) {
-    buceo => 'Faena de buceo, cuadrilla y verificaciones críticas',
-    embarcacion => 'Pauta actual de embarcaciones',
-    _ => null,
-  };
+  /// Nombre visible de una actividad según su tipo y formato.
+  static String etiqueta(String? tipoActividad, [String? formato]) {
+    if (tipoActividad == null) return '';
+    final f = formato ?? FormatoInspeccion.estandar;
+    for (final o in opciones) {
+      if (o.tipoActividad == tipoActividad && o.formato == f) return o.etiqueta;
+    }
+    if (f == FormatoInspeccion.searov) {
+      return tipoActividad == buceo
+          ? 'Inspección de buceo (Searov)'
+          : 'Embarcación (Searov)';
+    }
+    return tipoActividad;
+  }
+}
+
+class OpcionInspeccion {
+  final String tipoActividad;
+  final String formato;
+  final String etiqueta;
+  final String descripcion;
+
+  const OpcionInspeccion({
+    required this.tipoActividad,
+    required this.formato,
+    required this.etiqueta,
+    required this.descripcion,
+  });
+
+  /// Identificador de la opción en el selector.
+  String get clave => '$tipoActividad|$formato';
 }
 
 /// Tipo de informe que se elige al comenzar.

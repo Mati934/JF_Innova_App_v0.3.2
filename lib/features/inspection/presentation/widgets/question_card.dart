@@ -17,6 +17,10 @@ class QuestionCard extends StatefulWidget {
   final Function(String) onCriticidadChanged;
   final VoidCallback? onTomarFotoTap;
 
+  /// Criticidad fija de la pregunta (pautas de embarcación): se muestra al
+  /// marcar No cumple, sin poder cambiarla.
+  final bool criticidadFija;
+
   const QuestionCard({
     super.key,
     required this.item,
@@ -28,6 +32,7 @@ class QuestionCard extends StatefulWidget {
     required this.onObservacionChanged,
     required this.onCriticidadChanged,
     this.onTomarFotoTap,
+    this.criticidadFija = false,
   });
 
   @override
@@ -349,14 +354,47 @@ class _QuestionCardState extends State<QuestionCard>
     // 🟢 HELPER DE COLORES DINÁMICOS (Semáforo)
     Color getColor(String nivel) {
       if (nivel == 'Intolerable') return const Color.fromARGB(255, 222, 68, 7);
+      if (nivel == 'Importante') return Colors.deepOrange.shade600;
       if (nivel == 'Moderado') return const Color.fromARGB(255, 248, 164, 8);
       return const Color.fromARGB(255, 159, 250, 13); // Tolerable
     }
 
     Color getBgColor(String nivel) {
       if (nivel == 'Intolerable') return Colors.red.shade50;
+      if (nivel == 'Importante') return Colors.deepOrange.shade50;
       if (nivel == 'Moderado') return Colors.orange.shade50;
       return const Color.fromARGB(255, 227, 255, 239); // Tolerable
+    }
+
+    if (widget.criticidadFija) {
+      final nivel = widget.item.criticidad;
+      final c = nivel == 'Tolerable' ? Colors.green.shade800 : getColor(nivel);
+      return Tooltip(
+        message: 'Criticidad fija de la pauta',
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          decoration: BoxDecoration(
+            color: getBgColor(nivel),
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(color: c.withValues(alpha: 0.5)),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.lock_outline_rounded, size: 14, color: c),
+              const SizedBox(width: 4),
+              Text(
+                nivel,
+                style: TextStyle(
+                  color: c,
+                  fontSize: 13,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
     }
 
     // Asegurar que el valor actual sea válido

@@ -132,16 +132,18 @@ class _InspectionSetupView extends StatelessWidget {
                           icono: Icons.fact_check_outlined,
                           color: _kColor,
                           hint: 'Elige el tipo',
-                          valor: c.tipoActividad,
+                          valor: c.opcionTipo,
                           opciones: [
-                            for (final t in c.tiposInspeccion)
+                            for (final o in c.opcionesTipo)
                               OpcionSeleccion(
-                                valor: t,
-                                titulo: TipoInspeccion.etiqueta(t),
-                                subtitulo: TipoInspeccion.descripcion(t),
+                                valor: o.clave,
+                                titulo: o.etiqueta,
+                                subtitulo: o.descripcion.isEmpty
+                                    ? null
+                                    : o.descripcion,
                               ),
                           ],
-                          onChanged: c.setTipoActividad,
+                          onChanged: c.setOpcionTipo,
                         ),
                         if (c.eligeTipoInforme) ...[
                           const SizedBox(height: 14),

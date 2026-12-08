@@ -50,7 +50,8 @@ class EmpresaLogoService {
   /// propio (ej. Searov) sin logo configurado recibe null y el PDF escribe el
   /// nombre de la empresa; el formato estándar mantiene su respaldo de siempre.
   Future<Uint8List?> getLogoInspeccionActiva({required String formato}) async {
-    if (formato != 'ESTANDAR' &&
+    // Searov usa el logo de su empresa o ninguno; el resto, el de siempre.
+    if (formato == 'SEAROV' &&
         (UserSession().empresaLogoUrl ?? '').trim().isEmpty) {
       return null;
     }

@@ -56,7 +56,8 @@ class HistoryCard extends StatelessWidget {
     final numSeguimiento = item['numero_seguimiento'] as int? ?? 0;
     final esConsecutiva = numSeguimiento > 0;
     // Solo el historial local trae `es_pre_zarpe` (la RPC en línea aún no).
-    final esPreZarpe = item['es_pre_zarpe'] == 1 || item['es_pre_zarpe'] == true;
+    final esPreZarpe =
+        item['es_pre_zarpe'] == 1 || item['es_pre_zarpe'] == true;
 
     final pdfUrl = item['pdf_url'] as String?;
     final pdfCertUrl = item['pdf_certificado_url'] as String?;

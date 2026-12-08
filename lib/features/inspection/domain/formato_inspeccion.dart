@@ -6,11 +6,19 @@ class FormatoInspeccion {
   static const estandar = 'ESTANDAR';
   static const searov = 'SEAROV';
 
+  /// Pautas de embarcación con criticidad fija y resultado ponderado
+  /// (2026-12-08). Se eligen en "Tipo de inspección" del módulo estándar.
+  static const seguridad = 'SEGURIDAD';
+  static const habitabilidad = 'HABITABILIDAD';
+
+  static bool esPautaPonderada(String? formato) =>
+      formato == seguridad || formato == habitabilidad;
+
   /// Clave del banco de preguntas en `formulario_items`. La actividad sigue
   /// siendo `INSPECCION_BUCEO` / `INSPECCION_EMBARCACION` (numeración,
   /// tickets e historial no cambian); solo las preguntas vienen de otra clave.
   static String bancoPreguntas(String tipoActividad, String formato) =>
-      formato == searov ? '${tipoActividad}_SEAROV' : tipoActividad;
+      formato == estandar ? tipoActividad : '${tipoActividad}_$formato';
 
   /// Respuesta consolidada de una pregunta "por buzo": basta un buzo con
   /// No cumple para que la pregunta sea No cumple. Null si nadie respondió.

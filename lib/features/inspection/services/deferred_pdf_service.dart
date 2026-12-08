@@ -8,6 +8,7 @@ import '../../../core/database/database_helper.dart';
 import '../../../core/services/empresa_logo_service.dart';
 import '../../../core/services/user_session.dart';
 import '../domain/formato_inspeccion.dart';
+import '../domain/resultado_pauta.dart';
 import '../domain/models/mandatory_buceo_photo_slot.dart';
 import '../domain/models/participante_model.dart';
 import '../domain/models/pdf/inspection_report_data.dart';
@@ -291,7 +292,8 @@ class DeferredPdfService {
       whereArgs: [FormatoInspeccion.bancoPreguntas(tipoActividad, formato)],
       orderBy: 'orden ASC',
     );
-    if (itemsDb.isEmpty && formato != FormatoInspeccion.estandar) {
+    // Las pautas ponderadas no caen al banco de la Original.
+    if (itemsDb.isEmpty && formato == FormatoInspeccion.searov) {
       itemsDb = await db.query(
         'formulario_items',
         where: 'tipo_actividad = ? AND activo = 1',
@@ -361,17 +363,25 @@ class DeferredPdfService {
     final List<InspectionItemDto> itemsProcesados = [];
     final List<ChecklistPhotoDto> checklistPhotos = [];
 
+    final esPauta =
+        tipoActividad == 'INSPECCION_EMBARCACION' &&
+        FormatoInspeccion.esPautaPonderada(formato);
+    final paraPauta = <({String respuesta, String criticidad, double peso})>[];
+
     int globalItemNumber = 1;
     for (var item in itemsDb) {
       final itemId = item['id'] as String;
       final resp = respuestasMap[itemId];
       final respuesta = resp?['estado']?.toString() ?? 'N/A';
       final observacion = resp?['observacion']?.toString() ?? '';
-      final criticidad =
-          resp?['criticidad_registrada']?.toString() ??
-          item['criticidad']?.toString() ??
-          'Tolerable';
+      // Pautas ponderadas: la criticidad es la fija de la pregunta.
+      final criticidad = esPauta
+          ? (item['criticidad']?.toString() ?? 'Tolerable')
+          : resp?['criticidad_registrada']?.toString() ??
+                item['criticidad']?.toString() ??
+                'Tolerable';
       final peso = (item['peso'] as num?)?.toDouble() ?? 1.0;
+      paraPauta.add((respuesta: respuesta, criticidad: criticidad, peso: peso));
 
       if (respuesta == 'C') {
         countC++;
@@ -488,7 +498,7 @@ class DeferredPdfService {
 
         // Sumar verificaciones al conteo (Searov no las tiene)
         final criticas = [
-          if (formato == FormatoInspeccion.estandar) ...[
+          if (formato != FormatoInspeccion.searov) ...[
             verificacionesBuceo.autorizacionAutoridadMaritima,
             verificacionesBuceo.induccionCentroCultivo,
             verificacionesBuceo.permisoBuceoCentroCorrecto,
@@ -556,21 +566,25 @@ class DeferredPdfService {
     bool aprobadoFinal = true;
     String estadoGlobalFinal = "FINALIZADA";
 
-    if (esPreZarpe) {
+    if (esPauta) {
+      final r = CalculoPauta.calcular(paraPauta).resultado;
+      aprobadoFinal = r != ResultadoPauta.noCumple;
+      estadoGlobalFinal = r.etiqueta;
+    } else if (esPreZarpe) {
       // Pre zarpe: el servicio siempre queda habilitado.
       aprobadoFinal = true;
       estadoGlobalFinal = "HABILITADA";
     } else if (tipoActividad == 'INSPECCION_BUCEO') {
       aprobadoFinal = BuceoVerificacionModel.resolverAprobacionFaena(
         // Searov no tiene verificaciones críticas: solo cuentan los intolerables.
-        verificaciones: formato == FormatoInspeccion.estandar
+        verificaciones: formato != FormatoInspeccion.searov
             ? verificacionesBuceo
             : null,
         totalIntolerables: countIntolerables,
       );
       estadoGlobalFinal = aprobadoFinal ? "HABILITADA" : "SUSPENDIDA";
     } else if (tipoActividad == 'INSPECCION_EMBARCACION' &&
-        formato != FormatoInspeccion.estandar) {
+        formato == FormatoInspeccion.searov) {
       final r = FormatoInspeccion.resultadoPorPotencialidad(
         itemsProcesados.map(
           (i) => (potencialidad: i.potencialidad, respuesta: i.respuesta),
@@ -621,7 +635,7 @@ class DeferredPdfService {
       encargadoCentro: encargadoCentro,
       correoEmpresaServicios: correoEmpresaServicios,
       profesional: nombreProfesional,
-      tipoFaena: InspectionReportData.tipoFaenaDe(tipoActividad),
+      tipoFaena: InspectionReportData.tipoFaenaDe(tipoActividad, formato),
       supervisor: supervisorNombre,
       horaInicio: horaInicio ?? "--:--",
       horaTermino: horaTermino ?? "--:--",

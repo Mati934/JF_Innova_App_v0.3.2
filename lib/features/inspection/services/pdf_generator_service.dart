@@ -395,7 +395,9 @@ class PdfGeneratorService {
                         verticalRadius: 20,
                         child: pw.Container(
                           padding: pw.EdgeInsets.symmetric(
-                            horizontal: data.esConsecutiva || data.esPreZarpe ? 12 : 10,
+                            horizontal: data.esConsecutiva || data.esPreZarpe
+                                ? 12
+                                : 10,
                             vertical: 6,
                           ),
                           color: _Aq.teal,
@@ -523,6 +525,7 @@ class PdfGeneratorService {
     if (value.contains('intolerable') || value.contains('alto')) {
       return _Aq.red;
     }
+    if (value.contains('importante')) return PdfColors.deepOrange600;
     if (value.contains('moderado') || value.contains('medio')) {
       return PdfColors.orange600;
     }
@@ -2091,11 +2094,30 @@ class PdfGeneratorService {
 
   pw.Widget _buildStatusAndStats(InspectionReportData data) {
     final estadoUpper = data.estadoParaMostrar.toUpperCase();
-    final bool esCritico = estadoUpper.contains("SUSPENDIDA");
+    final bool esCritico =
+        estadoUpper.contains("SUSPENDIDA") || estadoUpper == "NO CUMPLE";
+    final bool conObservaciones = estadoUpper.contains("CON OBSERVACIONES");
     final PdfColor colorEstado = esCritico
         ? PdfColors.red800
+        : conObservaciones
+        ? PdfColors.orange800
         : PdfColors.green800;
-    final PdfColor bgEstado = esCritico ? PdfColors.red100 : PdfColors.green100;
+    final PdfColor bgEstado = esCritico
+        ? PdfColors.red100
+        : conObservaciones
+        ? PdfColors.orange50
+        : PdfColors.green100;
+    // Embarcación Original no muestra estado; las pautas sí (resultado) y el
+    // pre zarpe también (Servicio habilitado).
+    final bool mostrarEstado =
+        !data.tipoFaena.contains('EMBARCACIÓN') ||
+        data.esPautaPonderada ||
+        data.esPreZarpe;
+    final String tituloEstado = data.esPautaPonderada
+        ? (data.esPreZarpe ? "RESULTADO · PRE ZARPE" : "RESULTADO")
+        : data.esPreZarpe
+        ? "ESTADO DEL SERVICIO"
+        : "ESTADO FINAL DE FAENA";
 
     // 🟢 MATEMÁTICAS ESTRICTAS: Porcentaje usa pesos, display usa conteos
     double totalPesoAplicable = data.sumPesoCumple + data.sumPesoNoCumple;
@@ -2158,7 +2180,7 @@ class PdfGeneratorService {
       padding: const pw.EdgeInsets.symmetric(horizontal: 10),
       child: pw.Row(
         children: [
-          if (!data.tipoFaena.contains('EMBARCACIÓN')) ...[
+          if (mostrarEstado) ...[
             pw.Expanded(
               flex: 3,
               child: pw.Container(
@@ -2173,7 +2195,7 @@ class PdfGeneratorService {
                   mainAxisAlignment: pw.MainAxisAlignment.center,
                   children: [
                     pw.Text(
-                      "ESTADO FINAL DE FAENA",
+                      tituloEstado,
                       style: pw.TextStyle(
                         fontSize: 6,
                         color: colorEstado,
@@ -2372,7 +2394,7 @@ class PdfGeneratorService {
     return widgets;
   }
 
-  static const String _pdfVersion = '0.2.2';
+  static const String _pdfVersion = '0.2.3';
 
   pw.Widget _buildFooter(pw.Context context, InspectionReportData data) {
     if (data.tipoFaena.contains('BUCEO')) {
@@ -2640,6 +2662,7 @@ class PdfGeneratorService {
       if (crit.contains('intolerable') || crit.contains('alto')) {
         return PdfColors.red700;
       }
+      if (crit.contains('importante')) return PdfColors.deepOrange600;
       if (crit.contains('moderado') || crit.contains('medio')) {
         return PdfColors.orange600;
       }
