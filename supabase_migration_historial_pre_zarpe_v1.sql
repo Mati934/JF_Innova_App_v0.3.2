@@ -22,8 +22,9 @@ CREATE OR REPLACE VIEW public.historial_unificado AS
     'Inspección'::text AS modulo,
     a.tipo_actividad::text AS tipo_registro,
     a.estado_final::text AS estado,
-    COALESCE(c.nombre::text,
-      CASE WHEN a.es_pre_zarpe THEN 'Sin centro (pre zarpe)' ELSE 'Sin ubicación' END) AS ubicacion,
+    -- La columna es varchar en la vista actual: CREATE OR REPLACE VIEW no permite cambiarle el tipo.
+    COALESCE(c.nombre,
+      (CASE WHEN a.es_pre_zarpe THEN 'Sin centro (pre zarpe)' ELSE 'Sin ubicación' END)::character varying) AS ubicacion,
     a.fecha_realizacion::timestamp with time zone AS fecha_realizacion,
     a.numero_informe::text AS numero_reporte,
     a.pdf_url,
