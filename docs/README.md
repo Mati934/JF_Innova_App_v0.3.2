@@ -54,7 +54,7 @@ tiene todos los módulos.
 | Historial | `HISTORY` | [ficha](modulos/historial.md) |
 | Administración (maestros, módulos, checklists, usuarios) | `ADMIN` | [ficha](modulos/administracion.md) |
 | Correo (bandeja y administración) | `EMAIL_OUTBOX`, `EMAIL_ADMIN`, `EMAIL_TEST` | [ficha](modulos/correo.md) |
-| Cronograma | `CRONOGRAMA_EMPRESAS`, `CRONOGRAMA_PLANTILLAS` | [ficha](modulos/cronograma.md) |
+| Programa de trabajo (ex Cronograma) | `CRONOGRAMA_EMPRESAS`, `CRONOGRAMA_PLANTILLAS` | [ficha](modulos/cronograma.md) |
 | Rendiciones (sin implementar) | `RENDICIONES` | [ficha](modulos/rendiciones.md) |
 | Inicio y borradores | — | [ficha](modulos/inicio-y-borradores.md) |
 | Sincronización offline | — | [ficha](modulos/sincronizacion.md) |

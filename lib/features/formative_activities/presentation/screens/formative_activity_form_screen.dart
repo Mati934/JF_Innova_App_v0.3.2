@@ -28,7 +28,23 @@ const _formativeColor = Color(0xFF1B3B6F);
 class FormativeActivityFormScreen extends StatefulWidget {
   final String? activityId;
 
-  const FormativeActivityFormScreen({super.key, this.activityId});
+  /// Registro nuevo con este id (lo usa el Programa de trabajo para vincular
+  /// la actividad realizada). Al finalizar, la pantalla devuelve `true`.
+  final String? idNuevo;
+
+  /// Tipo propuesto en un registro nuevo (CHARLA, CAPACITACION, SERVICIO, OTRO).
+  final String? tipoInicial;
+
+  /// Descripción propuesta en un registro nuevo (ej. el tema de la actividad).
+  final String? descripcionInicial;
+
+  const FormativeActivityFormScreen({
+    super.key,
+    this.activityId,
+    this.idNuevo,
+    this.tipoInicial,
+    this.descripcionInicial,
+  });
 
   @override
   State<FormativeActivityFormScreen> createState() =>
@@ -81,7 +97,7 @@ class _FormativeActivityFormScreenState
   List<Map<String, dynamic>> _centers = [];
   List<Map<String, dynamic>> _contractors = [];
 
-  String get _id => widget.activityId ?? _activityId;
+  String get _id => widget.activityId ?? widget.idNuevo ?? _activityId;
   int? get _durationMinutes =>
       FormativeActivity.durationMinutes(_formatTime(_start), _formatTime(_end));
   int? get _accountedDuration {
@@ -134,6 +150,12 @@ class _FormativeActivityFormScreenState
         _loadExisting(existing);
         _photos = (await _repository.getPhotoPaths(_id)).map(File.new).toList();
       } else {
+        const tipos = {'CHARLA', 'CAPACITACION', 'SERVICIO', 'OTRO'};
+        if (tipos.contains(widget.tipoInicial)) {
+          _activityType = widget.tipoInicial!;
+        }
+        final descripcion = widget.descripcionInicial?.trim() ?? '';
+        if (descripcion.isNotEmpty) _descriptionController.text = descripcion;
         final suggestedAreaId = await _repository.getSuggestedAreaId(
           userId,
           companyId,

@@ -1,6 +1,6 @@
 # Glosario y traductor de códigos
 
-> Última revisión: 2026-11-25. Traduce entre lo que ve el usuario, lo que dice el
+> Última revisión: 2026-12-07. Traduce entre lo que ve el usuario, lo que dice el
 > código y lo que guarda la base. Columna "Fuente de verdad" = dónde se valida
 > realmente el valor; si dos lugares no coinciden, manda esa.
 
@@ -34,7 +34,7 @@
 | `HISTORY` | Historial | [ficha](modulos/historial.md) |
 | `ADMIN` | Admin Maestros | [ficha](modulos/administracion.md) |
 | `EMAIL_OUTBOX` / `EMAIL_ADMIN` / `EMAIL_TEST` | Bandeja correos / Admin Correos / Correo prueba | [ficha](modulos/correo.md) |
-| `CRONOGRAMA_EMPRESAS` / `CRONOGRAMA_PLANTILLAS` | Cronograma / Plantillas Cronograma | [ficha](modulos/cronograma.md) |
+| `CRONOGRAMA_EMPRESAS` / `CRONOGRAMA_PLANTILLAS` | Programa de trabajo (ex Cronograma; PGR) / Plantillas Cronograma | [ficha](modulos/cronograma.md) |
 | `RENDICIONES` | Rendiciones – Gastos (sin implementar) | [ficha](modulos/rendiciones.md) |
 
 Ojo: "Registro de Actividad**es**" (vehículos) y "Registro de Actividad" (formativas) son módulos distintos.
@@ -77,6 +77,14 @@ Las etiquetas visibles salen de `lib/features/visits/domain/visit_checklist_labe
 | Origen del registro de inmersiones | `AVISO_FINALIZAR`, `TARJETA_INICIO` | — (aviso al finalizar la inspección / tarjeta de Inicio) | Check en `registros_inmersion.origen` + `RegistroInmersionOrigen` |
 | Tipo de foto de inmersión | `PROFUNDIMETRO`, `DISPOSITIVO`, `BUZO_GENERAL`, `GENERAL` | Profundímetro, Dispositivo, Foto del buzo, Galería general | Check en `registro_inmersion_fotos.tipo` + `RegistroInmersionFotoTipo` |
 | Tipo de ticket | `REVISION_OBSERVACIONES`, `SOLICITUD` | Revisión de observaciones, Solicitud | Check `tickets_tipo_ticket_check` |
+| Cierre de actividad del cronograma | `EVIDENCIA`, `MODULO` | Evidencia / Con un módulo de la app | Check en `cronograma_tareas.tipo_cierre` + `TipoCierre` |
+| Tipo de actividad del programa | `CHARLA`, `CAPACITACION`, `INSPECCION`, `PROTOCOLO`, `CHEQUEO`, `MEDIDA`, `OTRO` | Charla / Capacitación / Inspección / Protocolo / Chequeo / Medida / Otro (columna TIPO del Excel) | Check en `cronograma_tareas.tipo_actividad` + `TipoActividad` |
+| Destino de actividad del programa (`modulo_key`) | `ACTIVIDADES_FORMATIVAS`, `VISITA_R003`, `VISITA_R004`, `VISITA_ACTIVIDADES_VEHICULOS`, `AST` (o `tipo_cierre = EVIDENCIA`) | Registro de Actividad / Registro de Visita / Inspección Extintores / Checklist Vehículos / AST / Evidencia (columna REGISTRO EN APP del Excel) | `destinosPrograma` en `programa.dart`; sin check en la base (texto libre validado en la app) |
+| Cumplimiento del cronograma (tipo) | `EVIDENCIA`, `MODULO`, `IMPORTADO` | Evidencia / Módulo X / Importado del Excel | Check en `cronograma_cumplimientos.tipo` + `TipoCumplimiento` |
+| Cumplimiento del cronograma (estado) | `VALIDO`, `ANULADO` | (los anulados no se muestran) | Check en `cronograma_cumplimientos.estado` |
+| Cambio del historial del programa | `PROGRAMA_CREADO`, `PROGRAMA_MODIFICADO`, `PROGRAMA_ELIMINADO`, `ACTIVIDAD_AGREGADA`, `ACTIVIDAD_MODIFICADA`, `ACTIVIDAD_ELIMINADA`, `META_CAMBIADA`, `EXCEL_CARGADO` | Texto armado por `describirCambio` ("Creó el programa…", "Modificó «X»…") | Check en `cronograma_cambios.accion` + `describirCambio` |
+| Visibilidad de programa | `TODAS`, `RESTRINGIDA` | Todas las empresas con el módulo / Solo empresas o personas elegidas | Check en `cronogramas.visibilidad` |
+| Origen de programa / actividad | `MANUAL`, `EXCEL` | Creado a mano / Excel | Checks en `cronogramas.origen` y `cronograma_tareas.origen` |
 
 ## Respuestas y criticidad
 

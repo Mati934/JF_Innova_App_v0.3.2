@@ -45,8 +45,8 @@ la clasificacion indicada aqui.
 
 - [Tickets automaticos por hallazgo AST](03_por_realizar/PLAN_TICKETS_POR_HALLAZGO_AST.md) —
   un ticket por cada registro de hallazgo, con vinculo e idempotencia propios.
-- [Cronograma por empresas](02_en_progreso/PLAN_CRONOGRAMA_EMPRESAS_MVP.md) —
-  alcance en definicion, aun no implementado.
+- [Cronograma / programa de trabajo](02_en_progreso/cronograma/README.md) — carpeta con requisitos, plan
+  vigente (2026-12-07), dashboard y el Excel; en definicion, falta revisar el Excel real.
 - [Boceto de Tickets por Area](03_por_realizar/BOCETO_TICKETS_POR_AREA.md).
 - [Criticidad fija por pregunta (AquaChile)](03_por_realizar/CRITICIDAD_BACKLOG.md) —
   analisis 2026-11-08: bloquear desde ahora en buceo o embarcacion (por confirmar), no sobrescribir el historial;

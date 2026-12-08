@@ -1,0 +1,1617 @@
+// Detalle de un programa de trabajo. Pestañas: Mes (lo que toca y lo
+// atrasado), Período (matriz como el Excel) e Info (todos los datos del
+// programa y "Modificar programa" para el admin). Tocar una actividad abre su
+// ficha.
+
+import 'package:flutter/material.dart';
+
+import '../../../../../core/services/user_session.dart';
+import '../../../../../core/theme/app_theme.dart';
+import '../../../../../shared/widgets/gradient_app_bar.dart';
+import '../../data/programas_repository.dart';
+import '../../domain/programa.dart';
+import '../controllers/programas_controllers.dart';
+import '../widgets/widgets_programa.dart';
+import 'cargar_excel_screen.dart';
+import 'ficha_tarea_sheet.dart';
+import 'tarea_form_screen.dart';
+
+class ProgramaDetalleScreen extends StatefulWidget {
+  final String programaId;
+  final Programa? inicial;
+  final ProgramasRepository? repo;
+  const ProgramaDetalleScreen({
+    super.key,
+    required this.programaId,
+    this.repo,
+    this.inicial,
+  });
+
+  @override
+  State<ProgramaDetalleScreen> createState() => _ProgramaDetalleScreenState();
+}
+
+class _ProgramaDetalleScreenState extends State<ProgramaDetalleScreen> {
+  late final ProgramaDetalleController _ctrl = ProgramaDetalleController(
+    widget.programaId,
+    inicial: widget.inicial,
+    repo: widget.repo,
+  );
+
+  bool get _esAdmin => UserSession().esAdmin;
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  void _salir() => Navigator.of(context).pop(_ctrl.huboCambios);
+
+  Future<void> _abrirFicha(TareaPrograma t, int mes) async {
+    final p = _ctrl.programa;
+    if (p == null) return;
+    await mostrarFichaTarea(
+      context,
+      ctrl: _ctrl,
+      tareaId: t.id!,
+      mesInicial: mes,
+      esAdmin: _esAdmin,
+      onEditar: () => _editarTarea(t),
+    );
+  }
+
+  Future<void> _editarTarea(TareaPrograma? t) async {
+    final p = _ctrl.programa;
+    if (p == null) return;
+    final cambio = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => TareaFormScreen(ctrl: _ctrl, tarea: t),
+      ),
+    );
+    if (cambio == true && mounted) {
+      mostrarMensaje(
+        context,
+        t == null ? 'Actividad agregada.' : 'Actividad guardada.',
+      );
+    }
+  }
+
+  Future<void> _cargarExcel() async {
+    final p = _ctrl.programa;
+    if (p == null) return;
+    final ok = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => CargarExcelScreen(programa: p, repo: _ctrl.repo),
+      ),
+    );
+    if (ok == true) {
+      _ctrl.huboCambios = true;
+      await _ctrl.cargar();
+      if (mounted) mostrarMensaje(context, 'Excel cargado.');
+    }
+  }
+
+  void _verHistorial(Programa p) {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      showDragHandle: true,
+      builder: (_) => _HistorialSheet(repo: _ctrl.repo, programaId: p.id),
+    );
+  }
+
+  Future<void> _editarDatos() async {
+    final p = _ctrl.programa;
+    if (p == null) return;
+    final datos = await showModalBottomSheet<_DatosPrograma>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (_) => _EditarProgramaSheet(programa: p),
+    );
+    if (datos == null || !mounted) return;
+    final error = await _ctrl.ejecutar(
+      () => _ctrl.repo.actualizarPrograma(
+        p.id,
+        cliente: datos.cliente,
+        clienteEmpresaId: p.clienteEmpresaId,
+        nombre: datos.nombre,
+        codigo: datos.codigo,
+        version: datos.version,
+        elaboradoPor: datos.elaboradoPor,
+        fechaInicio: datos.inicio,
+        fechaFin: datos.fin,
+      ),
+    );
+    if (mounted) {
+      mostrarMensaje(
+        context,
+        error ?? 'Programa actualizado.',
+        error: error != null,
+      );
+    }
+  }
+
+  Future<void> _eliminar() async {
+    final p = _ctrl.programa;
+    if (p == null) return;
+    final confirmado = await showDialog<bool>(
+      context: context,
+      builder: (_) => _ConfirmarEliminar(programa: p),
+    );
+    if (confirmado != true || !mounted) return;
+    final error = await _ctrl.ejecutar(() => _ctrl.repo.eliminarPrograma(p.id));
+    if (!mounted) return;
+    if (error != null) {
+      mostrarMensaje(context, error, error: true);
+      return;
+    }
+    mostrarMensaje(context, 'Programa eliminado.');
+    Navigator.of(context).pop(true);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _salir();
+      },
+      child: ListenableBuilder(
+        listenable: _ctrl,
+        builder: (context, _) {
+          final p = _ctrl.programa;
+          return DefaultTabController(
+            length: 3,
+            child: Scaffold(
+              backgroundColor: const Color(0xFFF4F6F8),
+              appBar: GradientAppBar(
+                title: Text(p?.clienteNombre ?? 'Programa'),
+                leading: BackButton(onPressed: _salir),
+                actions: [
+                  if (_esAdmin && p != null)
+                    PopupMenuButton<String>(
+                      tooltip: 'Opciones',
+                      onSelected: (v) => switch (v) {
+                        'editar' => _editarDatos(),
+                        'excel' => _cargarExcel(),
+                        'tarea' => _editarTarea(null),
+                        'eliminar' => _eliminar(),
+                        _ => null,
+                      },
+                      itemBuilder: (_) => [
+                        const PopupMenuItem(
+                          value: 'editar',
+                          child: ListTile(
+                            leading: Icon(Icons.edit_outlined),
+                            title: Text('Modificar programa'),
+                          ),
+                        ),
+                        PopupMenuItem(
+                          value: 'excel',
+                          child: ListTile(
+                            leading: const Icon(Icons.upload_file_outlined),
+                            title: Text(
+                              p.tareas.isEmpty
+                                  ? 'Cargar Excel'
+                                  : 'Cargar nueva versión del Excel',
+                            ),
+                          ),
+                        ),
+                        const PopupMenuItem(
+                          value: 'tarea',
+                          child: ListTile(
+                            leading: Icon(Icons.add_task_rounded),
+                            title: Text('Agregar actividad'),
+                          ),
+                        ),
+                        const PopupMenuDivider(),
+                        PopupMenuItem(
+                          value: 'eliminar',
+                          child: ListTile(
+                            leading: Icon(
+                              Icons.delete_outline_rounded,
+                              color: EstadoCumplimiento.atrasado.color,
+                            ),
+                            title: Text(
+                              'Eliminar programa',
+                              style: TextStyle(
+                                color: EstadoCumplimiento.atrasado.color,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                ],
+                bottom: const TabBar(
+                  labelColor: Colors.white,
+                  unselectedLabelColor: Colors.white70,
+                  indicatorColor: AppTheme.logoYellow,
+                  indicatorWeight: 3,
+                  tabs: [
+                    Tab(text: 'Mes'),
+                    Tab(text: 'Período'),
+                    Tab(text: 'Info'),
+                  ],
+                ),
+              ),
+              body: SafeArea(top: false, child: _cuerpo(p)),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _cuerpo(Programa? p) {
+    if (p == null) {
+      if (_ctrl.cargando) {
+        return const Center(child: CircularProgressIndicator());
+      }
+      return ErrorCarga(
+        mensaje: _ctrl.error ?? 'No se pudo cargar el programa.',
+        onReintentar: _ctrl.cargar,
+      );
+    }
+    return Column(
+      children: [
+        if (_ctrl.guardando) const LinearProgressIndicator(minHeight: 2),
+        _Cabecera(programa: p),
+        Expanded(
+          child: TabBarView(
+            children: [
+              p.tareas.isEmpty
+                  ? _SinActividades(
+                      esAdmin: _esAdmin,
+                      onExcel: _cargarExcel,
+                      onAgregar: () => _editarTarea(null),
+                    )
+                  : _PestanaMes(programa: p, onAbrir: _abrirFicha),
+              p.tareas.isEmpty
+                  ? _SinActividades(
+                      esAdmin: _esAdmin,
+                      onExcel: _cargarExcel,
+                      onAgregar: () => _editarTarea(null),
+                    )
+                  : _PestanaPeriodo(programa: p, onAbrir: _abrirFicha),
+              _PestanaInfo(
+                programa: p,
+                esAdmin: _esAdmin,
+                onHistorial: () => _verHistorial(p),
+                onEditar: _editarDatos,
+                onExcel: _cargarExcel,
+                onAgregar: () => _editarTarea(null),
+                onEliminar: _eliminar,
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _Cabecera extends StatelessWidget {
+  final Programa programa;
+  const _Cabecera({required this.programa});
+
+  @override
+  Widget build(BuildContext context) {
+    final p = programa;
+    final c = p.cumplimiento;
+    return Container(
+      color: Colors.white,
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+      child: Row(
+        children: [
+          Hero(
+            tag: 'avatar-${p.id}',
+            child: AvatarCliente(programa: p, tamano: 48),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  p.nombre,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w700,
+                    color: tinta,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Row(
+                  children: [
+                    EstadoChip(
+                      estado: EstadoCumplimiento.de(c),
+                      compacto: true,
+                    ),
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: Text(
+                        p.mesActual < 0
+                            ? 'Comienza en ${nombreMes(p.claveInicio).toLowerCase()}'
+                            : '${p.realHasta(p.mesActual)} de ${p.planHasta(p.mesActual)} a la fecha · ${p.periodo}',
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 12, color: tintaSuave),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          AnilloCumplimiento(valor: c, tamano: 58, grosor: 6),
+        ],
+      ),
+    );
+  }
+}
+
+// --------------------------------------------------------------------------- Mes
+
+class _PestanaMes extends StatefulWidget {
+  final Programa programa;
+  final void Function(TareaPrograma, int) onAbrir;
+  const _PestanaMes({required this.programa, required this.onAbrir});
+
+  @override
+  State<_PestanaMes> createState() => _PestanaMesState();
+}
+
+class _PestanaMesState extends State<_PestanaMes> {
+  late int _mes = widget.programa.mesVista;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = widget.programa;
+    final mesActual = p.mesActual;
+    final tareas = p.tareasDelMes(_mes);
+    final n = p.nMeses;
+    if (_mes >= n) _mes = n - 1;
+    final atrasadas = _mes == mesActual
+        ? [
+            for (final t in p.tareas)
+              for (var m = 0; m < mesActual && m < n; m++)
+                if (t.atrasadaEn(m, mesActual)) (t, m),
+          ]
+        : <(TareaPrograma, int)>[];
+    final planMes = p.planMes(_mes);
+    final realMes = p.realMes(_mes);
+    final pendientes = tareas
+        .where((t) => t.realEn(_mes) < t.plan[_mes])
+        .toList();
+    final cumplidas = tareas
+        .where((t) => t.realEn(_mes) >= t.plan[_mes])
+        .toList();
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+      children: [
+        Row(
+          children: [
+            IconButton(
+              onPressed: _mes > 0 ? () => setState(() => _mes--) : null,
+              icon: const Icon(Icons.chevron_left_rounded),
+            ),
+            Expanded(
+              child: Column(
+                children: [
+                  Text(
+                    nombreMes(p.clave(_mes)),
+                    style: const TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w800,
+                      color: tinta,
+                    ),
+                  ),
+                  Text(
+                    planMes == 0
+                        ? 'Sin actividades'
+                        : '$realMes de $planMes realizadas${_mes == mesActual ? ' · mes en curso' : ''}',
+                    style: const TextStyle(fontSize: 12, color: tintaSuave),
+                  ),
+                ],
+              ),
+            ),
+            IconButton(
+              onPressed: _mes < n - 1 ? () => setState(() => _mes++) : null,
+              icon: const Icon(Icons.chevron_right_rounded),
+            ),
+          ],
+        ),
+        const SizedBox(height: 4),
+        TiraMeses(
+          plan: p.planPorMes,
+          real: p.realPorMes,
+          mesActual: mesActual,
+          claveInicio: p.claveInicio,
+          alto: 14,
+          seleccionado: _mes,
+          onTap: (m) => setState(() => _mes = m),
+        ),
+        if (planMes > 0) ...[
+          const SizedBox(height: 10),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(6),
+            child: LinearProgressIndicator(
+              value: realMes / planMes,
+              minHeight: 8,
+              backgroundColor: pista,
+              valueColor: AlwaysStoppedAnimation(
+                realMes >= planMes
+                    ? EstadoCumplimiento.alDia.color
+                    : const Color(0xFF2E6DB4),
+              ),
+            ),
+          ),
+        ],
+        const SizedBox(height: 16),
+        if (tareas.isEmpty)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 24),
+            child: Center(
+              child: Text(
+                'Este mes no tiene actividades planificadas.',
+                style: TextStyle(color: tintaSuave),
+              ),
+            ),
+          ),
+        for (final t in pendientes)
+          TarjetaTarea(
+            tarea: t,
+            mes: _mes,
+            mesActual: mesActual,
+            onTap: () => widget.onAbrir(t, _mes),
+          ),
+        if (cumplidas.isNotEmpty && pendientes.isNotEmpty)
+          _Subtitulo(
+            icono: Icons.check_circle_rounded,
+            color: EstadoCumplimiento.alDia.color,
+            texto: 'Cumplidas (${cumplidas.length})',
+          ),
+        for (final t in cumplidas)
+          TarjetaTarea(
+            tarea: t,
+            mes: _mes,
+            mesActual: mesActual,
+            onTap: () => widget.onAbrir(t, _mes),
+          ),
+        if (atrasadas.isNotEmpty) ...[
+          const SizedBox(height: 4),
+          _Subtitulo(
+            icono: Icons.history_rounded,
+            color: EstadoCumplimiento.atrasado.color,
+            texto: 'Atrasadas de meses anteriores (${atrasadas.length})',
+          ),
+          const Padding(
+            padding: EdgeInsets.only(bottom: 10),
+            child: Text(
+              'Siguen abiertas: se pueden hacer igual.',
+              style: TextStyle(fontSize: 12, color: tintaSuave),
+            ),
+          ),
+          for (final (t, m) in atrasadas)
+            TarjetaTarea(
+              tarea: t,
+              mes: m,
+              mesActual: mesActual,
+              onTap: () => widget.onAbrir(t, m),
+            ),
+        ],
+      ],
+    );
+  }
+}
+
+class _Subtitulo extends StatelessWidget {
+  final IconData icono;
+  final Color color;
+  final String texto;
+  const _Subtitulo({
+    required this.icono,
+    required this.color,
+    required this.texto,
+  });
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: 8, bottom: 8),
+    child: Row(
+      children: [
+        Icon(icono, size: 18, color: color),
+        const SizedBox(width: 6),
+        Expanded(
+          child: Text(
+            texto,
+            style: const TextStyle(fontWeight: FontWeight.w700, color: tinta),
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+/// Tarjeta de una actividad en un mes: estado, cierre y avance.
+class TarjetaTarea extends StatelessWidget {
+  final TareaPrograma tarea;
+  final int mes;
+  final int mesActual;
+  final VoidCallback onTap;
+  const TarjetaTarea({
+    super.key,
+    required this.tarea,
+    required this.mes,
+    required this.mesActual,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final t = tarea;
+    final plan = t.plan[mes];
+    final real = t.realEn(mes);
+    final estado = EstadoMes.de(plan, real, mes, mesActual);
+    final (etiqueta, color, icono) = switch (estado) {
+      EstadoMes.cumplido => (
+        'Cumplida',
+        EstadoCumplimiento.alDia.color,
+        Icons.check_circle_rounded,
+      ),
+      EstadoMes.atrasado || EstadoMes.parcial => (
+        'Atrasada · ${mesCorto(t.clave(mes))}',
+        EstadoCumplimiento.atrasado.color,
+        Icons.error_rounded,
+      ),
+      EstadoMes.futuro => ('Por venir', tintaTenue, Icons.schedule_rounded),
+      _ => (
+        'Pendiente',
+        const Color(0xFF2E6DB4),
+        Icons.radio_button_unchecked_rounded,
+      ),
+    };
+    final detalle = [
+      t.tipo.etiqueta,
+      t.expuestos,
+      if (t.fechaProgramada != null) fechaCorta(t.fechaProgramada!),
+    ].where((s) => s.isNotEmpty).join(' · ');
+    final cumplida = estado == EstadoMes.cumplido;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Material(
+        color: cumplida ? const Color(0xFFF6FBF8) : Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(16),
+          onTap: onTap,
+          child: Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(16),
+              border: Border(left: BorderSide(color: color, width: 4)),
+            ),
+            child: Row(
+              children: [
+                IconoCierre(tarea: t),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        tituloTarea(t),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontWeight: FontWeight.w700,
+                          color: cumplida ? tintaSuave : tinta,
+                        ),
+                      ),
+                      if (detalle.isNotEmpty) ...[
+                        const SizedBox(height: 3),
+                        Text(
+                          detalle,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: tintaSuave,
+                          ),
+                        ),
+                      ],
+                      const SizedBox(height: 6),
+                      Row(
+                        children: [
+                          Icon(icono, size: 14, color: color),
+                          const SizedBox(width: 4),
+                          Flexible(
+                            child: Text(
+                              etiqueta,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w700,
+                                color: color,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                _Ranuras(plan: plan, real: real),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Círculos: uno por vez planificada, llenos los realizados.
+class _Ranuras extends StatelessWidget {
+  final int plan;
+  final int real;
+  const _Ranuras({required this.plan, required this.real});
+
+  @override
+  Widget build(BuildContext context) {
+    final hechas = real > plan ? plan : real;
+    if (plan > 4) {
+      return Text(
+        '$hechas/$plan',
+        style: const TextStyle(
+          fontSize: 15,
+          fontWeight: FontWeight.w800,
+          color: tinta,
+        ),
+      );
+    }
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (var i = 0; i < plan; i++)
+          Container(
+            margin: const EdgeInsets.only(left: 3),
+            width: 12,
+            height: 12,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: i < hechas
+                  ? EstadoCumplimiento.alDia.color
+                  : Colors.transparent,
+              border: Border.all(
+                color: i < hechas
+                    ? EstadoCumplimiento.alDia.color
+                    : const Color(0xFFC5CAD6),
+                width: 2,
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+String tituloTarea(TareaPrograma t) =>
+    t.numero == null ? t.nombre : '${t.numero}. ${t.nombre}';
+
+/// Ícono según cómo se cierra la actividad.
+class IconoCierre extends StatelessWidget {
+  final TareaPrograma tarea;
+  final double tamano;
+  const IconoCierre({super.key, required this.tarea, this.tamano = 40});
+
+  @override
+  Widget build(BuildContext context) {
+    final (icono, color) = estiloCierre(tarea);
+    return Container(
+      width: tamano,
+      height: tamano,
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.10),
+        borderRadius: BorderRadius.circular(tamano * 0.3),
+      ),
+      child: Icon(icono, color: color, size: tamano * 0.55),
+    );
+  }
+}
+
+(IconData, Color) estiloCierre(TareaPrograma t) {
+  if (t.tipoCierre == TipoCierre.evidencia) {
+    return (Icons.add_a_photo_outlined, const Color(0xFF00897B));
+  }
+  if (t.moduloKey == moduloRegistroActividad) {
+    return (Icons.groups_2_outlined, const Color(0xFF7A4FB3));
+  }
+  return (Icons.fact_check_outlined, AppTheme.primaryBlue);
+}
+
+// --------------------------------------------------------------------------- Período
+
+class _PestanaPeriodo extends StatelessWidget {
+  final Programa programa;
+  final void Function(TareaPrograma, int) onAbrir;
+  const _PestanaPeriodo({required this.programa, required this.onAbrir});
+
+  @override
+  Widget build(BuildContext context) {
+    final p = programa;
+    final mesActual = p.mesActual;
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 32),
+      children: [
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(20),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Planificado vs realizado',
+                style: TextStyle(fontWeight: FontWeight.w700, color: tinta),
+              ),
+              const SizedBox(height: 10),
+              BarrasMensuales(
+                plan: p.planPorMes,
+                real: p.realPorMes,
+                mesActual: mesActual,
+                claveInicio: p.claveInicio,
+              ),
+              const SizedBox(height: 8),
+              const LeyendaBarras(),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+        Text(
+          '${p.periodo} · actividades por mes',
+          style: TextStyle(fontWeight: FontWeight.w700, color: tinta),
+        ),
+        const SizedBox(height: 6),
+        const LeyendaMeses(),
+        const SizedBox(height: 10),
+        for (final t in p.tareas)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Material(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(14),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(14),
+                onTap: () => onAbrir(t, _mesParaFicha(t, mesActual)),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          IconoCierre(tarea: t, tamano: 26),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              tituloTarea(t),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w600,
+                                fontSize: 13,
+                                color: tinta,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Text(
+                            '${t.realHasta(t.nMeses - 1)}/${t.totalPlan}',
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w800,
+                              fontSize: 12.5,
+                              color: tintaSuave,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      TiraMeses(
+                        plan: t.plan,
+                        real: t.real,
+                        mesActual: mesActual,
+                        claveInicio: p.claveInicio,
+                        alto: 14,
+                        onTap: (m) => onAbrir(t, m),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  /// Abre la ficha en el primer mes atrasado, o en el actual / el próximo.
+  static int _mesParaFicha(TareaPrograma t, int mesActual) {
+    for (var m = 0; m < mesActual; m++) {
+      if (t.atrasadaEn(m, mesActual)) return m;
+    }
+    final desde = mesActual.clamp(0, t.nMeses - 1);
+    for (var m = desde; m < t.nMeses; m++) {
+      if (t.plan[m] > 0) return m;
+    }
+    return desde;
+  }
+}
+
+// --------------------------------------------------------------------------- Info
+
+class _PestanaInfo extends StatelessWidget {
+  final Programa programa;
+  final bool esAdmin;
+  final VoidCallback onHistorial;
+  final VoidCallback onEditar;
+  final VoidCallback onExcel;
+  final VoidCallback onAgregar;
+  final VoidCallback onEliminar;
+  const _PestanaInfo({
+    required this.programa,
+    required this.esAdmin,
+    required this.onHistorial,
+    required this.onEditar,
+    required this.onExcel,
+    required this.onAgregar,
+    required this.onEliminar,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final p = programa;
+    final imp = p.ultimaImportacion;
+    final porModulo = p.tareas
+        .where((t) => t.tipoCierre == TipoCierre.modulo)
+        .length;
+    final vecesAnio = p.totalPlan;
+    final realAnio = p.realHasta(p.nMeses - 1);
+    final cumplimientoAnio = vecesAnio == 0 ? null : realAnio / vecesAnio;
+    final porTipo = <TipoActividad, int>{};
+    for (final t in p.tareas) {
+      porTipo[t.tipo] = (porTipo[t.tipo] ?? 0) + 1;
+    }
+    final importados = p.tareas.fold(
+      0,
+      (s, t) =>
+          s +
+          t.cumplimientos
+              .where((c) => c.tipo == TipoCumplimiento.importado)
+              .length,
+    );
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 32),
+      children: [
+        // Cifras clave
+        Row(
+          children: [
+            Expanded(
+              child: _Cifra(valor: '${p.tareas.length}', texto: 'Actividades'),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: _Cifra(valor: '$vecesAnio', texto: 'Veces en total'),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: _Cifra(
+                valor: cumplimientoAnio == null
+                    ? '—'
+                    : '${(cumplimientoAnio * 100).round()}%',
+                texto: 'Avance total',
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 14),
+        _Seccion(
+          titulo: 'Cliente',
+          icono: Icons.business_outlined,
+          accion: esAdmin
+              ? IconButton(
+                  onPressed: onEditar,
+                  icon: const Icon(Icons.edit_outlined, size: 20),
+                  tooltip: 'Editar',
+                )
+              : null,
+          filas: [
+            ('Nombre', p.clienteNombre),
+            (
+              'Empresa del sistema',
+              p.clienteEmpresaId == null
+                  ? 'No vinculada'
+                  : (p.clienteEmpresaNombre ?? 'Vinculada'),
+            ),
+          ],
+        ),
+        _Seccion(
+          titulo: 'Documento',
+          icono: Icons.description_outlined,
+          filas: [
+            ('Programa', p.nombre),
+            (
+              'Período',
+              '${fechaCorta(p.fechaInicio)} a ${fechaCorta(p.fechaFin)}',
+            ),
+            ('Meses', '${p.nMeses}'),
+            ('Código', _o(p.codigo)),
+            ('Versión', _o(p.version)),
+            (
+              'Fecha del documento',
+              p.fechaDocumento == null ? '—' : fechaCorta(p.fechaDocumento!),
+            ),
+            ('Elaborado por', _o(p.elaboradoPor)),
+          ],
+        ),
+        _Seccion(
+          titulo: 'Actividades',
+          icono: Icons.checklist_rounded,
+          filas: [
+            ('Total', '${p.tareas.length}'),
+            for (final tipo in TipoActividad.values)
+              if ((porTipo[tipo] ?? 0) > 0)
+                ('· ${tipo.etiqueta}', '${porTipo[tipo]}'),
+            ('Se cierran con un módulo', '$porModulo'),
+            ('Se cierran con evidencia', '${p.tareas.length - porModulo}'),
+            ('Cumplimientos registrados', '${p.totalCumplimientos}'),
+            if (importados > 0)
+              ('…de ellos importados del Excel', '$importados'),
+            ('Atrasadas hoy', '${p.atrasadas}'),
+          ],
+        ),
+        _Seccion(
+          titulo: 'Carga desde Excel',
+          icono: Icons.upload_file_outlined,
+          filas: imp == null
+              ? [('Origen', p.origen == 'EXCEL' ? 'Excel' : 'Creado a mano')]
+              : [
+                  ('Archivo', imp.archivoNombre),
+                  ('Hoja', _o(imp.hoja ?? '')),
+                  ('Cargado por', imp.usuarioNombre ?? '—'),
+                  ('Fecha', fechaHora(imp.fecha)),
+                  ('Filas cargadas', '${imp.filasOk}'),
+                  if (imp.filasOmitidas > 0)
+                    ('Filas omitidas (sin nombre)', '${imp.filasOmitidas}'),
+                  ('Incluyó lo realizado', imp.conRealizado ? 'Sí' : 'No'),
+                  if (p.cargasExcel > 1) ('Veces cargado', '${p.cargasExcel}'),
+                ],
+        ),
+        _Seccion(
+          titulo: 'Registro',
+          icono: Icons.history_rounded,
+          filas: [
+            ('Creado por', p.creadoPorNombre ?? '—'),
+            ('Creado el', fechaHora(p.createdAt)),
+            ('Última modificación', fechaHora(p.updatedAt)),
+            if (p.modificadoPorNombre != null)
+              ('Modificado por', p.modificadoPorNombre!),
+            (
+              'Quién lo ve',
+              p.visibilidad == 'RESTRINGIDA'
+                  ? 'Solo empresas o personas elegidas'
+                  : 'Todas las empresas con el módulo',
+            ),
+          ],
+        ),
+        Container(
+          margin: const EdgeInsets.only(bottom: 14),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(18),
+          ),
+          child: ListTile(
+            leading: const Icon(Icons.manage_history_rounded),
+            title: const Text('Historial de cambios'),
+            subtitle: const Text('Qué se modificó, quién y cuándo'),
+            trailing: const Icon(Icons.chevron_right_rounded),
+            onTap: onHistorial,
+          ),
+        ),
+        if (esAdmin) ...[
+          const SizedBox(height: 6),
+          const Padding(
+            padding: EdgeInsets.only(left: 4, bottom: 8),
+            child: Text(
+              'Administrar',
+              style: TextStyle(fontWeight: FontWeight.w700, color: tintaSuave),
+            ),
+          ),
+          Container(
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(18),
+            ),
+            child: Column(
+              children: [
+                ListTile(
+                  leading: const Icon(Icons.edit_calendar_outlined),
+                  title: const Text('Modificar programa'),
+                  subtitle: const Text(
+                    'Cliente, período y datos del documento',
+                  ),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: onEditar,
+                ),
+                ListTile(
+                  leading: const Icon(Icons.upload_file_outlined),
+                  title: Text(
+                    p.tareas.isEmpty
+                        ? 'Cargar Excel'
+                        : 'Cargar nueva versión del Excel',
+                  ),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: onExcel,
+                ),
+                ListTile(
+                  leading: const Icon(Icons.add_task_rounded),
+                  title: const Text('Agregar actividad'),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: onAgregar,
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: Icon(
+                    Icons.delete_outline_rounded,
+                    color: EstadoCumplimiento.atrasado.color,
+                  ),
+                  title: Text(
+                    'Eliminar programa',
+                    style: TextStyle(color: EstadoCumplimiento.atrasado.color),
+                  ),
+                  onTap: onEliminar,
+                ),
+              ],
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
+  static String _o(String v) => v.trim().isEmpty ? '—' : v;
+}
+
+class _Cifra extends StatelessWidget {
+  final String valor;
+  final String texto;
+  const _Cifra({required this.valor, required this.texto});
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 10),
+    decoration: BoxDecoration(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(16),
+    ),
+    child: Column(
+      children: [
+        Text(
+          valor,
+          style: const TextStyle(
+            fontSize: 20,
+            fontWeight: FontWeight.w800,
+            color: tinta,
+          ),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          texto,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(fontSize: 11.5, color: tintaSuave),
+        ),
+      ],
+    ),
+  );
+}
+
+class _Seccion extends StatelessWidget {
+  final String titulo;
+  final IconData icono;
+  final List<(String, String)> filas;
+  final Widget? accion;
+  const _Seccion({
+    required this.titulo,
+    required this.icono,
+    required this.filas,
+    this.accion,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.fromLTRB(16, 10, 8, 10),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(icono, size: 18, color: AppTheme.primaryBlue),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  titulo,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w800,
+                    color: tinta,
+                  ),
+                ),
+              ),
+              ?accion,
+              if (accion == null) const SizedBox(height: 40),
+            ],
+          ),
+          for (final (k, v) in filas)
+            Padding(
+              padding: const EdgeInsets.only(top: 6, bottom: 6, right: 8),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    flex: 5,
+                    child: Text(
+                      k,
+                      style: const TextStyle(fontSize: 13, color: tintaSuave),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    flex: 6,
+                    child: Text(
+                      v,
+                      textAlign: TextAlign.right,
+                      style: const TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w600,
+                        color: tinta,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Programa sin actividades.
+class _SinActividades extends StatelessWidget {
+  final bool esAdmin;
+  final VoidCallback onExcel;
+  final VoidCallback onAgregar;
+  const _SinActividades({
+    required this.esAdmin,
+    required this.onExcel,
+    required this.onAgregar,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(24, 48, 24, 24),
+      children: [
+        const Icon(Icons.playlist_add_rounded, size: 56, color: tintaTenue),
+        const SizedBox(height: 12),
+        const Text(
+          'Este programa no tiene actividades',
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontSize: 17,
+            fontWeight: FontWeight.w800,
+            color: tinta,
+          ),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          esAdmin
+              ? 'Cárgalas desde el Excel del programa o agrégalas a mano.'
+              : 'Un administrador debe cargar sus actividades.',
+          textAlign: TextAlign.center,
+          style: const TextStyle(color: tintaSuave),
+        ),
+        if (esAdmin) ...[
+          const SizedBox(height: 20),
+          FilledButton.icon(
+            onPressed: onExcel,
+            icon: const Icon(Icons.upload_file_outlined),
+            label: const Text('Cargar Excel'),
+          ),
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            onPressed: onAgregar,
+            icon: const Icon(Icons.add),
+            label: const Text('Agregar actividad a mano'),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+// --------------------------------------------------------------------------- Editar / eliminar
+
+class _DatosPrograma {
+  final String cliente, nombre, codigo, version, elaboradoPor;
+  final DateTime inicio, fin;
+  const _DatosPrograma(
+    this.cliente,
+    this.nombre,
+    this.codigo,
+    this.version,
+    this.elaboradoPor,
+    this.inicio,
+    this.fin,
+  );
+}
+
+/// "Modificar programa": cliente, período y datos del documento.
+class _EditarProgramaSheet extends StatefulWidget {
+  final Programa programa;
+  const _EditarProgramaSheet({required this.programa});
+
+  @override
+  State<_EditarProgramaSheet> createState() => _EditarProgramaSheetState();
+}
+
+class _EditarProgramaSheetState extends State<_EditarProgramaSheet> {
+  late final _cliente = TextEditingController(
+    text: widget.programa.clienteNombre,
+  );
+  late final _nombre = TextEditingController(text: widget.programa.nombre);
+  late final _codigo = TextEditingController(text: widget.programa.codigo);
+  late final _version = TextEditingController(text: widget.programa.version);
+  late final _elaborado = TextEditingController(
+    text: widget.programa.elaboradoPor,
+  );
+  late DateTime _inicio = widget.programa.fechaInicio;
+  late DateTime _fin = widget.programa.fechaFin;
+
+  @override
+  void dispose() {
+    for (final c in [_cliente, _nombre, _codigo, _version, _elaborado]) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final (metasFuera, registrosFuera) = widget.programa.fueraDe(_inicio, _fin);
+    final valido =
+        _cliente.text.trim().isNotEmpty &&
+        validarPeriodo(_inicio, _fin) == null;
+    return SafeArea(
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+          20,
+          0,
+          20,
+          16 + MediaQuery.of(context).viewInsets.bottom,
+        ),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Text(
+                'Modificar programa',
+                style: TextStyle(
+                  fontSize: 19,
+                  fontWeight: FontWeight.w800,
+                  color: tinta,
+                ),
+              ),
+              const SizedBox(height: 16),
+              TextField(
+                controller: _cliente,
+                textCapitalization: TextCapitalization.words,
+                decoration: const InputDecoration(
+                  labelText: 'Cliente',
+                  prefixIcon: Icon(Icons.business_outlined),
+                ),
+                onChanged: (_) => setState(() {}),
+              ),
+              const SizedBox(height: 16),
+              const Text(
+                'Período',
+                style: TextStyle(
+                  fontWeight: FontWeight.w600,
+                  color: tintaSuave,
+                ),
+              ),
+              const SizedBox(height: 8),
+              SelectorPeriodo(
+                inicio: _inicio,
+                fin: _fin,
+                onCambio: (a, b) => setState(() {
+                  _inicio = a;
+                  _fin = b;
+                }),
+              ),
+              if (metasFuera > 0 || registrosFuera > 0)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text(
+                    'Con este período quedan fuera $metasFuera metas y '
+                    '$registrosFuera registros: no se borran, pero dejan de '
+                    'contar mientras estén fuera.',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: Color(0xFFB7791F),
+                    ),
+                  ),
+                ),
+              const SizedBox(height: 16),
+              TextField(
+                controller: _nombre,
+                decoration: const InputDecoration(
+                  labelText: 'Nombre del programa',
+                ),
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: _codigo,
+                      decoration: const InputDecoration(labelText: 'Código'),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: TextField(
+                      controller: _version,
+                      decoration: const InputDecoration(labelText: 'Versión'),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _elaborado,
+                decoration: const InputDecoration(labelText: 'Elaborado por'),
+              ),
+              const SizedBox(height: 20),
+              FilledButton.icon(
+                onPressed: !valido
+                    ? null
+                    : () => Navigator.pop(
+                        context,
+                        _DatosPrograma(
+                          _cliente.text,
+                          _nombre.text,
+                          _codigo.text,
+                          _version.text,
+                          _elaborado.text,
+                          _inicio,
+                          _fin,
+                        ),
+                      ),
+                icon: const Icon(Icons.check_rounded),
+                label: const Text('Guardar'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Doble confirmación: se escribe el nombre del cliente para habilitar.
+class _ConfirmarEliminar extends StatefulWidget {
+  final Programa programa;
+  const _ConfirmarEliminar({required this.programa});
+
+  @override
+  State<_ConfirmarEliminar> createState() => _ConfirmarEliminarState();
+}
+
+class _ConfirmarEliminarState extends State<_ConfirmarEliminar> {
+  final _texto = TextEditingController();
+
+  @override
+  void dispose() {
+    _texto.dispose();
+    super.dispose();
+  }
+
+  bool get _coincide =>
+      _texto.text.trim().toLowerCase() ==
+      widget.programa.clienteNombre.trim().toLowerCase();
+
+  @override
+  Widget build(BuildContext context) {
+    final p = widget.programa;
+    final rojo = EstadoCumplimiento.atrasado.color;
+    return AlertDialog(
+      icon: Icon(Icons.delete_forever_rounded, color: rojo, size: 36),
+      title: const Text('¿Eliminar este programa?'),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              '${p.clienteNombre} · ${p.periodo}\n'
+              '${p.tareas.length} actividades y ${p.totalCumplimientos} cumplimientos registrados.',
+              style: const TextStyle(fontWeight: FontWeight.w600),
+            ),
+            const SizedBox(height: 10),
+            const Text(
+              'Dejará de verse en la app para todos. Los datos no se borran de la base: '
+              'quedan guardados y se pueden recuperar si fue un error.',
+              style: TextStyle(color: tintaSuave),
+            ),
+            const SizedBox(height: 14),
+            Text(
+              'Para confirmar, escribe el nombre del cliente:',
+              style: TextStyle(
+                fontSize: 13,
+                color: tinta.withValues(alpha: 0.8),
+              ),
+            ),
+            const SizedBox(height: 6),
+            TextField(
+              controller: _texto,
+              autofocus: true,
+              decoration: InputDecoration(
+                hintText: p.clienteNombre,
+                isDense: true,
+              ),
+              onChanged: (_) => setState(() {}),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context, false),
+          child: const Text('Cancelar'),
+        ),
+        FilledButton(
+          style: FilledButton.styleFrom(backgroundColor: rojo),
+          onPressed: _coincide ? () => Navigator.pop(context, true) : null,
+          child: const Text('Eliminar'),
+        ),
+      ],
+    );
+  }
+}
+
+
+// ---------------------------------------------------------------- Historial
+
+class _HistorialSheet extends StatefulWidget {
+  final ProgramasRepository repo;
+  final String programaId;
+  const _HistorialSheet({required this.repo, required this.programaId});
+
+  @override
+  State<_HistorialSheet> createState() => _HistorialSheetState();
+}
+
+class _HistorialSheetState extends State<_HistorialSheet> {
+  late Future<List<CambioPrograma>> _futuro = widget.repo.historial(
+    widget.programaId,
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final alto = MediaQuery.of(context).size.height;
+    return ConstrainedBox(
+      constraints: BoxConstraints(maxHeight: alto * 0.85),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Padding(
+            padding: EdgeInsets.fromLTRB(20, 0, 20, 8),
+            child: Text(
+              'Historial de cambios',
+              style: TextStyle(
+                fontSize: 19,
+                fontWeight: FontWeight.w800,
+                color: tinta,
+              ),
+            ),
+          ),
+          Flexible(
+            child: FutureBuilder<List<CambioPrograma>>(
+              future: _futuro,
+              builder: (context, snap) {
+                if (snap.connectionState != ConnectionState.done) {
+                  return const Padding(
+                    padding: EdgeInsets.all(32),
+                    child: Center(child: CircularProgressIndicator()),
+                  );
+                }
+                if (snap.hasError) {
+                  return Padding(
+                    padding: const EdgeInsets.all(20),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(mensajeError(snap.error!)),
+                        const SizedBox(height: 8),
+                        OutlinedButton(
+                          onPressed: () => setState(() {
+                            _futuro = widget.repo.historial(widget.programaId);
+                          }),
+                          child: const Text('Reintentar'),
+                        ),
+                      ],
+                    ),
+                  );
+                }
+                final lista = snap.data ?? const [];
+                if (lista.isEmpty) {
+                  return const Padding(
+                    padding: EdgeInsets.all(20),
+                    child: Text(
+                      'Todavía no hay cambios registrados.',
+                      style: TextStyle(color: tintaSuave),
+                    ),
+                  );
+                }
+                return ListView.separated(
+                  shrinkWrap: true,
+                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+                  itemCount: lista.length,
+                  separatorBuilder: (_, _) => const Divider(height: 1),
+                  itemBuilder: (_, i) {
+                    final c = lista[i];
+                    return Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 10),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(c.descripcion),
+                          const SizedBox(height: 2),
+                          Text(
+                            '${c.usuarioNombre ?? 'Usuario'} · ${fechaHora(c.fecha)}',
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: tintaTenue,
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

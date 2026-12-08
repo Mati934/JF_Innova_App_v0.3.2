@@ -5,6 +5,13 @@
 > Desde esa fecha se mantiene con la skill `documentar-app`.
 > Formato: `## AAAA-MM-DD` + líneas `- [Módulo] qué cambió para el usuario`.
 
+## 2026-12-07
+
+- [Programa de trabajo] El módulo Cronograma se llama ahora **Programa de trabajo**. Cada programa tiene un período libre (por defecto hoy → un año, editable después con "Modificar programa", máximo 24 meses) en vez de un año calendario. Cada actividad tiene un tipo (charla, capacitación, inspección, protocolo, chequeo, medida, otro) y un lugar donde se registra (Registro de Actividad, Registro de Visita, Inspección Extintores, Checklist Vehículos, AST o evidencia), propuestos solos. "Realizar" para todos y "Modificar" para admin. Charlas y capacitaciones abren el Registro de Actividad con tipo y tema puestos y quedan vinculadas al registro al finalizarlo. Las actividades de meses pasados se muestran "Atrasada" y se pueden hacer igual. El Excel acepta el formato matriz (PGR) y uno de una fila por actividad con fecha, columnas opcionales TIPO y REGISTRO EN APP y período en el encabezado, con avisos de revisión. Nueva plantilla Excel para clientes. Migración v1 reescrita y aplicada en Supabase el 2026-12-07. Sin publicar.
+- [Programa de trabajo] Ajustes tras la revisión con Mati: el período propuesto son 12 meses completos desde el mes actual; una inspección sin módulo propio se cierra marcando "Se realizó" y adjuntando foto o archivo; nuevo "Historial de cambios" en Info (qué se modificó, quién y cuándo); solo el admin de una empresa con el módulo (o el superadmin) administra programas.
+- [Cronograma] El módulo deja de ser prototipo: programas de trabajo guardados en Supabase (crear por cliente y año, cargar el Excel PGR real eligiendo el archivo, editar actividades y elegir si se cumplen con un módulo o con evidencia, registrar evidencia con foto/archivo y comentario, anular registros, eliminar programas con confirmación y borrado lógico). Pestaña Info con todos los datos del programa. Requiere aplicar `supabase_migration_cronograma_programas_v1.sql`. Sin publicar.
+- [Cronograma] Nuevo plan en `docs/planificacion/02_en_progreso/cronograma/` (Excel PGR del tío, metas mensuales, cierre por archivo o módulo). Prototipo de pantallas en memoria (parte vacío; crear programa, cargar Excel simulado, registrar evidencia con foto y comentario); la tarjeta Cronograma abre el prototipo (no publicar así).
+
 ## 2026-12-05
 
 - [App] Versión 0.7.10+66 subida a Firebase App Distribution (testeo-yashin, lanzamiento).

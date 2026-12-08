@@ -1,45 +1,123 @@
-# Cronograma
+# Programa de trabajo (ex Cronograma)
 
-> **Para qué es:** Ficha del módulo Cronograma: qué hace hoy, reglas de negocio, tablas, pantallas y pendientes.
+> **Para qué es:** Ficha del módulo Programa de trabajo: qué hace hoy, reglas de negocio, tablas, pantallas y pendientes.
 
-> Claves: `CRONOGRAMA_EMPRESAS` (operativo), `CRONOGRAMA_PLANTILLAS` (admin)
-> Estado: implementación parcial · Solo online · Última revisión: 2026-10-22
-> Empresas con el módulo (2026-10-22): Servimaf.
-> Plan: [PLAN_CRONOGRAMA_EMPRESAS_MVP.md](../planificacion/02_en_progreso/PLAN_CRONOGRAMA_EMPRESAS_MVP.md).
+> Claves: `CRONOGRAMA_EMPRESAS` (programas de trabajo; tarjeta "Programa de trabajo"), `CRONOGRAMA_PLANTILLAS` (admin del sistema viejo)
+> Estado: **en desarrollo, sin publicar** (2026-12-07; migración aplicada, falta probarlo y que lo aprueben) · Última revisión: 2026-12-07
+> Empresas con el módulo (2026-12-07, `empresa_modulos.habilitado`): solo **Servimaf**. Aquachile, Hidroser, JF Innova, Laboratorio CIBA, M&S y Vaxxinnova tienen la fila pero deshabilitada. Decisión: lo usará JF Innova (falta habilitarlo).
+> Plan: carpeta [cronograma/](../planificacion/02_en_progreso/cronograma/README.md) (`PLAN.md`, 2026-12-07).
 
 ## Qué hace
 
-Gestiona **tareas programadas por empresa cliente** (inspecciones, chequeos,
-capacitaciones) que se generan según una frecuencia, se toman por un responsable
-y se completan con trazabilidad.
+Programas de trabajo (el PGR, Programa de Gestión de Riesgos, u otro formato) **de un cliente** (ej. "Empresa Benji"),
+que ve y ejecuta la empresa del sistema que tiene el módulo (JF Innova). Cada programa cubre un **período libre**
+(por defecto hoy → un año) y tiene actividades con **X veces por mes**; el % de cumplimiento se ve por cliente y
+por mes. Cada actividad tiene un **tipo** (charla, capacitación, inspección…) y un **lugar donde se registra**
+(un módulo de la app o una evidencia). Las actividades se cargan desde el Excel del cliente o a mano.
 
 ## Reglas de negocio
 
-- Empresas cliente propias del módulo (`cronograma_clientes_empresas`),
-  independientes de `empresas`.
-- Plantillas con tareas tipo; al **asignar** una plantilla activa a una empresa
-  cliente se generan los planes según frecuencia.
-- Tareas asignables a usuarios o grupos; "Completar tarea" deja historial y evidencias.
-- Una tarea puede vincularse a una inspección (`cronograma_tarea_inspecciones`) y
-  a tickets (`tickets.cronograma_tarea_id`).
+- **Solo con internet** (como Tickets). Sin conexión muestra un bloqueo con "Reintentar".
+- **Quién hace qué**: los admin del módulo (`cronograma_es_admin()`: admin de una empresa con el módulo habilitado,
+  o superadmin; en la app `UserSession.esAdmin`) crean, modifican, cargan el Excel y eliminan. El admin de otra
+  empresa sin el módulo (ej. Aquachile) no ve ni edita programas; cualquiera que vea el programa **realiza** actividades. Un registro lo anula su autor o un admin; un
+  no admin solo puede anular a su nombre y con motivo (trigger `cronograma_cumplimiento_solo_anular`), y solo
+  registra en actividades del programa, en meses del período y con fecha de hoy.
+- **Visibilidad** (`visibilidad`): `TODAS` = todas las empresas con `CRONOGRAMA_EMPRESAS` habilitado;
+  `RESTRINGIDA` = solo empresas o personas en `cronograma_accesos` (la pantalla para elegirlas está pendiente).
+- **Cliente**: texto libre; si coincide con una empresa del sistema se vincula (`cliente_empresa_id`). No se
+  permite otro programa del mismo cliente con período que se cruce.
+- **Período**: `fecha_inicio`–`fecha_fin`. Propuesta automática: 12 meses completos desde el primer día del mes
+  actual (ej. 1 dic 2026 – 30 nov 2027; decisión de Mati, 2026-12-07). Editable al crear y después ("Modificar programa"). Máximo 24 meses (check
+  `cronogramas_periodo_chk`). Si el período nuevo deja metas o registros fuera, la app avisa antes de guardar
+  (no se borran: quedan guardados y vuelven a verse si el período se amplía).
+- **Tipo de actividad** (`tipo_actividad`): Charla, Capacitación, Inspección, Protocolo, Chequeo, Medida, Otro.
+  Se propone solo según el nombre ("Charla…", "Inspección…") y se puede cambiar.
+- **Dónde se registra** (`tipo_cierre` + `modulo_key`): Registro de Actividad (`ACTIVIDADES_FORMATIVAS`),
+  Registro de Visita (`VISITA_R003`), Inspección Extintores (`VISITA_R004`), Checklist Vehículos
+  (`VISITA_ACTIVIDADES_VEHICULOS`), AST (`AST`) o **Evidencia** (cierre genérico). Se propone según el tipo:
+  charla/capacitación → Registro de Actividad; inspección → el módulo que calce por nombre (extintores,
+  vehículos) o, si no hay módulo, **Evidencia con check** (decisión de Mati, 2026-12-07; Registro de Visita se
+  puede elegir a mano); lo demás → Evidencia. Al crear o modificar solo se ofrecen los módulos
+  habilitados para la empresa (`empresa_modulos` local, igual que Inicio).
+- **Realizar**:
+  - Registro de Actividad: abre el formulario con el **tipo y el tema ya puestos**; al finalizarlo la actividad
+    queda cumplida y **vinculada al registro** (`registro_id`, un registro no puede cumplir dos veces). Si el
+    vínculo falla se ofrece "Reintentar".
+  - Otros módulos: abre el módulo y al volver pregunta si quedó registrada (declarado, sin vínculo).
+  - Evidencia: foto/archivo y/o comentario (al menos uno); el texto de ayuda cambia según el tipo (lista de
+    asistencia, checklist, foto de la medida…). En una **inspección** se exige marcar "Se realizó: <actividad>" y
+    adjuntar foto o archivo (el comentario queda opcional). Una actividad de módulo también se puede cerrar con evidencia.
+  - Si el módulo de destino no está habilitado para la empresa, se cierra con evidencia y se explica por qué.
+  - Un borrador del Registro de Actividad finalizado después desde Inicio **no** queda vinculado (pendiente).
+- **Excel** (detalle en [PLAN.md](../planificacion/02_en_progreso/cronograma/PLAN.md)): se aceptan dos formatos.
+  - **Matriz** (PGR): una fila por actividad y columnas ENE…DIC con P/R. Cada mes se ubica en su primera
+    aparición dentro del período (avisa si un mes queda sin lugar).
+  - **Filas**: una fila por actividad con FECHA PROGRAMADA (o MES); la fecha queda en la actividad.
+  - Columnas opcionales **TIPO** y **REGISTRO EN APP**; si faltan o están en blanco, la app propone. Encabezado
+    opcional FECHA INICIO / FECHA TÉRMINO para el período (switch "Usar el período del Excel").
+  - Encabezados por sinónimos (TEMA = actividad, DIRIGIDO A = expuestos; línea, modalidad, duración, peligro y
+    riesgo van a "Detalle").
+  - Avisos (se muestran y se guardan en `cronograma_importaciones.avisos`): fechas fuera del período, MES que no
+    calza con la fecha, TIPO o REGISTRO EN APP desconocidos, módulo no habilitado, varias acciones en una fila,
+    meses con muchas actividades. Filas sin nombre se omiten; valores 0–31 se ajustan.
+  - Opcional: cargar lo "Realizado" como registros `IMPORTADO` (con su fecha si la hay). Reemplazar el Excel
+    elimina (lógico) las actividades anteriores solo después de guardar las nuevas.
+  - Plantilla para clientes: `docs/planificacion/02_en_progreso/cronograma/excel/PLANTILLA_PROGRAMA_TRABAJO.xlsx`.
+- **Cumplimiento**: realizado ÷ planificado hasta el mes en curso, con tope por mes (registrar de más no
+  compensa otro mes). Programa por comenzar: nada vence; terminado: vencen todos sus meses. Umbrales
+  provisorios: al día ≥ 90%, en riesgo ≥ 70%, atrasado bajo eso.
+- **Atrasada**: una actividad de un mes pasado sin hacer se muestra "Atrasada" y se puede realizar igual (cómo
+  cuenta en el % es pregunta para el tío).
+- **Borrado siempre lógico**: programas y actividades con `eliminado = true`; registros con `estado = 'ANULADO'`
+  y motivo. Eliminar un programa pide escribir el nombre del cliente.
+- **Quién modificó**: `updated_by` (trigger con `auth.uid()`) en programas y actividades; Info muestra "Modificado por".
+- **Historial de cambios** (Info → "Historial de cambios", lo ven todos los que ven el programa): lo escriben
+  triggers en `cronograma_cambios`. Anota programa creado/modificado (campo, antes y después)/eliminado,
+  actividad agregada a mano/modificada/eliminada, cambio de veces de un mes y cada carga de Excel. Lo que trae el
+  Excel no se anota fila por fila (queda la carga).
 
 ## Datos
 
-Tablas `cronograma_*` (ver [esquema](../base-de-datos/esquema-por-modulo.md#cronograma-solo-online)).
-Casi sin datos al 2026-10-22.
+Supabase, sin espejo local: `cronogramas`, `cronograma_tareas`, `cronograma_tarea_metas` (por año y mes),
+`cronograma_cumplimientos`, `cronograma_importaciones`, `cronograma_accesos`, `cronograma_cambios` (ver
+[esquema](../base-de-datos/esquema-por-modulo.md#cronograma-solo-online)). Script:
+`supabase_migration_cronograma_programas_v1.sql` (**aplicado el 2026-12-07** por Mati en el SQL Editor;
+verificado: 7 tablas con RLS, 15 políticas, 8 triggers). Evidencias en el bucket `evidencias`, carpeta `cronograma/<programa>/<actividad>/`.
+
+Las tablas del sistema anterior (`cronograma_clientes_empresas`, plantillas, planes…) siguen en la base sin uso.
 
 ## Pantallas
 
-`CronogramaEmpresasScreen` (operativo), `CronogramaTemplatesAdminScreen`
-(pestañas tipos / plantillas / asignaciones), `CronogramaAdminScreen`.
+1. **Programas de trabajo** (lista): resumen, avisos (días que quedan del mes, clientes con atrasos), búsqueda,
+   filtro por estado, vista (vigentes y por comenzar / terminados / todos) y tarjeta por programa con su período
+   y %. Admin: "Nuevo programa" (cliente + período propuesto).
+2. **Detalle**: pestañas **Mes** (pendientes, cumplidas y atrasadas), **Período** (como el Excel, todos los meses
+   del período) e **Info** (cliente, período, actividades por tipo, documento, carga de Excel, quién modificó y
+   "Modificar programa" e "Historial de cambios").
+3. **Ficha de actividad** (hoja inferior): mes, estado con círculos por vez planificada, registros con miniatura,
+   botón **"Realizar en <módulo>"** o "Realizar: subir evidencia" y, para admin, **"Modificar"**.
+4. **Registrar evidencia**: cámara (no en web), galería o archivo + comentario.
+5. **Actividad** (crear/modificar, admin): nombre, tipo, dónde se registra (tarjetas), veces por mes (atajos
+   "Todos los meses", "Cada 3", "Cada 6") y **Más opciones** (N°, fecha programada, responsable, dirigido a,
+   evidencia esperada, detalle).
+6. **Cargar Excel** (admin): elegir el `.xlsx`, la hoja, revisar (tipo, destino y meses de cada fila, avisos) y cargar.
 
 ## Archivos principales
 
-- `lib/features/cronograma/data/repositories/cronograma_operativo_repository.dart`
-- `lib/features/cronograma/data/repositories/cronograma_templates_repository.dart`
+- `lib/features/cronograma/programas/data/programas_repository.dart` (Supabase)
+- `lib/features/cronograma/programas/data/lector_pgr.dart` y `lector_xlsx.dart` (lectura del Excel)
+- `lib/features/cronograma/programas/domain/programa.dart` (período, tipos, destinos y cumplimiento)
+- `lib/features/cronograma/programas/presentation/screens/`
 
 ## Pendientes
 
-- El plan dice "sin implementar", pero hay código y tablas: **pendiente de
-  confirmar** qué parte del MVP está terminada.
-- Vínculo con tickets (manual/automático) por decidir con Jorge (según plan).
+- **No publicar** hasta que Mati lo indique (aprobación de superiores). Mati pidió habilitar `CRONOGRAMA_EMPRESAS`
+  para JF Innova (2026-12-07), pero en la versión publicada (0.7.10) esa tarjeta abre la pantalla vieja: queda en
+  espera de su confirmación. Checklist Vehículos: todavía no.
+- Reunión con el tío 2026-12-08: [PREGUNTAS_REUNION.md](../planificacion/02_en_progreso/cronograma/PREGUNTAS_REUNION.md);
+  mensaje con las columnas nuevas del Excel: [MENSAJE_TIO_COLUMNAS_EXCEL.md](../planificacion/02_en_progreso/cronograma/MENSAJE_TIO_COLUMNAS_EXCEL.md).
+- Vincular un registro ya hecho (borrador finalizado desde Inicio, otros módulos); pantalla para `RESTRINGIDA`; asignar columnas a mano si el Excel trae
+  encabezados desconocidos; tarjeta del dashboard ([DASHBOARD.md](../planificacion/02_en_progreso/cronograma/DASHBOARD.md)).
+- Código viejo sin uso: `CronogramaEmpresasScreen`, repositorios `cronograma_operativo_repository.dart` y
+  `cronograma_templates_repository.dart`.

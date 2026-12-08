@@ -1,4 +1,8 @@
-# Plan Módulo Cronograma de Trabajo por Empresa
+# Plan Módulo Cronograma de Trabajo por Empresa (HISTÓRICO)
+
+> ⚠️ **Reemplazado el 2026-12-07 por [PLAN.md](PLAN.md).** Se conserva como referencia: es anterior a las
+> reuniones del 24-08 y 24-09-2026, que simplificaron el alcance (matriz anual, solo mensual, X veces al mes).
+> Lo que aquí contradiga a PLAN.md no vale.
 
 > **Para qué es:** Plan del módulo Cronograma de trabajo por empresa.
 

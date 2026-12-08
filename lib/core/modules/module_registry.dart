@@ -21,7 +21,7 @@ import '../../features/merieux/presentation/screens/merieux_extintores_module_sc
 import '../../features/email/presentation/screens/email_setup_screen.dart';
 import '../../features/email/presentation/screens/email_outbox_screen.dart';
 import '../../features/email/presentation/screens/email_admin_screen.dart';
-import '../../features/cronograma/presentation/screens/cronograma_empresas_screen.dart';
+import '../../features/cronograma/programas/presentation/screens/programas_screen.dart';
 import '../../features/cronograma/presentation/screens/cronograma_templates_admin_screen.dart';
 import '../../features/formative_activities/presentation/screens/formative_activity_module_screen.dart';
 
@@ -235,11 +235,13 @@ class ModuleRegistry {
     ),
     ModuleDefinition(
       moduleKey: 'CRONOGRAMA_EMPRESAS',
-      title: 'Cronograma',
-      subtitle: 'Tareas programadas por empresa',
+      title: 'Programa de trabajo',
+      subtitle: 'Actividades por cliente',
       icon: Icons.calendar_month_outlined,
       color: Colors.teal.shade700,
-      screenBuilder: (_) => const CronogramaEmpresasScreen(),
+      // Programas de trabajo (PGR) en Supabase, desde 2026-12-07. La pantalla
+      // anterior (CronogramaEmpresasScreen) quedó sin uso.
+      screenBuilder: (_) => const ProgramasScreen(),
     ),
     ModuleDefinition(
       moduleKey: 'CRONOGRAMA_PLANTILLAS',

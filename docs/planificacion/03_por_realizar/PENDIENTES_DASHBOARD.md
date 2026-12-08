@@ -17,6 +17,7 @@
 | 2 | [Filtro de criticidad con un nivel que no existe](#2-filtro-de-criticidad-con-un-nivel-que-no-existe) | Revisión 2026-11-08 | Listo para hacer |
 | 3 | [Informes semanal y mensual (reunión 29-10)](#3-informes-semanal-y-mensual-reunión-29-10) | [Reunión 29-10-2026](../../1.%20Cosas/REUNIONES/REUNION-29-10-2026.md) | En lista |
 | 4 | [Compresores (si se implementa la propuesta)](#4-compresores-si-se-implementa-la-propuesta) | [PROPUESTA_COMPRESORES.md](PROPUESTA_COMPRESORES.md) | Depende de la propuesta |
+| 6 | [Cronograma: tarjeta, vistas y carga de Excel](#6-cronograma-2026-12-07) | [cronograma/DASHBOARD.md](../02_en_progreso/cronograma/DASHBOARD.md) | Depende de las fases 1-3 |
 
 ---
 
@@ -79,3 +80,11 @@ No se copian aquí para no duplicar: al empezar ese trabajo, pasarlos a `dashboa
   cuántos marcó el auditor con `marcado_rojo`), tiempo de inmersión, buzo de emergencia, % de evidencia,
   inspecciones de buceo sin registro y uso del aviso (`origen`). Leer como admin (RLS `admin_select`).
 - **Estado:** [ ] pendiente; requiere ejecutar la migración y que haya datos.
+
+## 6. Cronograma (2026-12-07)
+
+- **Por qué:** el cumplimiento de los programas de trabajo se ve en la app y, más completo, en el dashboard; el admin
+  también carga el Excel desde el dashboard.
+- **Qué y dónde:** todo en [cronograma/DASHBOARD.md](../02_en_progreso/cronograma/DASHBOARD.md), con su tabla de
+  seguimiento.
+- **Estado:** [ ] pendiente; requiere las tablas nuevas y datos reales.

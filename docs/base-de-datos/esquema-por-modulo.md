@@ -2,7 +2,7 @@
 
 > **Para qué es:** Qué tablas usa cada módulo, en SQLite y en Supabase, qué guarda cada una y su tamaño aproximado.
 
-> Última revisión: 2026-11-29. Filas = conteo aproximado en Supabase al 2026-10-22.
+> Última revisión: 2026-12-07. Filas = conteo aproximado en Supabase al 2026-10-22.
 > Local = tabla espejo en SQLite (normalmente `<tabla>_pendientes`).
 
 ## Numeración de informes (todos los módulos)
@@ -148,6 +148,21 @@ Desde 2026-11-24 (app v67 local). Tabla de Supabase creada por `supabase_migrati
 
 ## Cronograma (solo online)
 
+**Programas de trabajo (desde 2026-12-07, script `supabase_migration_cronograma_programas_v1.sql`, aplicado el 2026-12-07):**
+
+| Tabla | Contenido |
+|---|---|
+| `cronogramas` | Programa de un cliente y período: `cliente_nombre`, `cliente_empresa_id` (opcional), `fecha_inicio`, `fecha_fin` (check `cronogramas_periodo_chk`: fin > inicio y menos de 24 meses), `nombre`, `codigo`, `version`, `fecha_documento`, `elaborado_por`, `origen` (`MANUAL`/`EXCEL`), `visibilidad` (`TODAS`/`RESTRINGIDA`), borrado lógico (`eliminado`, `eliminado_at`, `eliminado_por`), `updated_by` (trigger, `auth.uid()`). |
+| `cronograma_tareas` | Actividades: `numero`, `nombre`, `tipo_actividad` (`CHARLA`/`CAPACITACION`/`INSPECCION`/`PROTOCOLO`/`CHEQUEO`/`MEDIDA`/`OTRO`), `responsable_texto`, `expuestos`, `evidencia_esperada`, `fecha_programada`, `detalle`, `tipo_cierre` (`EVIDENCIA`/`MODULO`), `modulo_key` (obligatorio si `MODULO`), `orden`, `origen`, `importacion_id`, borrado lógico, `updated_by`. |
+| `cronograma_tarea_metas` | Veces planificadas (0–31) por actividad, año y mes (PK `tarea_id, anio, mes`). |
+| `cronograma_cumplimientos` | Cada vez realizada: `anio`, `mes`, `tipo` (`EVIDENCIA`/`MODULO`/`IMPORTADO`), `comentario`, archivo (`archivo_path`, `archivo_url`, `archivo_nombre`, `archivo_mime`), `modulo_key`, `registro_id` (registro del módulo; único entre los válidos), `estado` (`VALIDO`/`ANULADO`) con motivo y quién anuló, `realizado_at`. Un no admin solo puede pasar `VALIDO`→`ANULADO` (trigger `trg_cronograma_cumpl_solo_anular`). |
+| `cronograma_importaciones` | Cada carga de Excel que terminó bien (se inserta al final): archivo, hoja, filas cargadas y omitidas, avisos, si incluyó lo realizado, `reemplazo` (si reemplazó las actividades anteriores). |
+| `cronograma_accesos` | Empresas o personas que ven un programa `RESTRINGIDA`. |
+| `cronograma_cambios` | Historial escrito solo por triggers: `accion` (`PROGRAMA_CREADO`/`PROGRAMA_MODIFICADO`/`PROGRAMA_ELIMINADO`/`ACTIVIDAD_AGREGADA`/`ACTIVIDAD_MODIFICADA`/`ACTIVIDAD_ELIMINADA`/`META_CAMBIADA`/`EXCEL_CARGADO`), `detalle` (jsonb: campos con antes y después), `tarea_id`, `usuario_id`, `created_at`. |
+
+RLS: el admin del módulo (`cronograma_es_admin()`: admin de una empresa con `CRONOGRAMA_EMPRESAS` habilitado o superadmin; no basta `is_admin_user()`) crea y edita; quien ve el programa registra cumplimientos a su nombre, en actividades del programa y meses del período; sin DELETE. Ficha: [cronograma](../modulos/cronograma.md).
+
+**Sistema anterior (sin uso desde 2026-12-07):**
 `cronograma_clientes_empresas` (empresas cliente, independiente de `empresas`),
 `cronograma_tipos_tarea`, `cronograma_plantillas`, `cronograma_plantilla_tareas`,
 `cronograma_plantilla_asignaciones`, `cronograma_planes`, `cronograma_plan_tareas`,

@@ -48,3 +48,10 @@ app.*.map.json
 service_role_api_key
 # Muestras reales de clientes (PDF, Excel, fotos): pueden traer datos personales, no se suben
 docs/muestras/
+
+# Archivos originales de clientes (programas de trabajo): no van al repo (es público).
+# Solo se versionan la plantilla y las notas.
+docs/planificacion/02_en_progreso/cronograma/excel/*
+!docs/planificacion/02_en_progreso/cronograma/excel/LEEME.md
+!docs/planificacion/02_en_progreso/cronograma/excel/ANALISIS_EXCEL.md
+!docs/planificacion/02_en_progreso/cronograma/excel/PLANTILLA_PROGRAMA_TRABAJO.xlsx

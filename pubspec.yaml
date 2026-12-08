@@ -65,6 +65,9 @@ dependencies:
   provider: any
   http: ^1.2.0
   flutter_email_sender: ^8.0.0
+  file_picker: ^11.0.3
+  archive: ^4.0.9
+  xml: ^6.6.1
 dev_dependencies:
   flutter_test:
     sdk: flutter

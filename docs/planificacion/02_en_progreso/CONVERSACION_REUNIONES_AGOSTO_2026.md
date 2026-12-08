@@ -317,7 +317,7 @@ que ejecuta cada tarea.
 
 ### Documento relacionado
 
-- [PLAN_CRONOGRAMA_EMPRESAS_MVP.md](PLAN_CRONOGRAMA_EMPRESAS_MVP.md)
+- [cronograma/PLAN.md](cronograma/PLAN.md) (vigente desde 2026-12-07; carpeta [cronograma/](cronograma/README.md))
 
 ### Punto pendiente principal
 

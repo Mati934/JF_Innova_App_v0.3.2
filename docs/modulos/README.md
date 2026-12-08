@@ -2,7 +2,7 @@
 
 > **Para qué es:** Lista de todos los módulos de la app con su clave, estado y enlace a su ficha.
 
-> Última revisión: 2026-11-24. Fuente de la lista: `lib/core/modules/module_registry.dart`,
+> Última revisión: 2026-12-07. Fuente de la lista: `lib/core/modules/module_registry.dart`,
 > `lib/features/*` y `checklist_navigation_nodes` en Supabase.
 
 Cada ficha tiene: qué hace, quién lo usa, reglas de negocio, tablas, pantallas,
@@ -30,7 +30,7 @@ archivos principales y pendientes. **Antes de trabajar en un módulo, leer su fi
 | [Historial](historial.md) | `HISTORY` | En producción |
 | [Administración](administracion.md) | `ADMIN` | En producción (solo admin) |
 | [Correo](correo.md) | `EMAIL_OUTBOX`, `EMAIL_ADMIN`, `EMAIL_TEST` | Etapa inicial |
-| [Cronograma](cronograma.md) | `CRONOGRAMA_EMPRESAS`, `CRONOGRAMA_PLANTILLAS` | Implementación parcial |
+| [Programa de trabajo (ex Cronograma)](cronograma.md) | `CRONOGRAMA_EMPRESAS`, `CRONOGRAMA_PLANTILLAS` | En desarrollo, sin publicar (programas de trabajo, 2026-12-07) |
 | [Rendiciones](rendiciones.md) | `RENDICIONES` | Solo tarjeta (sin implementar) |
 
 ## Funcionalidades transversales
