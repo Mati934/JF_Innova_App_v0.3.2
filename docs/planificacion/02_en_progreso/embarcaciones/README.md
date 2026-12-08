@@ -3,8 +3,9 @@
 > **Para qué es:** Carpeta única con todo lo del trabajo nuevo de embarcaciones: lo pedido, lo que existe hoy,
 > la propuesta de cómo armarlo, las preguntas abiertas y las pautas (listas de chequeo) que manden.
 
-Estado (2026-12-08): **pre zarpe y pantalla nueva de configuración hechos en código** (migración aplicada 2026-12-08). **Pautas Seguridad y Habitabilidad**: analizadas, falta el OK del tío
-en pesos y resultado. Se deja de lado por ahora el Programa de trabajo ([carpeta cronograma](../cronograma/README.md)).
+Estado (2026-12-08): **todo hecho en código y en Supabase**: pre zarpe, pantalla nueva de configuración y pautas
+Seguridad y Habitabilidad (58 preguntas cargadas, criticidad `Importante` en el enum). Falta aplicar la migración del
+historial en línea y los ajustes del dashboard (abajo). Se deja de lado por ahora el Programa de trabajo ([carpeta cronograma](../cronograma/README.md)).
 
 ## Qué se va a hacer (Mati, 2026-12-08)
 
@@ -41,13 +42,15 @@ en pesos y resultado. Se deja de lado por ahora el Programa de trabajo ([carpeta
 | 2026-12-08 | Pre zarpe = tercer tipo de informe (buceo y embarcación), sin centro, "Servicio Habilitado". | Mati |
 | 2026-12-08 | Pre zarpe en columna propia `es_pre_zarpe` (no `numero_seguimiento = 2`: Historial y dashboard leen > 0 como consecutiva). | Claude, aprobado por Mati ([decisión](../../../decisiones/pre-zarpe-columna-propia.md)) |
 | 2026-12-08 | Criticidad fija, visible al marcar No cumple; pesos los definimos nosotros (propuesta 1-2-3-4). | Mati |
+| 2026-12-08 | Pesos 1-2-3-4, "Importante" se trata como Moderado (no bloquea), umbral 80 % en las dos pautas, Importante ↔ Alto en tickets, todo No aplica no se puede finalizar. | Claude, aprobado por Mati ("si funciona, está todo aprobado") |
+| 2026-12-08 | Duplicados y categorías del Excel se dejan tal cual ("nosotros solo damos la herramienta"); solo se corrige ortografía y "Adm" → "Administrativo". | Mati |
+| 2026-12-08 | Las pautas son formatos del mismo tipo `INSPECCION_EMBARCACION` (`formato_informe` = `SEGURIDAD` / `HABITABILIDAD`) y comparten la numeración de embarcación. | Claude, aprobado por Mati |
 
 ## Pendiente
 
-- OK del tío: pesos, "Importante", umbral ([PESOS_Y_RESULTADO §6](PESOS_Y_RESULTADO.md#6-preguntas-para-el-tío)) y
-  las dudas del Excel ([ANALISIS §Cosas a revisar](pautas/ANALISIS_CHEQUEO_AC.md#cosas-a-revisar-con-el-tío)).
-- Decidir si las pautas nuevas comparten numeración con la Original (ver [PROPUESTA §2](PROPUESTA.md)).
-- Historial en línea y dashboard: aún no muestran "Pre zarpe" (la RPC `historial_unificado` no trae `es_pre_zarpe`;
-  el dashboard filtra el área por el centro). El historial local sí.
+- Aplicar `supabase_migration_historial_pre_zarpe_v1.sql` (raíz del repo) en el SQL Editor: historial en línea con
+  chip PRE ZARPE y nombre de la pauta. La app ya lo lee y funciona igual sin él.
+- Dashboard (otro repo, anotado en [PENDIENTES_DASHBOARD §7](../../03_por_realizar/PENDIENTES_DASHBOARD.md)): pre zarpe, área por `area_id` sin centro, resultados
+  `CUMPLE CONFORME` / `CUMPLE CON OBSERVACIONES` / `NO CUMPLE` y criticidad `Importante` (orden y colores).
 - Datos viejos: `puerto_abierto` quedó en `false` en 872 de 905 inspecciones de buceo y 87 de 92 de embarcación por un
   error del guardado (corregido 2026-12-08). Decidir si se corrigen.

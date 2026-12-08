@@ -14,10 +14,11 @@
 | # | Pendiente | Origen | Estado |
 |---|---|---|---|
 | 1 | [Criticidad: usar la registrada y no la fija](#1-criticidad-usar-la-registrada-y-no-la-fija) | [CRITICIDAD_BACKLOG.md](CRITICIDAD_BACKLOG.md) | Por decidir |
-| 2 | [Filtro de criticidad con un nivel que no existe](#2-filtro-de-criticidad-con-un-nivel-que-no-existe) | Revisión 2026-11-08 | Listo para hacer |
+| 2 | [Filtro de criticidad con un nivel que no existe](#2-filtro-de-criticidad-con-un-nivel-que-no-existe) | Revisión 2026-11-08 | Ya no aplica (2026-12-08) |
 | 3 | [Informes semanal y mensual (reunión 29-10)](#3-informes-semanal-y-mensual-reunión-29-10) | [Reunión 29-10-2026](../../1.%20Cosas/REUNIONES/REUNION-29-10-2026.md) | En lista |
 | 4 | [Compresores (si se implementa la propuesta)](#4-compresores-si-se-implementa-la-propuesta) | [PROPUESTA_COMPRESORES.md](PROPUESTA_COMPRESORES.md) | Depende de la propuesta |
 | 6 | [Cronograma: tarjeta, vistas y carga de Excel](#6-cronograma-2026-12-07) | [cronograma/DASHBOARD.md](../02_en_progreso/cronograma/DASHBOARD.md) | Depende de las fases 1-3 |
+| 7 | [Pre zarpe y pautas de embarcación](#7-pre-zarpe-y-pautas-de-embarcación-2026-12-08) | [embarcaciones/README.md](../02_en_progreso/embarcaciones/README.md) | Listo para hacer |
 
 ---
 
@@ -56,7 +57,9 @@ Esto explica los "demasiados Intolerables".
 - **Dónde:** `src/modules/dashboard/components/NcDetallePanel.tsx:14`:
   `['Tolerable', 'Moderado', 'Importante', 'Intolerable']`.
 - "Importante" no existe en el enum `nivel_criticidad` de Supabase. Por eso el filtro nunca devuelve resultados.
-- [ ] Quitar "Importante". Si se mezclan módulos con la escala de tickets, mapear con la equivalencia del
+- **2026-12-08: ya no aplica.** "Importante" se agregó al enum `nivel_criticidad` para las pautas de embarcación
+  (ver §7); el filtro queda bien. Se deja el texto de abajo como historia.
+- [ ] ~~Quitar "Importante".~~ Si se mezclan módulos con la escala de tickets, mapear con la equivalencia del
       [glosario](../../glosario.md) (Tolerable↔Bajo, Moderado↔Medio, Intolerable↔Alto).
 
 ## 3. Informes semanal y mensual (reunión 29-10)
@@ -88,3 +91,23 @@ No se copian aquí para no duplicar: al empezar ese trabajo, pasarlos a `dashboa
 - **Qué y dónde:** todo en [cronograma/DASHBOARD.md](../02_en_progreso/cronograma/DASHBOARD.md), con su tabla de
   seguimiento.
 - **Estado:** [ ] pendiente; requiere las tablas nuevas y datos reales.
+
+## 7. Pre zarpe y pautas de embarcación (2026-12-08)
+
+- **Por qué:** la app agregó el informe **pre zarpe** (sin centro) y las pautas **Seguridad** y **Habitabilidad**
+  con resultado ponderado y criticidad `Importante`. Detalle: [embarcaciones](../02_en_progreso/embarcaciones/README.md),
+  [PESOS_Y_RESULTADO](../02_en_progreso/embarcaciones/PESOS_Y_RESULTADO.md).
+- **Datos nuevos en `actividades`:** `es_pre_zarpe` (bool), `area_id` (área cuando no hay centro), `formato_informe`
+  `SEGURIDAD` / `HABITABILIDAD`; `estado_faena` puede valer `CUMPLE CONFORME`, `CUMPLE CON OBSERVACIONES`, `NO CUMPLE`
+  (pautas) o `HABILITADA` (pre zarpe).
+- **Qué cambiar:**
+  - [ ] Pre zarpe: no contarlo como consecutiva (`numero_seguimiento` es 0) y mostrarlo aparte; el área sale de
+        `actividades.area_id` cuando `centro_id` es NULL (hoy se filtra el área por el centro).
+  - [ ] Resultados de pauta: etiqueta y color en paneles e informes; `esSuspendida` no debe tratar `NO CUMPLE` como
+        suspensión de buceo (las pautas son de embarcación).
+  - [ ] Criticidad `Importante`: orden y color. `src/services/dashboard.service.ts:981` ordena
+        `{ Intolerable: 0, Moderado: 1, Tolerable: 2 }` (Importante cae al final); faltan colores en
+        `src/context/themeTokens.ts`, `charts/chart.constants.ts`, `InspeccionDetallePanel.tsx` y
+        `DashboardView.design.tsx`. En tickets equivale a **Alto**.
+  - [ ] Separar por pauta (Original / Seguridad / Habitabilidad) donde se agrupa por tipo de inspección.
+- **Estado:** listo para hacer.

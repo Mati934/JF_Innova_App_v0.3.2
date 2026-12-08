@@ -1,6 +1,6 @@
 # Glosario y traductor de códigos
 
-> Última revisión: 2026-12-07. Traduce entre lo que ve el usuario, lo que dice el
+> Última revisión: 2026-12-08. Traduce entre lo que ve el usuario, lo que dice el
 > código y lo que guarda la base. Columna "Fuente de verdad" = dónde se valida
 > realmente el valor; si dos lugares no coinciden, manda esa.
 
@@ -96,12 +96,20 @@ Las etiquetas visibles salen de `lib/features/visits/domain/visit_checklist_labe
 | Motor configurable: Sí / No / No aplica | Cumple / No cumple / No aplica |
 
 Formato del informe de inspección (`actividades.formato_informe`, interno):
-`NULL`/`ESTANDAR` = Inspección; `SEAROV` = [Inspección Searov](modulos/inspeccion-searov.md).
+`NULL`/`ESTANDAR` = Inspección; `SEAROV` = [Inspección Searov](modulos/inspeccion-searov.md);
+`SEGURIDAD` / `HABITABILIDAD` = pautas ponderadas de embarcación (banco `INSPECCION_EMBARCACION_SEGURIDAD` /
+`_HABITABILIDAD`). Nombres visibles (`TipoInspeccion.opciones` en `lib/features/inspection/domain/tipos_inspeccion.dart`):
+"Inspección de buceo", "Embarcación · Original", "Embarcación · Seguridad", "Embarcación · Habitabilidad".
+Resultado de las pautas (`estado_faena`, `ResultadoPauta` en `resultado_pauta.dart`): `CUMPLE CONFORME` /
+`CUMPLE CON OBSERVACIONES` / `NO CUMPLE` (pesos 1-2-3-4, umbral 80 %; ver
+[PESOS_Y_RESULTADO](planificacion/02_en_progreso/embarcaciones/PESOS_Y_RESULTADO.md)).
 Potencialidad (`formulario_items.potencialidad`, solo Searov embarcación): `ALTA` / `MEDIA`;
 resultado `FAENA AUTORIZADA` / `AUTORIZADA CONDICIONAL` / `RECHAZADA` en `estado_faena`.
 
 Criticidad: inspecciones `Tolerable / Moderado / Intolerable` ↔ tickets
 `Bajo / Medio / Alto / Intolerable` ([decisión](decisiones/dos-escalas-criticidad.md)).
+`Importante` (enum `nivel_criticidad`, desde 2026-12-08): solo en las pautas de embarcación; peso 3, se trata
+como Moderado para el resultado (no bloquea) y equivale a Alto en tickets. Se guarda tal cual en `nc_hallazgos.criticidad`.
 
 ## Términos de negocio
 

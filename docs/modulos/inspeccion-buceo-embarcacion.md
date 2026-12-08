@@ -28,8 +28,8 @@ de informe oficial. Los "No cumple" alimentan el módulo de [Tickets](tickets.md
 - **Tipo de informe** (2026-12-08): Inicial, Consecutiva o **Pre zarpe** (solo formato estándar). Pre zarpe va
   **sin centro** (si se había elegido, se quita), guarda el área en `actividades.area_id` (el área y el cliente del PDF
   salen de ahí) y el servicio queda siempre habilitado: se guarda `estado_faena = HABILITADA` y se muestra
-  "Servicio Habilitado". En buceo no se puede forzar suspensión. El historial en línea y el dashboard todavía no lo
-  distinguen (pendiente).
+  "Servicio Habilitado". En buceo no se puede forzar suspensión. Historial local: chip PRE ZARPE; historial en
+  línea: igual cuando se aplique `supabase_migration_historial_pre_zarpe_v1.sql`. El dashboard aún no lo distingue.
 - **Buceo**: exige al menos **1 participante** en la cuadrilla para finalizar
   (confirmado 2026-10-22). Registra nivel de buceo (`Superficie, Basico,
   Intermedio, Avanzado`), profundidad máxima, compresores y supervisor.
@@ -38,6 +38,15 @@ de informe oficial. Los "No cumple" alimentan el módulo de [Tickets](tickets.md
   centro, permiso de buceo del centro, plan de contingencias, exámenes
   ocupacionales vigentes). Hay fotos obligatorias de buceo por "slot".
 - **NC** exige observación; se registra criticidad (`Tolerable / Moderado / Intolerable`).
+- **Pautas de embarcación Seguridad y Habitabilidad** (2026-12-08): tipos "Embarcación · Seguridad" y
+  "Embarcación · Habitabilidad" (`formato_informe` = `SEGURIDAD` / `HABITABILIDAD`, mismo `tipo_actividad`
+  `INSPECCION_EMBARCACION` y misma numeración). La criticidad de cada pregunta viene fija del Excel del cliente
+  (`Tolerable`, `Moderado`, `Importante`, `Intolerable`): se muestra con candado al marcar No cumple y no se edita.
+  Resultado ponderado (pesos 1-2-3-4, umbral 80 %): **Cumple conforme**, **Cumple con observaciones** (algún NC no
+  tolerable) o **No cumple** (algún Intolerable o menos de 80 %); se guarda en `estado_faena` y sale en el PDF como
+  "RESULTADO". Las No aplica no cuentan; si todo es No aplica no se puede finalizar. Sin verificaciones críticas
+  de Searov ni potencialidad. Detalle y ejemplos:
+  [PESOS_Y_RESULTADO](../planificacion/02_en_progreso/embarcaciones/PESOS_Y_RESULTADO.md).
 - **Número de informe**: lo asigna Supabase al pasar a `En Seguimiento`, con
   numeración propia por empresa y por tipo (buceo / embarcación) desde 2026-10-29;
   un número no se reutiliza ([decisión](../decisiones/numeracion-por-empresa.md)). Sin número no hay PDF:
@@ -61,7 +70,8 @@ de informe oficial. Los "No cumple" alimentan el módulo de [Tickets](tickets.md
 `actividades`, `verificaciones_buceo`, `verificaciones_embarcacion`,
 `actividad_participantes`, `inspeccion_respuestas`, `registro_fotografico`,
 `formulario_items` (tipos `INSPECCION_BUCEO`: 39 preguntas,
-`INSPECCION_EMBARCACION`: 54). Ver [esquema](../base-de-datos/esquema-por-modulo.md#inspección-de-buceo-y-embarcación-inspeccion).
+`INSPECCION_EMBARCACION`: 54, `INSPECCION_EMBARCACION_SEGURIDAD`: 34,
+`INSPECCION_EMBARCACION_HABITABILIDAD`: 24). Ver [esquema](../base-de-datos/esquema-por-modulo.md#inspección-de-buceo-y-embarcación-inspeccion).
 
 ## Pantallas
 
@@ -75,17 +85,17 @@ de informe oficial. Los "No cumple" alimentan el módulo de [Tickets](tickets.md
 
 - `lib/features/inspection/presentation/controllers/inspection_setup_controller.dart`
 - `lib/features/inspection/presentation/controllers/inspection_form_controller.dart`
-- `lib/features/inspection/services/pdf_generator_service.dart` (PDF v0.2.2)
+- `lib/features/inspection/services/pdf_generator_service.dart` (PDF v0.2.3)
 - `lib/features/inspection/services/deferred_pdf_service.dart`
 - `lib/features/tickets/data/repositories/ticket_fotos_observacion_repository.dart` (tickets de fotos con observación)
 
 ## Pendientes
 
-- Mostrar pre zarpe en el historial en línea (RPC
-  `historial_unificado`) y en el dashboard (área por `area_id` cuando no hay centro).
+- Aplicar `supabase_migration_historial_pre_zarpe_v1.sql` (historial en línea con pre zarpe y pauta).
+- Dashboard: pre zarpe, área por `area_id` sin centro, resultados de pauta y criticidad `Importante`
+  ([PENDIENTES_DASHBOARD §7](../planificacion/03_por_realizar/PENDIENTES_DASHBOARD.md)).
 - Decidir si se corrige `puerto_abierto` en las inspecciones antiguas (quedó `false` por un error del guardado,
   arreglado 2026-12-08).
-- Pautas de embarcación Seguridad y Habitabilidad: [carpeta embarcaciones](../planificacion/02_en_progreso/embarcaciones/README.md).
 
 - Decidir si se regeneran los PDFs de embarcación diferidos emitidos entre
   2026-03-31 y 2026-10-28 (salieron sin dotación).

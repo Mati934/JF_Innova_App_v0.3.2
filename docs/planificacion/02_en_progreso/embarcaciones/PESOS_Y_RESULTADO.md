@@ -1,8 +1,8 @@
 # Pesos y resultado de las pautas de embarcación
 
 > **Para qué es:** Cómo se calcula el % y el resultado (Cumple conforme / Cumple con observaciones / No cumple) de las
-> pautas **Seguridad** y **Habitabilidad**, con ejemplos para revisar con el tío. **Propuesta: falta su OK** en los
-> pesos y en dónde cae "Importante" (§3).
+> pautas **Seguridad** y **Habitabilidad**, con ejemplos. **Aprobado por Mati el 2026-12-08** y en uso en la app
+> (`lib/features/inspection/domain/resultado_pauta.dart`, probado en `test/pautas_embarcacion_test.dart`).
 
 ## 1. Criticidad fija
 
@@ -11,7 +11,7 @@
   lectura) para que sepa qué tan grave es. En Cumple / No aplica no se muestra.
 - La observación se puede escribir en cualquier respuesta; en No cumple es obligatoria.
 
-## 2. Peso de cada criticidad (propuesta)
+## 2. Peso de cada criticidad
 
 | Criticidad | Peso |
 |---|---:|
@@ -92,18 +92,17 @@ Seguridad sin brazo hidráulico (3 preguntas N/A: 2 Importantes y 1 Moderado, 8 
 margen a 17,2. 6 Importantes (18) → 79,1 % → **No cumple**, cuando con todo aplicando era "Con observaciones".
 Es lo normal (se mide sobre lo que se revisó), pero conviene que el tío lo sepa.
 
-## 6. Preguntas para el tío
+## 6. Lo que se decidió (2026-12-08, Mati: "si funciona, está todo aprobado")
 
-1. ¿Pesos 1-2-3-4? (o los que él diga).
-2. ¿"Importante" se trata como Moderado o deja "No cumple" sola?
-3. ¿80 % para las dos pautas o un umbral por pauta?
-4. Tickets: Tolerable→Bajo, Moderado→Medio, Importante→Alto, Intolerable→Intolerable. ¿OK?
-5. ¿Qué pasa si todo queda No aplica? Propuesta: no deja finalizar.
+1. Pesos 1-2-3-4.
+2. "Importante" se trata como Moderado: da "Con observaciones", no "No cumple" por sí sola.
+3. 80 % para las dos pautas.
+4. Tickets: Tolerable→Bajo, Moderado→Medio, Importante→Alto, Intolerable→Intolerable.
+5. Si todo queda No aplica, no deja finalizar.
 
-## 7. Qué hay que hacer en el sistema (cuando esté el OK)
+## 7. Estado en el sistema
 
-- Supabase: agregar **"Importante"** al enum `nivel_criticidad` (hoy: Bajo, Medio, Alto, Intolerable, Tolerable,
-  Moderado). Cargar las preguntas con su criticidad y peso.
-- App: criticidad fija (solo lectura, visible en No cumple), cálculo del resultado, encabezado del PDF con el
-  resultado (sin "Suspendida"), mismo formato de PDF que embarcación.
-- Dashboard: mostrar el resultado nuevo y el emparejamiento con tickets.
+- Hecho (2026-12-08): "Importante" en el enum `nivel_criticidad`; 58 preguntas cargadas con criticidad y peso
+  (`supabase_migration_pautas_embarcacion_v1.sql`); criticidad fija con candado en la app; cálculo del resultado;
+  PDF v0.2.3 con "RESULTADO" (sin "Suspendida"), mismo formato que embarcación.
+- Pendiente: dashboard (resultado nuevo, orden y colores de "Importante", emparejamiento con tickets).

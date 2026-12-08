@@ -24,7 +24,7 @@ cambie de versión por otros motivos.
 
 | PDF | Versión |
 |---|---|
-| Inspección buceo/embarcación | 0.2.2 (2026-12-08: pre zarpe) |
+| Inspección buceo/embarcación | 0.2.3 (2026-12-08: pre zarpe en 0.2.2; resultado de pautas Seguridad/Habitabilidad en 0.2.3) |
 | Registro de Visita | 0.1.0 |
 | Extintores R-004 | 0.4.0 |
 | PROSESSO | 1.0 |

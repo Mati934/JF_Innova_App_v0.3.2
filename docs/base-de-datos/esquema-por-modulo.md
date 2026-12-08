@@ -2,7 +2,7 @@
 
 > **Para qué es:** Qué tablas usa cada módulo, en SQLite y en Supabase, qué guarda cada una y su tamaño aproximado.
 
-> Última revisión: 2026-12-07. Filas = conteo aproximado en Supabase al 2026-10-22.
+> Última revisión: 2026-12-08. Filas = conteo aproximado en Supabase al 2026-10-22.
 > Local = tabla espejo en SQLite (normalmente `<tabla>_pendientes`).
 
 ## Numeración de informes (todos los módulos)
@@ -15,7 +15,7 @@
 
 | Supabase | Local | Contenido | Filas |
 |---|---|---|---:|
-| `actividades` | `actividades_pendientes` | Cabecera: tipo (`INSPECCION_BUCEO`, `INSPECCION_EMBARCACION`, `BITACORA`), centro, contratista, embarcación, fechas, horas, estado, `numero_informe`, `actividad_origen_id` (seguimiento), `formato_informe` (NULL = estándar, `SEAROV` = [Inspección Searov](../modulos/inspeccion-searov.md); desde v63), `inspector_nombre` y `recibe_nombre` (quién realiza y quién recibe, escritos en el formulario Searov; desde v64), `es_pre_zarpe` (informe de pre zarpe, sin centro; desde v71) y `area_id` (área elegida al comenzar; desde v71). En Supabase las crea `supabase_migration_pre_zarpe_v1.sql` (aplicada 2026-12-08). Solo en SQLite: `firma_inspector_path`, `firma_recibe_path` (PNG en el dispositivo, no suben). | 844 |
+| `actividades` | `actividades_pendientes` | Cabecera: tipo (`INSPECCION_BUCEO`, `INSPECCION_EMBARCACION`, `BITACORA`), centro, contratista, embarcación, fechas, horas, estado, `numero_informe`, `actividad_origen_id` (seguimiento), `formato_informe` (NULL = estándar, `SEAROV` = [Inspección Searov](../modulos/inspeccion-searov.md), `SEGURIDAD` / `HABITABILIDAD` = pautas de embarcación desde 2026-12-08, check `actividades_formato_informe_check`; desde v63), `inspector_nombre` y `recibe_nombre` (quién realiza y quién recibe, escritos en el formulario Searov; desde v64), `es_pre_zarpe` (informe de pre zarpe, sin centro; desde v71) y `area_id` (área elegida al comenzar; desde v71). En Supabase las crea `supabase_migration_pre_zarpe_v1.sql` (aplicada 2026-12-08). Solo en SQLite: `firma_inspector_path`, `firma_recibe_path` (PNG en el dispositivo, no suben). | 844 |
 | `verificaciones_buceo` | `verificaciones_buceo` | 1:1 con actividad. Checks críticos de faena, nivel y profundidad, compresores, supervisor. | 739 |
 | `verificaciones_embarcacion` | `verificaciones_embarcacion` | 1:1 con actividad de embarcación. | 70 |
 | `actividad_participantes` | `actividad_participantes` | Cuadrilla: personal y rol en la faena. `respuestas_personal` (jsonb, v63): respuestas por buzo de Inspección Searov. | 3170 |
@@ -174,6 +174,11 @@ Casi todas con 0–1 filas al 2026-10-22.
 
 ## Historial
 
-No tiene tablas propias: usa la RPC `historial_autorizado` (y la vista
-`historial_unificado` según comentarios del código; pendiente de confirmar
-definición actual en Supabase).
+No tiene tablas propias. En línea usa la RPC `historial_autorizado(p_empresa_id, p_usuario_id, p_centro_id, p_modulo)`
+(`SECURITY DEFINER`; filtra por rol: superadmin todo, admin su empresa, terreno lo suyo) sobre la vista
+`historial_unificado`, que une actividades, visitas técnicas, Hidroser, AST, equipamiento de buceo, Merieux,
+checklists configurables y registros de inmersión (verificado 2026-12-08). Columnas: id, modulo, tipo_registro,
+estado, ubicacion, fecha_realizacion, numero_reporte, pdf_url, pdf_certificado_url, inspector_nombre,
+numero_seguimiento, usuario_id, centro_id, embarcacion_id, empresa_id (+ `empresa_nombre` en la RPC).
+`supabase_migration_historial_pre_zarpe_v1.sql` (pendiente de aplicar) suma `es_pre_zarpe` y `formato_informe`.
+Sin conexión lee `actividades_pendientes` (solo inspecciones).
