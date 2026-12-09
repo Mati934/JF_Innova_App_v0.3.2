@@ -12,6 +12,9 @@ Pantallas de referencia (2026-12-08):
 - Formulario de inspección (`inspection_form_screen.dart` y `widgets/headers/buceo_header_widget.dart`): formulario
   largo con listas que se agregan (cuadrilla), campos de texto, fechas y horas, interruptores con detalle y fotos.
   Las tarjetas de preguntas (`QuestionCard`) y las cabeceras de categoría tienen su propio estilo y no se tocan.
+- Administración > Datos maestros (`master_data_admin_screen.dart`, 2026-12-09): pantalla de lista con segmentos,
+  buscador, filas tocables, botón flotante "Nuevo…", franja de estado del servidor y formulario en hoja inferior
+  (aviso de duplicado y "¿Es alguno de estos?").
 
 ## 1. Piezas
 

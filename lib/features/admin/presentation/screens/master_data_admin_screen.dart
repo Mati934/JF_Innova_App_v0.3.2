@@ -3,10 +3,16 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../../core/services/user_session.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/rut_utils.dart';
-import '../../../../shared/widgets/custom_dropdown.dart';
+import '../../../../shared/widgets/campo_seleccion.dart';
+import '../../../../shared/widgets/formulario_ui.dart';
+import '../../domain/maestros_reglas.dart';
 import '../controllers/admin_crud_controller.dart';
 import 'empresa_modulos_screen.dart';
 import 'checklist_nodes_admin_screen.dart';
+
+/// Color de Administración (AppBar, segmentos, campos y botón).
+const Color _kColor = AppTheme.primaryBlue;
+const Color _kFondo = Color(0xFFF4F6F8);
 
 class MasterDataAdminScreen extends StatefulWidget {
   const MasterDataAdminScreen({super.key});
@@ -38,9 +44,13 @@ class _MasterDataAdminScreenState extends State<MasterDataAdminScreen> {
       length: isSuperAdmin ? 4 : 3,
       child: Scaffold(
         resizeToAvoidBottomInset: true,
+        backgroundColor: _kFondo,
         appBar: AppBar(
-          title: const Text('Administracion'),
-          backgroundColor: AppTheme.primaryBlue,
+          title: const Text(
+            'Administración',
+            style: TextStyle(fontWeight: FontWeight.w800),
+          ),
+          backgroundColor: _kColor,
           foregroundColor: Colors.white,
           bottom: TabBar(
             indicatorColor: Colors.white,
@@ -48,8 +58,8 @@ class _MasterDataAdminScreenState extends State<MasterDataAdminScreen> {
             unselectedLabelColor: Colors.white70,
             isScrollable: true,
             tabs: [
-              const Tab(icon: Icon(Icons.dataset), text: 'Datos Maestros'),
-              const Tab(icon: Icon(Icons.toggle_on), text: 'Modulos'),
+              const Tab(icon: Icon(Icons.dataset), text: 'Datos maestros'),
+              const Tab(icon: Icon(Icons.toggle_on), text: 'Módulos'),
               const Tab(
                 icon: Icon(Icons.fact_check_outlined),
                 text: 'Checklists',
@@ -73,618 +83,554 @@ class _MasterDataAdminScreenState extends State<MasterDataAdminScreen> {
   }
 }
 
-// ─── Tab 1: Datos Maestros ──────────────────────────────────────────────────
+// ─── Tab 1: Datos maestros ──────────────────────────────────────────────────
 
-class _DatosMaestrosTab extends StatelessWidget {
+/// Textos e íconos de cada tipo de dato maestro.
+class _Tipo {
+  final String tabla;
+  final String plural;
+  final String singular;
+  final IconData icono;
+  final bool femenino;
+
+  const _Tipo(
+    this.tabla,
+    this.plural,
+    this.singular,
+    this.icono, {
+    this.femenino = false,
+  });
+
+  String get nuevo => femenino ? 'Nueva $singular' : 'Nuevo $singular';
+  String get articulo => femenino ? 'la' : 'el';
+}
+
+const _tipos = [
+  _Tipo('centros', 'Centros', 'centro', Icons.location_city),
+  _Tipo('contratistas', 'Contratistas', 'contratista', Icons.engineering),
+  _Tipo(
+    'embarcaciones',
+    'Embarcaciones',
+    'embarcación',
+    Icons.directions_boat,
+    femenino: true,
+  ),
+];
+
+_Tipo _tipoDe(String tabla) => _tipos.firstWhere((t) => t.tabla == tabla);
+
+class _DatosMaestrosTab extends StatefulWidget {
   final AdminCrudController controller;
   const _DatosMaestrosTab({required this.controller});
 
   @override
+  State<_DatosMaestrosTab> createState() => _DatosMaestrosTabState();
+}
+
+class _DatosMaestrosTabState extends State<_DatosMaestrosTab> {
+  final _buscarCtrl = TextEditingController();
+  String _tabla = 'embarcaciones';
+  String _query = '';
+
+  AdminCrudController get ctrl => widget.controller;
+  _Tipo get _tipo => _tipoDe(_tabla);
+
+  @override
+  void dispose() {
+    _buscarCtrl.dispose();
+    super.dispose();
+  }
+
+  String _subtitulo(Map<String, dynamic> item) {
+    switch (_tabla) {
+      case 'centros':
+        return ctrl.getAreaNombre(item['area_id'] as String? ?? '') ??
+            'Sin área';
+      case 'contratistas':
+        final rut = item['rut'] as String? ?? '';
+        final n = ctrl.embarcaciones
+            .where((e) => e['contratista_id'] == item['id'])
+            .length;
+        final barcos = n == 0
+            ? 'Sin embarcaciones'
+            : '$n embarcaci${n == 1 ? 'ón' : 'ones'}';
+        return rut.isEmpty || rut.startsWith('PENDIENTE-')
+            ? 'Sin RUT · $barcos'
+            : '${RutUtils.format(rut)} · $barcos';
+      default:
+        final contratista =
+            ctrl.getContratistaNombre(
+              item['contratista_id'] as String? ?? '',
+            ) ??
+            'Sin contratista';
+        final mat = item['matricula'] as String?;
+        return mat != null && mat.isNotEmpty
+            ? '$contratista · $mat'
+            : contratista;
+    }
+  }
+
+  static String _sinFormato(String v) => v.replaceAll(RegExp(r'[.\-\s]'), '');
+
+  List<Map<String, dynamic>> _filtrados() {
+    final items = ctrl.lista(_tabla);
+    final q = _query.trim().toLowerCase();
+    if (q.isEmpty) return items;
+    final qPlano = _sinFormato(q);
+    return items.where((item) {
+      final nombre = (item['nombre'] as String? ?? '').toLowerCase();
+      final sub = _subtitulo(item).toLowerCase();
+      final rut = (item['rut'] as String? ?? '').toLowerCase();
+      if (nombre.contains(q) || sub.contains(q)) return true;
+      // RUT o matrícula escritos con o sin puntos y guion.
+      return qPlano.length >= 3 &&
+          (_sinFormato(sub).contains(qPlano) || rut.contains(qPlano));
+    }).toList();
+  }
+
+  void _abrirFormulario(Map<String, dynamic>? item) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: _kFondo,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: _FormularioSheet(
+          controller: ctrl,
+          tabla: _tabla,
+          itemEditar: item,
+          onEditarOtro: _abrirFormulario,
+        ),
+      ),
+    );
+  }
+
+  @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: controller,
+      listenable: ctrl,
       builder: (context, _) {
-        if (controller.isLoading) {
+        if (ctrl.isLoading) {
           return const Center(child: CircularProgressIndicator());
         }
+        final filtrados = _filtrados();
+        final total = ctrl.lista(_tabla).length;
 
-        return ListView(
-          padding: const EdgeInsets.all(16),
+        return Stack(
           children: [
-            // Banner de error de sync
-            if (controller.lastSyncError != null)
-              Container(
-                margin: const EdgeInsets.only(bottom: 12),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 12,
-                ),
-                decoration: BoxDecoration(
-                  color: Colors.orange.shade50,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: Colors.orange.shade300),
-                ),
-                child: Row(
-                  children: [
-                    Icon(
-                      Icons.cloud_off,
-                      color: Colors.orange.shade700,
-                      size: 20,
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Text(
-                        controller.lastSyncError!,
-                        style: TextStyle(
-                          fontSize: 13,
-                          color: Colors.orange.shade900,
+            RefreshIndicator(
+              color: _kColor,
+              onRefresh: ctrl.actualizarDesdeServidor,
+              child: CustomScrollView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                slivers: [
+                  SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+                    sliver: SliverList.list(
+                      children: [
+                        _EstadoServidor(controller: ctrl),
+                        const SizedBox(height: 12),
+                        SegmentosFormulario<String>(
+                          valor: _tabla,
+                          color: _kColor,
+                          opciones: [
+                            for (final t in _tipos)
+                              (t.tabla, t.plural, t.icono),
+                          ],
+                          onChanged: (v) => setState(() {
+                            _tabla = v;
+                            _query = '';
+                            _buscarCtrl.clear();
+                          }),
                         ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    controller.isSyncing
-                        ? const SizedBox(
-                            width: 18,
-                            height: 18,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : TextButton(
-                            onPressed: controller.retrySyncMaestros,
-                            style: TextButton.styleFrom(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                              ),
-                              minimumSize: Size.zero,
-                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                            ),
-                            child: const Text(
-                              'Reintentar',
-                              style: TextStyle(fontSize: 12),
+                        const SizedBox(height: 12),
+                        _Buscador(
+                          controller: _buscarCtrl,
+                          hint: 'Buscar en ${_tipo.plural.toLowerCase()}',
+                          onChanged: (v) => setState(() => _query = v),
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(4, 10, 4, 6),
+                          child: Text(
+                            _query.trim().isEmpty
+                                ? '$total ${_tipo.plural.toLowerCase()}'
+                                : '${filtrados.length} de $total',
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w600,
+                              color: Colors.grey.shade600,
                             ),
                           ),
-                  ],
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (filtrados.isEmpty)
+                    SliverToBoxAdapter(
+                      child: _ListaVacia(
+                        texto: _query.trim().isEmpty
+                            ? 'Todavía no hay ${_tipo.plural.toLowerCase()}. '
+                                  'Toca aquí para agregar ${_tipo.femenino ? 'la primera' : 'el primero'}.'
+                            : 'Nada coincide con "${_query.trim()}". '
+                                  'Toca aquí para agregar${_tipo.femenino ? 'la' : 'lo'} como ${_tipo.singular} nuev${_tipo.femenino ? 'a' : 'o'}.',
+                        onTap: () => _abrirFormulario(
+                          _query.trim().isEmpty
+                              ? null
+                              : {'nombre': _query.trim(), '_nuevo': true},
+                        ),
+                      ),
+                    )
+                  else
+                    SliverPadding(
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 96),
+                      sliver: SliverList.builder(
+                        itemCount: filtrados.length,
+                        itemBuilder: (context, i) {
+                          final item = filtrados[i];
+                          return _FilaMaestro(
+                            icono: _tipo.icono,
+                            nombre: item['nombre'] as String? ?? '',
+                            subtitulo: _subtitulo(item),
+                            pendiente: (item['subido'] as int? ?? 1) == 0,
+                            onTap: () => _abrirFormulario(item),
+                          );
+                        },
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            Positioned(
+              right: 16,
+              bottom: 16,
+              child: FloatingActionButton.extended(
+                heroTag: 'maestros-agregar',
+                backgroundColor: _kColor,
+                foregroundColor: Colors.white,
+                onPressed: () => _abrirFormulario(null),
+                icon: const Icon(Icons.add_rounded),
+                label: Text(
+                  _tipo.nuevo,
+                  style: const TextStyle(fontWeight: FontWeight.w700),
                 ),
               ),
-            _CategoriaCard(
-              titulo: 'Centros',
-              icono: Icons.location_city,
-              cantidad: controller.centros.length,
-              onTap: () => _mostrarOpciones(context, 'centros'),
-            ),
-            const SizedBox(height: 12),
-            _CategoriaCard(
-              titulo: 'Contratistas',
-              icono: Icons.engineering,
-              cantidad: controller.contratistas.length,
-              onTap: () => _mostrarOpciones(context, 'contratistas'),
-            ),
-            const SizedBox(height: 12),
-            _CategoriaCard(
-              titulo: 'Embarcaciones',
-              icono: Icons.directions_boat,
-              cantidad: controller.embarcaciones.length,
-              onTap: () => _mostrarOpciones(context, 'embarcaciones'),
             ),
           ],
         );
       },
     );
   }
-
-  void _mostrarOpciones(BuildContext context, String tabla) {
-    final config = _getTablaConfig(tabla);
-
-    showModalBottomSheet(
-      context: context,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-      ),
-      builder: (ctx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(24, 20, 24, 24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              // Handle bar
-              Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: Colors.grey.shade300,
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-              const SizedBox(height: 16),
-              Text(
-                config.titulo,
-                style: const TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              const SizedBox(height: 20),
-              // Agregar nuevo
-              _OpcionTile(
-                icono: Icons.add_circle_outline,
-                color: Colors.green.shade700,
-                titulo: 'Agregar nuevo',
-                subtitulo: 'Crear un nuevo registro',
-                onTap: () {
-                  Navigator.pop(ctx);
-                  _abrirFormulario(context, tabla, null);
-                },
-              ),
-              const SizedBox(height: 8),
-              // Modificar existente
-              _OpcionTile(
-                icono: Icons.edit_outlined,
-                color: AppTheme.primaryBlue,
-                titulo: 'Modificar existente',
-                subtitulo: 'Buscar y editar un registro',
-                onTap: () {
-                  Navigator.pop(ctx);
-                  _abrirBuscador(context, tabla);
-                },
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  _TablaConfig _getTablaConfig(String tabla) {
-    switch (tabla) {
-      case 'centros':
-        return _TablaConfig(
-          titulo: 'Centros',
-          icono: Icons.location_city,
-          items: controller.centros,
-          getNombre: (item) => item['nombre'] as String? ?? '',
-          getSubtitulo: (item) =>
-              controller.getAreaNombre(item['area_id'] as String? ?? '') ??
-              'Sin area',
-        );
-      case 'contratistas':
-        return _TablaConfig(
-          titulo: 'Contratistas',
-          icono: Icons.engineering,
-          items: controller.contratistas,
-          getNombre: (item) => item['nombre'] as String? ?? '',
-          getSubtitulo: null,
-        );
-      case 'embarcaciones':
-        return _TablaConfig(
-          titulo: 'Embarcaciones',
-          icono: Icons.directions_boat,
-          items: controller.embarcaciones,
-          getNombre: (item) => item['nombre'] as String? ?? '',
-          getSubtitulo: (item) {
-            final contratista =
-                controller.getContratistaNombre(
-                  item['contratista_id'] as String? ?? '',
-                ) ??
-                'Sin contratista';
-            final mat = item['matricula'] as String?;
-            return mat != null && mat.isNotEmpty
-                ? '$contratista  |  $mat'
-                : contratista;
-          },
-        );
-      default:
-        throw ArgumentError('Tabla no soportada: $tabla');
-    }
-  }
-
-  void _abrirFormulario(
-    BuildContext context,
-    String tabla,
-    Map<String, dynamic>? itemEditar,
-  ) {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-      ),
-      builder: (ctx) => SafeArea(
-        child: _FormularioSheet(
-          controller: controller,
-          tabla: tabla,
-          itemEditar: itemEditar,
-        ),
-      ),
-    );
-  }
-
-  void _abrirBuscador(BuildContext context, String tabla) {
-    final config = _getTablaConfig(tabla);
-
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-      ),
-      builder: (ctx) => SafeArea(
-        child: _BuscadorSheet(
-          config: config,
-          controller: controller,
-          tabla: tabla,
-          onItemSelected: (item) {
-            Navigator.pop(ctx);
-            _abrirFormulario(context, tabla, item);
-          },
-        ),
-      ),
-    );
-  }
 }
 
-// ─── Categoria Card (reemplaza los acordeones) ──────────────────────────────
-
-class _CategoriaCard extends StatelessWidget {
-  final String titulo;
-  final IconData icono;
-  final int cantidad;
-  final VoidCallback onTap;
-
-  const _CategoriaCard({
-    required this.titulo,
-    required this.icono,
-    required this.cantidad,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Card(
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-          child: Row(
-            children: [
-              CircleAvatar(
-                backgroundColor: AppTheme.primaryBlue.withValues(alpha: 0.1),
-                child: Icon(icono, color: AppTheme.primaryBlue),
-              ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Text(
-                  titulo,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 16,
-                  ),
-                ),
-              ),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 4,
-                ),
-                decoration: BoxDecoration(
-                  color: AppTheme.primaryBlue.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Text(
-                  '$cantidad',
-                  style: const TextStyle(
-                    fontWeight: FontWeight.bold,
-                    color: AppTheme.primaryBlue,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              const Icon(Icons.chevron_right, color: Colors.grey),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-// ─── Opcion Tile (para el bottom sheet de Agregar/Modificar) ────────────────
-
-class _OpcionTile extends StatelessWidget {
-  final IconData icono;
-  final Color color;
-  final String titulo;
-  final String subtitulo;
-  final VoidCallback onTap;
-
-  const _OpcionTile({
-    required this.icono,
-    required this.color,
-    required this.titulo,
-    required this.subtitulo,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Card(
-      clipBehavior: Clip.antiAlias,
-      child: ListTile(
-        leading: CircleAvatar(
-          backgroundColor: color.withValues(alpha: 0.1),
-          child: Icon(icono, color: color),
-        ),
-        title: Text(
-          titulo,
-          style: const TextStyle(fontWeight: FontWeight.w600),
-        ),
-        subtitle: Text(
-          subtitulo,
-          style: const TextStyle(fontSize: 12, color: Colors.grey),
-        ),
-        trailing: const Icon(Icons.chevron_right),
-        onTap: onTap,
-      ),
-    );
-  }
-}
-
-// ─── Config helper ──────────────────────────────────────────────────────────
-
-class _TablaConfig {
-  final String titulo;
-  final IconData icono;
-  final List<Map<String, dynamic>> items;
-  final String Function(Map<String, dynamic>) getNombre;
-  final String Function(Map<String, dynamic>)? getSubtitulo;
-
-  _TablaConfig({
-    required this.titulo,
-    required this.icono,
-    required this.items,
-    required this.getNombre,
-    required this.getSubtitulo,
-  });
-}
-
-// ─── Buscador Sheet (lista con busqueda para Modificar) ─────────────────────
-
-class _BuscadorSheet extends StatefulWidget {
-  final _TablaConfig config;
+/// Franja de estado: de dónde viene la lista y si quedó algo sin subir.
+class _EstadoServidor extends StatelessWidget {
   final AdminCrudController controller;
-  final String tabla;
-  final void Function(Map<String, dynamic> item) onItemSelected;
+  const _EstadoServidor({required this.controller});
 
-  const _BuscadorSheet({
-    required this.config,
-    required this.controller,
-    required this.tabla,
-    required this.onItemSelected,
-  });
-
-  @override
-  State<_BuscadorSheet> createState() => _BuscadorSheetState();
-}
-
-class _BuscadorSheetState extends State<_BuscadorSheet> {
-  final _searchCtrl = TextEditingController();
-  List<Map<String, dynamic>> _filtrados = [];
-
-  @override
-  void initState() {
-    super.initState();
-    _filtrados = widget.config.items;
-  }
-
-  @override
-  void dispose() {
-    _searchCtrl.dispose();
-    super.dispose();
-  }
-
-  static String _sinFormato(String value) =>
-      value.replaceAll(RegExp(r'[.\-\s]'), '');
-
-  void _filtrar(String query) {
-    final q = query.trim().toLowerCase();
-    setState(() {
-      if (q.isEmpty) {
-        _filtrados = widget.config.items;
-      } else {
-        _filtrados = widget.config.items.where((item) {
-          final nombre = widget.config.getNombre(item).toLowerCase();
-          final sub =
-              widget.config.getSubtitulo?.call(item).toLowerCase() ?? '';
-          if (nombre.contains(q) || sub.contains(q)) return true;
-          // RUT escrito con o sin puntos y guion (se guarda normalizado).
-          final qPlano = _sinFormato(q);
-          return qPlano.length >= 3 &&
-              (_sinFormato(nombre).contains(qPlano) ||
-                  _sinFormato(sub).contains(qPlano));
-        }).toList();
-      }
-    });
+  String _hace(DateTime t) {
+    final min = DateTime.now().difference(t).inMinutes;
+    if (min < 1) return 'recién';
+    if (min < 60) return 'hace $min min';
+    final h = t.hour.toString().padLeft(2, '0');
+    final m = t.minute.toString().padLeft(2, '0');
+    return 'a las $h:$m';
   }
 
   @override
   Widget build(BuildContext context) {
-    final maxH = MediaQuery.of(context).size.height * 0.75;
+    final c = controller;
+    final pendientes = c.pendientes;
 
-    return Padding(
-      padding: EdgeInsets.only(
-        bottom: MediaQuery.of(context).viewInsets.bottom,
+    final (IconData icono, Color color, String texto) = c.actualizando
+        ? (Icons.sync_rounded, _kColor, 'Actualizando desde el servidor…')
+        : c.lastSyncError != null
+        ? (Icons.error_outline_rounded, Colors.red.shade700, c.lastSyncError!)
+        : c.sinConexion
+        ? (
+            Icons.cloud_off_rounded,
+            Colors.orange.shade800,
+            pendientes > 0
+                ? 'Sin conexión. $pendientes ${pendientes == 1 ? 'registro guardado' : 'registros guardados'} solo en el teléfono.'
+                : 'Sin conexión: se muestra lo guardado en el teléfono.',
+          )
+        : (
+            Icons.cloud_done_rounded,
+            Colors.green.shade700,
+            c.actualizadoEn == null
+                ? 'Lista guardada en el teléfono.'
+                : 'Al día con el servidor · actualizado ${_hace(c.actualizadoEn!)}',
+          );
+
+    return Container(
+      padding: const EdgeInsets.fromLTRB(12, 8, 6, 8),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(12),
       ),
-      child: ConstrainedBox(
-        constraints: BoxConstraints(maxHeight: maxH),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            // Handle + titulo
-            Padding(
-              padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
-              child: Column(
-                children: [
-                  Container(
-                    width: 40,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: Colors.grey.shade300,
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  Text(
-                    'Modificar ${widget.config.titulo.toLowerCase()}',
-                    style: const TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ],
+      child: Row(
+        children: [
+          if (c.actualizando)
+            SizedBox(
+              width: 18,
+              height: 18,
+              child: CircularProgressIndicator(strokeWidth: 2, color: color),
+            )
+          else
+            Icon(icono, size: 20, color: color),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              texto,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: color,
               ),
             ),
-            // Barra de busqueda
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-              child: TextField(
-                controller: _searchCtrl,
-                autofocus: true,
-                decoration: InputDecoration(
-                  hintText: 'Buscar...',
-                  prefixIcon: const Icon(Icons.search),
-                  suffixIcon: _searchCtrl.text.isNotEmpty
-                      ? IconButton(
-                          icon: const Icon(Icons.clear, size: 18),
-                          onPressed: () {
-                            _searchCtrl.clear();
-                            _filtrar('');
-                          },
-                        )
-                      : null,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  isDense: true,
+          ),
+          if (!c.actualizando)
+            TextButton(
+              onPressed: c.actualizarDesdeServidor,
+              style: TextButton.styleFrom(
+                foregroundColor: color,
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                minimumSize: const Size(0, 34),
+              ),
+              child: Text(
+                c.lastSyncError != null || c.sinConexion
+                    ? 'Reintentar'
+                    : 'Actualizar',
+                style: const TextStyle(fontWeight: FontWeight.w700),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Buscador extends StatelessWidget {
+  final TextEditingController controller;
+  final String hint;
+  final ValueChanged<String> onChanged;
+
+  const _Buscador({
+    required this.controller,
+    required this.hint,
+    required this.onChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<TextEditingValue>(
+      valueListenable: controller,
+      builder: (context, value, _) => TextField(
+        controller: controller,
+        onChanged: onChanged,
+        textInputAction: TextInputAction.search,
+        style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w600),
+        decoration: InputDecoration(
+          hintText: hint,
+          hintStyle: TextStyle(
+            fontWeight: FontWeight.w400,
+            color: Colors.grey.shade500,
+          ),
+          prefixIcon: Icon(
+            Icons.search_rounded,
+            color: _kColor.withValues(alpha: 0.85),
+          ),
+          suffixIcon: value.text.isEmpty
+              ? null
+              : IconButton(
+                  tooltip: 'Limpiar',
+                  icon: Icon(Icons.close_rounded, color: Colors.grey.shade500),
+                  onPressed: () {
+                    controller.clear();
+                    onChanged('');
+                  },
                 ),
-                onChanged: _filtrar,
-              ),
+          filled: true,
+          fillColor: Colors.white,
+          contentPadding: const EdgeInsets.symmetric(vertical: 14),
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(14),
+            borderSide: BorderSide(color: Colors.grey.shade300),
+          ),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(14),
+            borderSide: BorderSide(color: Colors.grey.shade300),
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(14),
+            borderSide: const BorderSide(color: _kColor, width: 1.8),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _FilaMaestro extends StatelessWidget {
+  final IconData icono;
+  final String nombre;
+  final String subtitulo;
+  final bool pendiente;
+  final VoidCallback onTap;
+
+  const _FilaMaestro({
+    required this.icono,
+    required this.nombre,
+    required this.subtitulo,
+    required this.pendiente,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Material(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(14),
+          onTap: onTap,
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(12, 11, 8, 11),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: Colors.grey.shade200),
             ),
-            // Contador de resultados
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: Text(
-                  '${_filtrados.length} resultado${_filtrados.length != 1 ? 's' : ''}',
-                  style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+            child: Row(
+              children: [
+                Container(
+                  width: 38,
+                  height: 38,
+                  decoration: BoxDecoration(
+                    color: _kColor.withValues(alpha: 0.08),
+                    borderRadius: BorderRadius.circular(11),
+                  ),
+                  child: Icon(icono, size: 20, color: _kColor),
                 ),
-              ),
-            ),
-            const SizedBox(height: 4),
-            // Lista virtualizada
-            Flexible(
-              child: _filtrados.isEmpty
-                  ? ConstrainedBox(
-                      constraints: const BoxConstraints(minHeight: 150),
-                      child: Center(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              Icons.search_off,
-                              size: 48,
-                              color: Colors.grey.shade400,
-                            ),
-                            const SizedBox(height: 8),
-                            Text(
-                              'No se encontraron coincidencias',
-                              style: TextStyle(
-                                color: Colors.grey.shade600,
-                                fontSize: 14,
-                              ),
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              'Intenta con otro término de búsqueda',
-                              style: TextStyle(
-                                color: Colors.grey.shade400,
-                                fontSize: 12,
-                              ),
-                            ),
-                          ],
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        nombre,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
-                    )
-                  : ListView.builder(
-                      padding: const EdgeInsets.symmetric(horizontal: 8),
-                      itemCount: _filtrados.length,
-                      itemBuilder: (context, index) {
-                        final item = _filtrados[index];
-                        final nombre = widget.config.getNombre(item);
-                        final sub = widget.config.getSubtitulo?.call(item);
-                        final pendiente = (item['subido'] as int? ?? 1) == 0;
-
-                        return ListTile(
-                          leading: Icon(
-                            widget.config.icono,
-                            size: 20,
-                            color: Colors.grey,
-                          ),
-                          title: Text(nombre),
-                          subtitle: sub != null
-                              ? Text(sub, style: const TextStyle(fontSize: 12))
-                              : null,
-                          trailing: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              if (pendiente)
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 6,
-                                    vertical: 2,
-                                  ),
-                                  margin: const EdgeInsets.only(right: 4),
-                                  decoration: BoxDecoration(
-                                    color: Colors.orange,
-                                    borderRadius: BorderRadius.circular(8),
-                                  ),
-                                  child: const Text(
-                                    'Pendiente',
-                                    style: TextStyle(
-                                      fontSize: 10,
-                                      color: Colors.white,
-                                    ),
-                                  ),
-                                ),
-                              const Icon(
-                                Icons.edit_outlined,
-                                size: 18,
-                                color: AppTheme.primaryBlue,
-                              ),
-                            ],
-                          ),
-                          onTap: () => widget.onItemSelected(item),
-                        );
-                      },
+                      const SizedBox(height: 2),
+                      Text(
+                        subtitulo,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          color: Colors.grey.shade600,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                if (pendiente)
+                  Container(
+                    margin: const EdgeInsets.only(left: 6),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 3,
                     ),
+                    decoration: BoxDecoration(
+                      color: Colors.orange.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Text(
+                      'Sin subir',
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: Colors.orange.shade900,
+                      ),
+                    ),
+                  ),
+                Icon(Icons.chevron_right_rounded, color: Colors.grey.shade400),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );
   }
 }
 
-// ─── Formulario Sheet (Agregar o Editar) ────────────────────────────────────
+class _ListaVacia extends StatelessWidget {
+  final String texto;
+  final VoidCallback onTap;
+  const _ListaVacia({required this.texto, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
+      child: Material(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(14),
+          onTap: onTap,
+          child: Container(
+            padding: const EdgeInsets.all(18),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: Colors.grey.shade200),
+            ),
+            child: Row(
+              children: [
+                const Icon(Icons.add_circle_outline_rounded, color: _kColor),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    texto,
+                    style: TextStyle(
+                      fontWeight: FontWeight.w600,
+                      color: Colors.grey.shade700,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ─── Formulario (agregar o editar) ──────────────────────────────────────────
 
 class _FormularioSheet extends StatefulWidget {
   final AdminCrudController controller;
   final String tabla;
+
+  /// Registro a editar. Con `_nuevo: true` es uno nuevo con el nombre ya escrito (desde la búsqueda).
   final Map<String, dynamic>? itemEditar;
+
+  /// Abre otro registro (desde "¿Es alguno de estos?") con el contexto de la pestaña.
+  final ValueChanged<Map<String, dynamic>>? onEditarOtro;
 
   const _FormularioSheet({
     required this.controller,
     required this.tabla,
     this.itemEditar,
+    this.onEditarOtro,
   });
 
   @override
@@ -695,151 +641,233 @@ class _FormularioSheetState extends State<_FormularioSheet> {
   final _nombreCtrl = TextEditingController();
   final _matriculaCtrl = TextEditingController();
   final _rutCtrl = TextEditingController();
-  late final FocusNode _nombreFocusNode;
-  final ValueNotifier<String?> _areaNotifier = ValueNotifier(null);
-  final ValueNotifier<String?> _contratistaNotifier = ValueNotifier(null);
+  String? _areaId;
+  String? _contratistaId;
   bool _saving = false;
+  bool _intentoGuardar = false;
 
-  bool get isEditing => widget.itemEditar != null;
+  bool get isEditing =>
+      widget.itemEditar != null && widget.itemEditar!['_nuevo'] != true;
+  String? get _id => isEditing ? widget.itemEditar!['id'] as String : null;
   AdminCrudController get ctrl => widget.controller;
+  _Tipo get _tipo => _tipoDe(widget.tabla);
 
   @override
   void initState() {
     super.initState();
-    _nombreFocusNode = FocusNode();
-    if (isEditing) {
-      final item = widget.itemEditar!;
-      _nombreCtrl.text = item['nombre'] as String? ?? '';
-
-      if (widget.tabla == 'centros') {
-        _areaNotifier.value = ctrl.getAreaNombre(
-          item['area_id'] as String? ?? '',
-        );
-      } else if (widget.tabla == 'contratistas') {
-        final rut = item['rut'] as String? ?? '';
-        if (!rut.startsWith('PENDIENTE-')) {
-          _rutCtrl.text = rut;
-        }
-      } else if (widget.tabla == 'embarcaciones') {
-        _contratistaNotifier.value = ctrl.getContratistaNombre(
-          item['contratista_id'] as String? ?? '',
-        );
-        _matriculaCtrl.text = item['matricula'] as String? ?? '';
-      }
+    final item = widget.itemEditar;
+    if (item == null) return;
+    _nombreCtrl.text = item['nombre'] as String? ?? '';
+    if (!isEditing) return;
+    _areaId = item['area_id'] as String?;
+    _contratistaId = item['contratista_id'] as String?;
+    _matriculaCtrl.text = item['matricula'] as String? ?? '';
+    final rut = item['rut'] as String? ?? '';
+    if (rut.isNotEmpty && !rut.startsWith('PENDIENTE-')) {
+      _rutCtrl.text = RutUtils.format(rut);
     }
   }
 
   @override
   void dispose() {
-    _nombreFocusNode.dispose();
     _nombreCtrl.dispose();
     _matriculaCtrl.dispose();
     _rutCtrl.dispose();
-    _areaNotifier.dispose();
-    _contratistaNotifier.dispose();
     super.dispose();
+  }
+
+  Map<String, dynamic> get _datos => switch (widget.tabla) {
+    'centros' => {'nombre': _nombreCtrl.text.trim(), 'area_id': _areaId},
+    'contratistas' => {
+      'nombre': _nombreCtrl.text.trim(),
+      'rut': _rutCtrl.text.trim().isEmpty
+          ? null
+          : RutUtils.normalize(_rutCtrl.text),
+    },
+    _ => {
+      'nombre': _nombreCtrl.text.trim(),
+      'contratista_id': _contratistaId,
+      'matricula': _matriculaCtrl.text.trim(),
+    },
+  };
+
+  /// Choque exacto con otro registro (mismas reglas que Supabase).
+  DuplicadoMaestro? get _duplicado {
+    if (_nombreCtrl.text.trim().isEmpty) return null;
+    return buscarDuplicado(
+      widget.tabla,
+      ctrl.lista(widget.tabla),
+      _datos,
+      excluirId: _id,
+    );
+  }
+
+  /// Nombres parecidos (ej. "Agua Marina" y "LM Agua Marina") para no crear el mismo con otro nombre.
+  List<Map<String, dynamic>> get _parecidos {
+    final q = claveNombre(_nombreCtrl.text);
+    if (q.length < 3) return const [];
+    return ctrl
+        .lista(widget.tabla)
+        .where((r) {
+          if (r['id'] == _id) return false;
+          final n = claveNombre(r['nombre'] as String?);
+          return n != q && (n.contains(q) || q.contains(n) && n.length >= 3);
+        })
+        .take(4)
+        .toList();
+  }
+
+  String _padreDe(Map<String, dynamic> r) => switch (widget.tabla) {
+    'centros' => ctrl.getAreaNombre(r['area_id'] as String? ?? '') ?? '',
+    'embarcaciones' =>
+      ctrl.getContratistaNombre(r['contratista_id'] as String? ?? '') ?? '',
+    _ => '',
+  };
+
+  String? get _errorPadre {
+    if (!_intentoGuardar) return null;
+    if (widget.tabla == 'centros' && _areaId == null) return 'Elige el área.';
+    if (widget.tabla == 'embarcaciones' && _contratistaId == null) {
+      return 'Elige el contratista.';
+    }
+    return null;
+  }
+
+  String? get _errorRut {
+    final rut = _rutCtrl.text.trim();
+    if (widget.tabla != 'contratistas' || rut.isEmpty) return null;
+    return RutUtils.isValid(rut) ? null : 'RUT no válido.';
   }
 
   @override
   Widget build(BuildContext context) {
-    final titulo = isEditing
-        ? 'Editar ${_tituloSingular(widget.tabla)}'
-        : 'Agregar ${_tituloSingular(widget.tabla)}';
+    final dup = _duplicado;
+    final parecidos = dup == null ? _parecidos : const <Map<String, dynamic>>[];
+    final errorNombre = _intentoGuardar && _nombreCtrl.text.trim().isEmpty
+        ? 'Escribe el nombre.'
+        : null;
 
     return AnimatedPadding(
       duration: const Duration(milliseconds: 100),
-      padding: EdgeInsets.fromLTRB(
-        24,
-        20,
-        24,
-        MediaQuery.of(context).viewInsets.bottom + 24,
+      padding: EdgeInsets.only(
+        bottom: MediaQuery.of(context).viewInsets.bottom,
       ),
       child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
         child: Column(
           mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // Handle
-            Container(
-              width: 40,
-              height: 4,
-              decoration: BoxDecoration(
-                color: Colors.grey.shade300,
-                borderRadius: BorderRadius.circular(2),
-              ),
-            ),
-            const SizedBox(height: 16),
-            Text(
-              titulo,
-              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 20),
-            // Campos vinculados primero (area, contratista, etc.)
-            ..._buildCamposExtraAntes(),
-            // Campo nombre con autocomplete para detectar duplicados
-            _buildNombreField(),
-            // Campos extras después del nombre (matrícula, etc.)
-            ..._buildCamposDespues(),
-            const SizedBox(height: 16),
-            // Botones
-            if (isEditing) ...[
-              SizedBox(
-                width: double.infinity,
-                child: OutlinedButton.icon(
-                  onPressed: _saving ? null : _eliminar,
-                  icon: const Icon(
-                    Icons.delete_outline,
-                    size: 18,
-                    color: Colors.red,
-                  ),
-                  label: const Text(
-                    'Eliminar',
-                    style: TextStyle(color: Colors.red),
-                  ),
-                  style: OutlinedButton.styleFrom(
-                    side: const BorderSide(color: Colors.red),
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                  ),
+            Center(
+              child: Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: Colors.grey.shade300,
+                  borderRadius: BorderRadius.circular(2),
                 ),
               ),
-              const SizedBox(height: 8),
-            ],
+            ),
+            const SizedBox(height: 12),
             Row(
               children: [
                 Expanded(
-                  child: OutlinedButton(
-                    onPressed: _saving ? null : () => Navigator.pop(context),
-                    child: const Text('Cancelar'),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  flex: 2,
-                  child: FilledButton.icon(
-                    onPressed: _saving ? null : _guardar,
-                    icon: _saving
-                        ? const SizedBox(
-                            width: 18,
-                            height: 18,
-                            child: CircularProgressIndicator(
-                              color: Colors.white,
-                              strokeWidth: 2,
-                            ),
-                          )
-                        : Icon(isEditing ? Icons.save : Icons.add, size: 18),
-                    label: Text(
-                      _saving
-                          ? 'Guardando...'
-                          : isEditing
-                          ? 'Guardar'
-                          : 'Agregar',
-                    ),
-                    style: FilledButton.styleFrom(
-                      backgroundColor: AppTheme.primaryBlue,
-                      padding: const EdgeInsets.symmetric(vertical: 14),
+                  child: Text(
+                    isEditing ? 'Editar ${_tipo.singular}' : _tipo.nuevo,
+                    style: const TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.w800,
                     ),
                   ),
                 ),
+                if (isEditing)
+                  TextButton.icon(
+                    onPressed: _saving ? null : _eliminar,
+                    style: TextButton.styleFrom(
+                      foregroundColor: Colors.red.shade700,
+                    ),
+                    icon: const Icon(Icons.delete_outline_rounded, size: 20),
+                    label: const Text(
+                      'Eliminar',
+                      style: TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                  ),
               ],
+            ),
+            const SizedBox(height: 12),
+            SeccionFormulario(
+              titulo:
+                  'Datos ${_tipo.femenino ? 'de la' : 'del'} ${_tipo.singular}',
+              icono: _tipo.icono,
+              color: _kColor,
+              children: [
+                // Primero el padre (área o contratista): el duplicado depende de él.
+                ..._campoPadre(),
+                CampoTexto(
+                  etiqueta: 'Nombre',
+                  icono: Icons.badge_outlined,
+                  controller: _nombreCtrl,
+                  color: _kColor,
+                  mayusculas: TextCapitalization.words,
+                  errorText: errorNombre,
+                  onChanged: (_) => setState(() {}),
+                ),
+                ..._camposExtra(),
+              ],
+            ),
+            if (dup != null) ...[
+              AvisoFormulario(
+                icono: Icons.block_rounded,
+                color: Colors.red.shade700,
+                texto: dup.motivo,
+              ),
+              const SizedBox(height: 12),
+            ] else if (parecidos.isNotEmpty) ...[
+              _Parecidos(
+                tipo: _tipo,
+                items: parecidos,
+                padreDe: _padreDe,
+                onTap: (r) {
+                  Navigator.pop(context);
+                  widget.onEditarOtro?.call(r);
+                },
+              ),
+              const SizedBox(height: 12),
+            ],
+            SizedBox(
+              height: 54,
+              child: FilledButton.icon(
+                onPressed: _saving || dup != null || _errorRut != null
+                    ? null
+                    : _guardar,
+                style: FilledButton.styleFrom(
+                  backgroundColor: _kColor,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  textStyle: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                icon: _saving
+                    ? const SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(
+                          color: Colors.white,
+                          strokeWidth: 2,
+                        ),
+                      )
+                    : Icon(isEditing ? Icons.save_rounded : Icons.add_rounded),
+                label: Text(
+                  _saving
+                      ? 'Guardando…'
+                      : isEditing
+                      ? 'Guardar cambios'
+                      : 'Agregar ${_tipo.singular}',
+                ),
+              ),
             ),
           ],
         ),
@@ -847,126 +875,46 @@ class _FormularioSheetState extends State<_FormularioSheet> {
     );
   }
 
-  Widget _buildNombreField() {
-    final suggestions = _getSuggestions();
-
-    return RawAutocomplete<String>(
-      textEditingController: _nombreCtrl,
-      focusNode: _nombreFocusNode,
-      optionsBuilder: (textEditingValue) {
-        final text = textEditingValue.text.trim().toLowerCase();
-        if (text.isEmpty) return const Iterable<String>.empty();
-        return suggestions.where((s) => s.toLowerCase().contains(text));
-      },
-      fieldViewBuilder: (context, ctrl, focusNode, onSubmitted) {
-        return ValueListenableBuilder<TextEditingValue>(
-          valueListenable: ctrl,
-          builder: (context, value, _) {
-            return TextField(
-              controller: ctrl,
-              focusNode: focusNode,
-              autofocus: !isEditing,
-              decoration: InputDecoration(
-                labelText: 'Nombre',
-                border: const OutlineInputBorder(),
-                isDense: true,
-                suffixIcon: value.text.isNotEmpty
-                    ? IconButton(
-                        icon: const Icon(Icons.clear, size: 18),
-                        onPressed: () => ctrl.clear(),
-                      )
-                    : null,
-              ),
-            );
-          },
-        );
-      },
-      optionsViewBuilder: (context, onSelected, options) {
-        return Align(
-          alignment: Alignment.topLeft,
-          child: Material(
-            elevation: 4,
-            borderRadius: BorderRadius.circular(8),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxHeight: 160, maxWidth: 300),
-              child: ListView.builder(
-                padding: EdgeInsets.zero,
-                shrinkWrap: true,
-                itemCount: options.length,
-                itemBuilder: (context, index) {
-                  final option = options.elementAt(index);
-                  return ListTile(
-                    dense: true,
-                    leading: const Icon(
-                      Icons.info_outline,
-                      size: 16,
-                      color: Colors.orange,
-                    ),
-                    title: Text(option, style: const TextStyle(fontSize: 13)),
-                    subtitle: const Text(
-                      'Ya existe',
-                      style: TextStyle(fontSize: 11, color: Colors.orange),
-                    ),
-                    onTap: () => onSelected(option),
-                  );
-                },
-              ),
-            ),
-          ),
-        );
-      },
-    );
-  }
-
-  List<String> _getSuggestions() {
+  List<Widget> _campoPadre() {
     switch (widget.tabla) {
       case 'centros':
-        return ctrl.centros.map((c) => c['nombre'] as String).toList();
-      case 'contratistas':
-        return ctrl.contratistas.map((c) => c['nombre'] as String).toList();
-      case 'embarcaciones':
-        return ctrl.embarcaciones.map((e) => e['nombre'] as String).toList();
-      default:
-        return [];
-    }
-  }
-
-  /// Campos que van ANTES del nombre (dropdowns de vinculación)
-  List<Widget> _buildCamposExtraAntes() {
-    switch (widget.tabla) {
-      case 'centros':
-        final areaNombres = ctrl.areas
-            .map((a) => a['nombre'] as String)
-            .toList();
         return [
-          ValueListenableBuilder<String?>(
-            valueListenable: _areaNotifier,
-            builder: (context, areaValue, _) => CustomDropdown(
-              key: const ValueKey('area-dropdown'),
-              items: areaNombres,
-              value: areaValue,
-              label: 'Area',
-              enableSearch: areaNombres.length > 5,
-              onChanged: (val) => _areaNotifier.value = val,
-            ),
+          CampoSeleccion<String>(
+            etiqueta: 'Área',
+            icono: Icons.map_outlined,
+            color: _kColor,
+            hint: 'Elige el área',
+            ayuda: _errorPadre,
+            valor: _areaId,
+            opciones: [
+              for (final a in ctrl.areas)
+                OpcionSeleccion(
+                  valor: a['id'] as String,
+                  titulo: a['nombre'] as String? ?? '',
+                ),
+            ],
+            onChanged: (v) => setState(() => _areaId = v),
           ),
           const SizedBox(height: 12),
         ];
       case 'embarcaciones':
-        final contratistaNombres = ctrl.contratistas
-            .map((c) => c['nombre'] as String)
-            .toList();
         return [
-          ValueListenableBuilder<String?>(
-            valueListenable: _contratistaNotifier,
-            builder: (context, contratistaValue, _) => CustomDropdown(
-              key: const ValueKey('contratista-dropdown'),
-              items: contratistaNombres,
-              value: contratistaValue,
-              label: 'Contratista',
-              enableSearch: contratistaNombres.length > 5,
-              onChanged: (val) => _contratistaNotifier.value = val,
-            ),
+          CampoSeleccion<String>(
+            etiqueta: 'Contratista',
+            icono: Icons.engineering_outlined,
+            color: _kColor,
+            hint: 'Elige el contratista',
+            ayuda: _errorPadre,
+            valor: _contratistaId,
+            buscador: true,
+            opciones: [
+              for (final c in ctrl.contratistas)
+                OpcionSeleccion(
+                  valor: c['id'] as String,
+                  titulo: c['nombre'] as String? ?? '',
+                ),
+            ],
+            onChanged: (v) => setState(() => _contratistaId = v),
           ),
           const SizedBox(height: 12),
         ];
@@ -975,33 +923,35 @@ class _FormularioSheetState extends State<_FormularioSheet> {
     }
   }
 
-  /// Campos que van DESPUÉS del nombre (matrícula, etc.)
-  List<Widget> _buildCamposDespues() {
+  List<Widget> _camposExtra() {
     switch (widget.tabla) {
       case 'contratistas':
         return [
           const SizedBox(height: 12),
-          TextField(
+          CampoTexto(
+            etiqueta: 'RUT',
+            icono: Icons.pin_outlined,
             controller: _rutCtrl,
-            decoration: const InputDecoration(
-              labelText: 'RUT (opcional)',
-              hintText: 'Ej: 12.345.678-5',
-              border: OutlineInputBorder(),
-              isDense: true,
-            ),
-            inputFormatters: [RutInputFormatter()],
+            color: _kColor,
+            opcional: true,
+            hint: '12.345.678-5',
+            teclado: TextInputType.text,
+            formateadores: [RutInputFormatter()],
+            errorText: _errorRut,
+            onChanged: (_) => setState(() {}),
           ),
         ];
       case 'embarcaciones':
         return [
           const SizedBox(height: 12),
-          TextField(
+          CampoTexto(
+            etiqueta: 'Matrícula',
+            icono: Icons.confirmation_number_outlined,
             controller: _matriculaCtrl,
-            decoration: const InputDecoration(
-              labelText: 'Matricula (opcional)',
-              border: OutlineInputBorder(),
-              isDense: true,
-            ),
+            color: _kColor,
+            opcional: true,
+            mayusculas: TextCapitalization.characters,
+            onChanged: (_) => setState(() {}),
           ),
         ];
       default:
@@ -1010,53 +960,41 @@ class _FormularioSheetState extends State<_FormularioSheet> {
   }
 
   Future<void> _guardar() async {
-    final nombre = _nombreCtrl.text.trim();
-    if (nombre.isEmpty) {
-      _mostrarError('Ingresa el nombre');
-      return;
-    }
+    setState(() => _intentoGuardar = true);
+    if (_nombreCtrl.text.trim().isEmpty || _errorPadre != null) return;
 
     setState(() => _saving = true);
+    final r = await ctrl.guardar(widget.tabla, _datos, id: _id);
+    if (!mounted) return;
+    setState(() => _saving = false);
 
-    bool ok = false;
-    try {
-      switch (widget.tabla) {
-        case 'centros':
-          ok = await _guardarCentro(nombre);
-          break;
-        case 'contratistas':
-          ok = await _guardarContratista(nombre);
-          break;
-        case 'embarcaciones':
-          ok = await _guardarEmbarcacion(nombre);
-          break;
-      }
-    } finally {
-      if (mounted) setState(() => _saving = false);
+    if (!r.ok) {
+      _snack(r.mensaje, Colors.red.shade700);
+      return;
     }
-
-    if (ok && mounted) {
-      Navigator.pop(context);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            isEditing
-                ? '${_tituloSingular(widget.tabla)} actualizado'
-                : '"$nombre" creado',
-          ),
-          backgroundColor: Colors.green.shade700,
-        ),
-      );
-    }
+    Navigator.pop(context);
+    _snack(
+      r.mensaje,
+      r.pendiente ? Colors.orange.shade800 : Colors.green.shade700,
+    );
   }
 
   Future<void> _eliminar() async {
+    final nombre = widget.itemEditar!['nombre'];
+    final barcos = widget.tabla == 'contratistas'
+        ? ctrl.embarcaciones.where((e) => e['contratista_id'] == _id).length
+        : 0;
     final confirmar = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Confirmar eliminacion'),
+        title: Text('¿Eliminar ${_tipo.articulo} ${_tipo.singular}?'),
         content: Text(
-          '¿Eliminar "${widget.itemEditar!['nombre']}"? Esta accion no se puede deshacer.',
+          [
+            '"$nombre" se eliminará para todos los usuarios.',
+            if (barcos > 0)
+              'También se eliminarán sus $barcos embarcaci${barcos == 1 ? 'ón' : 'ones'}.',
+            'No se puede deshacer.',
+          ].join('\n\n'),
         ),
         actions: [
           TextButton(
@@ -1065,124 +1003,113 @@ class _FormularioSheetState extends State<_FormularioSheet> {
           ),
           TextButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Eliminar', style: TextStyle(color: Colors.red)),
+            style: TextButton.styleFrom(foregroundColor: Colors.red.shade700),
+            child: const Text('Eliminar'),
           ),
         ],
       ),
     );
-
     if (confirmar != true || !mounted) return;
 
     setState(() => _saving = true);
-    final ok = await ctrl.eliminarRegistro(
-      widget.tabla,
-      widget.itemEditar!['id'] as String,
-    );
-    if (mounted) setState(() => _saving = false);
-
-    if (ok && mounted) {
-      Navigator.pop(context);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('"${widget.itemEditar!['nombre']}" eliminado'),
-          backgroundColor: Colors.orange.shade700,
-        ),
-      );
-    } else if (mounted) {
-      _mostrarError('Error al eliminar');
-    }
-  }
-
-  Future<bool> _guardarCentro(String nombre) async {
-    if (_areaNotifier.value == null) {
-      _mostrarError('Selecciona un area');
-      return false;
-    }
-    final area = ctrl.areas.firstWhere(
-      (a) => a['nombre'] == _areaNotifier.value,
-      orElse: () => {},
-    );
-    if (area.isEmpty) {
-      _mostrarError('Area no encontrada');
-      return false;
-    }
-    final areaId = area['id'] as String;
-
-    if (isEditing) {
-      return ctrl.editarCentro(
-        widget.itemEditar!['id'] as String,
-        nombre,
-        areaId,
-      );
-    }
-    return ctrl.crearCentro(nombre, areaId);
-  }
-
-  Future<bool> _guardarContratista(String nombre) async {
-    final rut = _rutCtrl.text.trim();
-    final rutNorm = rut.isNotEmpty ? RutUtils.normalize(rut) : null;
-    if (isEditing) {
-      return ctrl.editarContratista(
-        widget.itemEditar!['id'] as String,
-        nombre,
-        rut: rutNorm,
-      );
-    }
-    return ctrl.crearContratista(nombre, rut: rutNorm);
-  }
-
-  Future<bool> _guardarEmbarcacion(String nombre) async {
-    if (_contratistaNotifier.value == null) {
-      _mostrarError('Selecciona un contratista');
-      return false;
-    }
-    final contratista = ctrl.contratistas.firstWhere(
-      (c) => c['nombre'] == _contratistaNotifier.value,
-      orElse: () => {},
-    );
-    if (contratista.isEmpty) {
-      _mostrarError('Contratista no encontrado');
-      return false;
-    }
-    final contratistaId = contratista['id'] as String;
-    final matricula = _matriculaCtrl.text.trim();
-
-    if (isEditing) {
-      return ctrl.editarEmbarcacion(
-        widget.itemEditar!['id'] as String,
-        nombre,
-        contratistaId,
-        matricula.isEmpty ? null : matricula,
-      );
-    }
-    return ctrl.crearEmbarcacion(
-      nombre,
-      contratistaId,
-      matricula.isEmpty ? null : matricula,
-    );
-  }
-
-  void _mostrarError(String msg) {
+    final r = await ctrl.eliminar(widget.tabla, _id!);
     if (!mounted) return;
+    setState(() => _saving = false);
+
+    if (!r.ok) {
+      _snack(r.mensaje, Colors.red.shade700);
+      return;
+    }
+    Navigator.pop(context);
+    _snack(r.mensaje, Colors.green.shade700);
+  }
+
+  void _snack(String msg, Color color) {
     ScaffoldMessenger.of(
       context,
-    ).showSnackBar(SnackBar(content: Text(msg), backgroundColor: Colors.red));
-  }
-
-  String _tituloSingular(String tabla) {
-    switch (tabla) {
-      case 'centros':
-        return 'Centro';
-      case 'contratistas':
-        return 'Contratista';
-      case 'embarcaciones':
-        return 'Embarcacion';
-      default:
-        return '';
-    }
+    ).showSnackBar(SnackBar(content: Text(msg), backgroundColor: color));
   }
 }
 
+/// Registros con nombre parecido: tocar uno lo abre para editar en vez de crear otro.
+class _Parecidos extends StatelessWidget {
+  final _Tipo tipo;
+  final List<Map<String, dynamic>> items;
+  final String Function(Map<String, dynamic>) padreDe;
+  final ValueChanged<Map<String, dynamic>> onTap;
+
+  const _Parecidos({
+    required this.tipo,
+    required this.items,
+    required this.padreDe,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final color = Colors.orange.shade800;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(12, 12, 12, 6),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.info_outline_rounded, color: color, size: 20),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  '¿Es alguno de estos? Tócalo para editarlo.',
+                  style: TextStyle(fontWeight: FontWeight.w700, color: color),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          for (final r in items)
+            InkWell(
+              borderRadius: BorderRadius.circular(8),
+              onTap: () => onTap(r),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 4),
+                child: Row(
+                  children: [
+                    Icon(tipo.icono, size: 17, color: Colors.grey.shade600),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text.rich(
+                        TextSpan(
+                          text: r['nombre'] as String? ?? '',
+                          style: const TextStyle(fontWeight: FontWeight.w700),
+                          children: [
+                            if (padreDe(r).isNotEmpty)
+                              TextSpan(
+                                text: ' · ${padreDe(r)}',
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w400,
+                                  color: Colors.grey.shade700,
+                                ),
+                              ),
+                          ],
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    Icon(Icons.edit_outlined, size: 17, color: color),
+                  ],
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
 // ─── Tab Usuarios (solo superAdmin) ─────────────────────────────────────────
 
 class _UsuariosTab extends StatefulWidget {

@@ -23,6 +23,7 @@ import '../../formative_activities/services/formative_activity_pdf_service.dart'
 import '../../formative_activities/data/repositories/local_formative_activity_repository.dart';
 import '../../registro_inmersiones/services/registro_inmersion_sync.dart';
 import '../../turno/services/turno_sync.dart';
+import '../../admin/domain/maestros_reglas.dart';
 import 'dart:convert';
 
 class SyncService {
@@ -3498,6 +3499,10 @@ class SyncService {
         await _dbHelper.markMasterDataSynced(tabla, row['id'] as String);
         exitosos++;
       } catch (e) {
+        if (esErrorDuplicado(e) && await _adoptarMaestroExistente(tabla, row)) {
+          exitosos++;
+          continue;
+        }
         fallidos++;
         ultimoError = e.toString();
         debugPrint("🔍 DEBUG-SYNC [_syncTabla] $tabla upsert ❌ FALLÓ: $e");
@@ -3507,6 +3512,44 @@ class SyncService {
       "🔍 DEBUG-SYNC [_syncTabla] $tabla RESUMEN: $exitosos/${pendientes.length} OK, $fallidos fallidos",
     );
     return (exitosos: exitosos, fallidos: fallidos, ultimoError: ultimoError);
+  }
+
+  /// Un maestro creado sin conexión chocó con un índice único: si en Supabase ya está el mismo registro (mismo
+  /// nombre en el mismo área/contratista, o mismo RUT) creado por otro, el teléfono se queda con ese y le pasa lo que
+  /// apuntaba al id local. No aplica a ediciones (el id ya existe en Supabase) ni a choques solo de matrícula: esos
+  /// quedan fallidos para que el usuario los corrija.
+  Future<bool> _adoptarMaestroExistente(
+    String tabla,
+    Map<String, dynamic> row,
+  ) async {
+    try {
+      final id = row['id'] as String;
+      final columnas = DatabaseHelper.columnasMaestro[tabla]!.join(', ');
+      final propio = await _supabase
+          .from(tabla)
+          .select('id')
+          .eq('id', id)
+          .maybeSingle();
+      if (propio != null) return false;
+
+      var query = _supabase.from(tabla).select(columnas);
+      if (tabla == 'centros') query = query.eq('area_id', row['area_id']);
+      if (tabla == 'embarcaciones') {
+        query = query.eq('contratista_id', row['contratista_id']);
+      }
+      final candidatos = List<Map<String, dynamic>>.from(await query);
+      final dup = buscarDuplicado(tabla, candidatos, row);
+      if (dup == null || !dup.mismoRegistro) return false;
+
+      await _dbHelper.reasignarIdMaestro(tabla, id, dup.existente);
+      debugPrint(
+        '🔁 $tabla "${row['nombre']}": ya existía en Supabase, se usa ${dup.existente['id']}',
+      );
+      return true;
+    } catch (e) {
+      debugPrint('⚠️ No se pudo resolver el duplicado de $tabla: $e');
+      return false;
+    }
   }
 
   // --- 5.5. RECUPERAR numero_reporte FALTANTE ---

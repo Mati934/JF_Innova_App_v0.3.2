@@ -3570,4 +3570,94 @@ class DatabaseHelper {
     final db = await database;
     await db.update(tabla, {'subido': 1}, where: 'id = ?', whereArgs: [id]);
   }
+
+  /// Columnas que se guardan de cada dato maestro editable desde Administración.
+  static const columnasMaestro = {
+    'centros': ['id', 'nombre', 'area_id'],
+    'contratistas': ['id', 'nombre', 'rut'],
+    'embarcaciones': ['id', 'nombre', 'contratista_id', 'matricula'],
+  };
+
+  /// Inserta o reemplaza un dato maestro (centro, contratista o embarcación). `subido: true` cuando ya está en
+  /// Supabase; `false` cuando se guardó sin conexión y lo sube el sync.
+  Future<void> guardarMaestroLocal(
+    String tabla,
+    Map<String, dynamic> fila, {
+    required bool subido,
+  }) async {
+    final db = await database;
+    await db.insert(tabla, {
+      for (final c in columnasMaestro[tabla]!) c: fila[c],
+      'subido': subido ? 1 : 0,
+    }, conflictAlgorithm: ConflictAlgorithm.replace);
+  }
+
+  /// Tablas locales que apuntan a cada maestro (columna y tablas). Lista fija: una tabla nueva con esas columnas
+  /// se agrega aquí a mano (lo vigila test/maestros_duplicados_test.dart).
+  static const referenciasMaestro = {
+    'centros': (
+      'centro_id',
+      [
+        'actividades_pendientes',
+        'ast_informes_pendientes',
+        'ast_hallazgos_abiertos',
+        'turnos',
+        'registros_inmersion_pendientes',
+        'tickets_pendientes',
+      ],
+    ),
+    'contratistas': (
+      'contratista_id',
+      [
+        'embarcaciones',
+        'actividades_pendientes',
+        'personal_externo',
+        'ast_informes_pendientes',
+        'ast_hallazgos_abiertos',
+        'registros_inmersion_pendientes',
+      ],
+    ),
+    'embarcaciones': (
+      'embarcacion_id',
+      [
+        'actividades_pendientes',
+        'ast_informes_pendientes',
+        'inspeccion_obs_abiertas',
+        'ast_hallazgos_abiertos',
+        'tickets_pendientes',
+      ],
+    ),
+  };
+
+  /// Un maestro creado sin conexión resultó existir ya en Supabase con otro id: se queda el del servidor ([remoto]),
+  /// todo lo local que apuntaba al id local (inspecciones, embarcaciones de un contratista, personal…) pasa al id
+  /// del servidor y se borra la copia local.
+  Future<void> reasignarIdMaestro(
+    String tabla,
+    String idLocal,
+    Map<String, dynamic> remoto,
+  ) async {
+    final (fk, tablas) = referenciasMaestro[tabla]!;
+    final idNuevo = remoto['id'] as String;
+    final db = await database;
+    await db.transaction((txn) async {
+      for (final nombre in tablas) {
+        // La tabla o la columna pueden no existir en bases viejas o de prueba.
+        final cols = await txn.rawQuery('PRAGMA table_info("$nombre")');
+        if (cols.any((c) => c['name'] == fk)) {
+          await txn.update(
+            nombre,
+            {fk: idNuevo},
+            where: '$fk = ?',
+            whereArgs: [idLocal],
+          );
+        }
+      }
+      await txn.delete(tabla, where: 'id = ?', whereArgs: [idLocal]);
+      await txn.insert(tabla, {
+        for (final c in columnasMaestro[tabla]!) c: remoto[c],
+        'subido': 1,
+      }, conflictAlgorithm: ConflictAlgorithm.replace);
+    });
+  }
 }

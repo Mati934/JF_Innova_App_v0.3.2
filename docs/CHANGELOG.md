@@ -7,6 +7,9 @@
 
 ## 2026-12-09
 
+- [Administración] Datos maestros: crear, editar y eliminar centros, contratistas y embarcaciones va directo al servidor, y al abrir la pestaña la lista se actualiza desde el servidor (antes quedaba la lista vieja del teléfono hasta el siguiente sync). Antes de guardar avisa si ya existe (mismo nombre en la misma área o contratista, RUT o matrícula repetidos) y muestra nombres parecidos. Sin conexión se guarda en el teléfono como "Sin subir"; eliminar necesita conexión. Al eliminar un contratista avisa cuántas embarcaciones se borran con él.
+- [Sincronización] Un centro, contratista o embarcación creado sin conexión que ya existía en el servidor (lo agregó otra persona) ya no queda trabado con "Registro duplicado": el teléfono se queda con el del servidor y le pasa lo que apuntaba al registro local. Caso real: "Servimar I" en SERVIMAR.
+- [Administración] Datos maestros con la interfaz nueva: pestañas Centros/Contratistas/Embarcaciones, buscador y lista directa (tocar para editar), botón para agregar, estado de actualización y deslizar para actualizar.
 - [App] Versión 0.8.1+68 subida a Firebase App Distribution (testeo-yashin, lanzamiento) y build iOS por Codemagic: filtros de Tickets e Historial por pauta de embarcación y tipo de informe.
 
 ## 2026-12-08
