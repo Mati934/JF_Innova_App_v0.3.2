@@ -26,7 +26,7 @@ version: 0.8.1+68
 # 0.7.9+65 29-11-2026, subida a testers (Android: testeo-yashin). Falta lanzamiento.
 # 0.7.10+66 05-12-2026, nueva version subida a produccion (Android: testeo-yashin, lanzamiento; iOS por Codemagic). Arreglo Tickets 400.
 # 0.8.0+67 08-12-2026, nueva version subida a produccion (Android: testeo-yashin, lanzamiento; iOS por Codemagic). Pre zarpe, pautas de embarcación, puerto cerrado No aplica, formulario con interfaz nueva.
-# 0.8.1+68 09-12-2026, compilada (filtros de tickets e historial por pauta de embarcación y tipo de informe: Inicial, Consecutiva, Pre zarpe). Pendiente de subir.
+# 0.8.1+68 09-12-2026, nueva version subida a produccion (Android: testeo-yashin, lanzamiento; iOS por Codemagic). Filtros de tickets e historial por pauta de embarcación y tipo de informe.
 environment:
   sdk: ^3.10.4
 

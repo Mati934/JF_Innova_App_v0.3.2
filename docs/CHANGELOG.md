@@ -5,6 +5,10 @@
 > Desde esa fecha se mantiene con la skill `documentar-app`.
 > Formato: `## AAAA-MM-DD` + líneas `- [Módulo] qué cambió para el usuario`.
 
+## 2026-12-09
+
+- [App] Versión 0.8.1+68 subida a Firebase App Distribution (testeo-yashin, lanzamiento) y build iOS por Codemagic: filtros de Tickets e Historial por pauta de embarcación y tipo de informe.
+
 ## 2026-12-08
 
 - [Tickets] Filtro **Origen** separa embarcación por pauta (todas, Original, Seguridad, Habitabilidad) y nuevo filtro **Tipo de informe** (Inicial, Consecutiva, Pre zarpe). Confirmado: las pautas y el pre zarpe generan tickets automáticos igual que la embarcación original.
