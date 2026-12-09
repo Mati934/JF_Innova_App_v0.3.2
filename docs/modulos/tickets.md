@@ -2,7 +2,7 @@
 
 > **Para qué es:** Ficha del módulo Tickets: qué hace hoy, reglas de negocio, tablas, pantallas y pendientes.
 
-> Clave: `TICKETS` · Estado: en producción · Solo online · Última revisión: 2026-12-05
+> Clave: `TICKETS` · Estado: en producción · Solo online · Última revisión: 2026-12-08
 > Empresas con el módulo (2026-10-22): AquaChile, JF Innova, Servimaf.
 > Detalle: [ACTUALIZACION_TICKETS_2026-09-03.md](../planificacion/01_realizados/ACTUALIZACION_TICKETS_2026-09-03.md).
 
@@ -68,10 +68,16 @@ stateDiagram-v2
 - La tarjeta del listado tiene una **franja de color según el origen** (AST cian, inspección azul,
   solicitud gris) con el N° de informe o AST, y muestra embarcación, servicio (contratista), centro, el texto
   del ítem principal con su foto en miniatura y cuántas veces se detectó el hallazgo.
-- Filtros: estado, tipo, origen (buceo, embarcación, AST; columna `tipo_inspeccion`), área, centro, embarcación,
-  contratista (en Supabase) y, calculados en la app, **Plazo** (vencido, vence
+- Filtros: estado, tipo, origen (buceo, embarcación —todas o por pauta: Original, Seguridad, Habitabilidad—,
+  AST; columna `tipo_inspeccion`), **tipo de informe** (Inicial, Consecutiva, Pre zarpe; 2026-12-08), área, centro,
+  embarcación, contratista (en Supabase). La pauta y el tipo de informe no están en `tickets`: se filtran por la
+  inspección que originó el ticket (join `actividades!inner` por `inspeccion_id`); los tickets de AST y las
+  solicitudes no entran en esos filtros y, calculados en la app, **Plazo** (vencido, vence
   en 3 días o menos, al día) y **Responsable** (tomados por mí). Un ticket sin ítems (solicitud)
   se puede finalizar directamente.
+- Las pautas Seguridad / Habitabilidad y el pre zarpe generan tickets automáticos igual que la embarcación
+  original: comparten `tipo_actividad` (`INSPECCION_EMBARCACION`, o buceo en pre zarpe de buceo). La criticidad
+  `Importante` se guarda en el hallazgo (verificado 2026-12-08).
 - Eliminar (borrado lógico): el autor o un admin.
 - Sin conexión, el módulo muestra un bloqueo (no funciona offline).
 

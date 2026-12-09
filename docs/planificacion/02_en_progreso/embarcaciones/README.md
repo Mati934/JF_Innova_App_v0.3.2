@@ -48,8 +48,7 @@ historial en línea y los ajustes del dashboard (abajo). Se deja de lado por aho
 
 ## Pendiente
 
-- Aplicar `supabase_migration_historial_pre_zarpe_v1.sql` (raíz del repo) en el SQL Editor: historial en línea con
-  chip PRE ZARPE y nombre de la pauta. La app ya lo lee y funciona igual sin él.
+- ~~Aplicar `supabase_migration_historial_pre_zarpe_v1.sql`~~: aplicada (verificado 2026-12-08).
 - Dashboard (otro repo, anotado en [PENDIENTES_DASHBOARD §7](../../03_por_realizar/PENDIENTES_DASHBOARD.md)): pre zarpe, área por `area_id` sin centro, resultados
   `CUMPLE CONFORME` / `CUMPLE CON OBSERVACIONES` / `NO CUMPLE` y criticidad `Importante` (orden y colores).
 - Datos viejos: `puerto_abierto` quedó en `false` en 872 de 905 inspecciones de buceo y 87 de 92 de embarcación por un

@@ -50,6 +50,75 @@ void main() {
       );
     });
 
+    test('embarcación se separa por pauta y filtra por tipo de informe', () {
+      expect(
+        HistoryController.tipoLabel({
+          'tipo_registro': 'INSPECCION_EMBARCACION',
+          'formato_informe': null,
+        }),
+        'Embarcación · Original',
+      );
+      expect(
+        HistoryController.tipoLabel({
+          'tipo_registro': 'INSPECCION_EMBARCACION',
+          'formato_informe': 'SEGURIDAD',
+        }),
+        'Embarcación · Seguridad',
+      );
+      const preZarpeNube = {
+        'tipo_registro': 'INSPECCION_EMBARCACION',
+        'es_pre_zarpe': true,
+        'numero_seguimiento': 0,
+      };
+      const preZarpeLocal = {
+        'tipo_registro': 'INSPECCION_BUCEO',
+        'es_pre_zarpe': 1,
+        'numero_seguimiento': 0,
+      };
+      const consecutiva = {
+        'tipo_registro': 'INSPECCION_BUCEO',
+        'es_pre_zarpe': false,
+        'numero_seguimiento': 1,
+      };
+      const viejaSinSeguimiento = {
+        'tipo_registro': 'INSPECCION_BUCEO',
+        'numero_seguimiento': null,
+      };
+      const filtro = {'tipo_informe': 'PRE_ZARPE'};
+      expect(
+        HistoryController.matchesHistoryFilters(preZarpeNube, filtro),
+        isTrue,
+      );
+      expect(
+        HistoryController.matchesHistoryFilters(preZarpeLocal, filtro),
+        isTrue,
+      );
+      expect(
+        HistoryController.matchesHistoryFilters(consecutiva, filtro),
+        isFalse,
+      );
+      expect(
+        HistoryController.matchesHistoryFilters(consecutiva, {
+          'tipo_informe': 'CONSECUTIVA',
+        }),
+        isTrue,
+      );
+      expect(
+        HistoryController.matchesHistoryFilters(viejaSinSeguimiento, {
+          'tipo_informe': 'INICIAL',
+        }),
+        isTrue,
+      );
+      // Otros módulos no tienen tipo de informe.
+      expect(
+        HistoryController.matchesHistoryFilters(
+          {'modulo': 'AST', 'tipo_registro': 'AST'},
+          {'tipo_informe': 'INICIAL'},
+        ),
+        isFalse,
+      );
+    });
+
     test('deduce área del centro y contratista de la embarcación', () {
       final row = HistoryController.enrichRow(
         {'centro_id': 'c1', 'embarcacion_id': 'e1'},

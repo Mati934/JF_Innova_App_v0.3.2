@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../inspection/domain/tipos_inspeccion.dart';
 import '../../../../shared/widgets/custom_filter_sheet.dart';
 import '../../../../shared/widgets/gradient_app_bar.dart';
 import '../controllers/ticket_list_controller.dart';
@@ -290,9 +291,24 @@ class _TicketListScreenState extends State<TicketListScreen> {
         key: 'tipo_inspeccion',
         label: 'Origen',
         icon: Icons.assignment_outlined,
-        items: ['Buceo', 'Embarcación', 'AST'],
+        items: [
+          'Buceo',
+          'Embarcación (todas)',
+          'Embarcación · Original',
+          'Embarcación · Seguridad',
+          'Embarcación · Habitabilidad',
+          'AST',
+        ],
         resolveId: _tipoInspeccionLabelToValue,
         resolveDisplayName: _tipoInspeccionValueToLabel,
+      ),
+      FilterDef(
+        key: 'tipo_informe',
+        label: 'Tipo de informe',
+        icon: Icons.description_outlined,
+        items: TipoInformeFiltro.etiquetas,
+        resolveId: TipoInformeFiltro.valorDe,
+        resolveDisplayName: TipoInformeFiltro.etiquetaDe,
       ),
       const FilterDef(
         key: 'plazo',
@@ -417,16 +433,24 @@ String _tipoValueToLabel(String value) => switch (value) {
   _ => value,
 };
 
+// Las pautas se filtran como `tipo|formato` (mismo valor que
+// `OpcionInspeccion.clave`); el repositorio separa las dos partes.
 String _tipoInspeccionLabelToValue(String label) => switch (label) {
   'Buceo' => 'INSPECCION_BUCEO',
-  'Embarcación' => 'INSPECCION_EMBARCACION',
+  'Embarcación (todas)' => 'INSPECCION_EMBARCACION',
+  'Embarcación · Original' => 'INSPECCION_EMBARCACION|ESTANDAR',
+  'Embarcación · Seguridad' => 'INSPECCION_EMBARCACION|SEGURIDAD',
+  'Embarcación · Habitabilidad' => 'INSPECCION_EMBARCACION|HABITABILIDAD',
   'AST' => 'AST',
   _ => label,
 };
 
 String _tipoInspeccionValueToLabel(String value) => switch (value) {
   'INSPECCION_BUCEO' => 'Buceo',
-  'INSPECCION_EMBARCACION' => 'Embarcación',
+  'INSPECCION_EMBARCACION' => 'Embarcación (todas)',
+  'INSPECCION_EMBARCACION|ESTANDAR' => 'Embarcación · Original',
+  'INSPECCION_EMBARCACION|SEGURIDAD' => 'Embarcación · Seguridad',
+  'INSPECCION_EMBARCACION|HABITABILIDAD' => 'Embarcación · Habitabilidad',
   'AST' => 'AST',
   _ => value,
 };

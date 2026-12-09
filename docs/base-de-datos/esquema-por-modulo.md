@@ -180,5 +180,5 @@ No tiene tablas propias. En línea usa la RPC `historial_autorizado(p_empresa_id
 checklists configurables y registros de inmersión (verificado 2026-12-08). Columnas: id, modulo, tipo_registro,
 estado, ubicacion, fecha_realizacion, numero_reporte, pdf_url, pdf_certificado_url, inspector_nombre,
 numero_seguimiento, usuario_id, centro_id, embarcacion_id, empresa_id (+ `empresa_nombre` en la RPC).
-`supabase_migration_historial_pre_zarpe_v1.sql` (pendiente de aplicar) suma `es_pre_zarpe`, `formato_informe` y `area_id` (área del centro o, sin centro, la de la actividad).
+`supabase_migration_historial_pre_zarpe_v1.sql` (aplicada; verificado 2026-12-08) suma `es_pre_zarpe`, `formato_informe` y `area_id` (área del centro o, sin centro, la de la actividad).
 Sin conexión lee `actividades_pendientes` (solo inspecciones).

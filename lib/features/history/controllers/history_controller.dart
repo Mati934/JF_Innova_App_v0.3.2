@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../../core/services/user_session.dart';
+import '../../inspection/domain/formato_inspeccion.dart';
+import '../../inspection/domain/tipos_inspeccion.dart';
 import '../data/repositories/local_history_repository.dart';
 import '../data/repositories/supabase_history_repository.dart';
 
@@ -21,6 +23,7 @@ class HistoryController extends ChangeNotifier {
   String? filtroAreaId;
   String? filtroContratistaId;
   String? filtroTipo; // Ver [tipoLabel]; null = todos
+  String? filtroTipoInforme; // Ver [TipoInformeFiltro]; null = todos
 
   /// Tipos vistos en las cargas (no se achica al filtrar), para el filtro "Tipo".
   final Set<String> tiposDisponibles = {};
@@ -233,6 +236,8 @@ class HistoryController extends ChangeNotifier {
   /// Nombre del tipo de registro para el filtro "Tipo". Las inspecciones se
   /// separan por tipo (buceo, embarcación, registro de actividad); el resto
   /// usa el módulo que entrega el historial (AST, Hidroser, checklists…).
+  /// Embarcación se separa por pauta (Original, Seguridad, Habitabilidad,
+  /// Searov) con los mismos nombres de "Nueva inspección".
   static String tipoLabel(Map<String, dynamic> row) {
     final modulo = row['modulo']?.toString() ?? '';
     final tipo = row['tipo_registro']?.toString() ?? '';
@@ -240,7 +245,13 @@ class HistoryController extends ChangeNotifier {
       case 'INSPECCION_BUCEO':
         return 'Inspección de buceo';
       case 'INSPECCION_EMBARCACION':
-        return 'Inspección de embarcación';
+        final formato = row['formato_informe']?.toString();
+        return TipoInspeccion.etiqueta(
+          tipo,
+          (formato == null || formato.isEmpty)
+              ? FormatoInspeccion.estandar
+              : formato,
+        );
       case 'ACTIVIDAD_FORMATIVA':
         return 'Registro de actividad';
       case 'REGISTRO_INMERSIONES':
@@ -292,9 +303,11 @@ class HistoryController extends ChangeNotifier {
     for (final entry in filters.entries) {
       final value = entry.value;
       if (value.isEmpty) continue;
-      final actual = entry.key == 'tipo'
-          ? tipoLabel(row)
-          : row[entry.key]?.toString();
+      final actual = switch (entry.key) {
+        'tipo' => tipoLabel(row),
+        'tipo_informe' => TipoInformeFiltro.deFila(row),
+        _ => row[entry.key]?.toString(),
+      };
       if (actual != value) return false;
     }
     return true;
@@ -303,6 +316,7 @@ class HistoryController extends ChangeNotifier {
   /// Aplica filtros desde un Map (e.g. desde CustomFilterSheet).
   void applyFilters(Map<String, String> filters) {
     filtroTipo = filters['tipo'];
+    filtroTipoInforme = filters['tipo_informe'];
     filtroCentroId = filters['centro_id'];
     filtroUsuarioId = filters['usuario_id'];
     filtroEmbarcacionId = filters['embarcacion_id'];
@@ -315,6 +329,7 @@ class HistoryController extends ChangeNotifier {
   Map<String, String> get activeFilters {
     final m = <String, String>{};
     if (filtroTipo != null) m['tipo'] = filtroTipo!;
+    if (filtroTipoInforme != null) m['tipo_informe'] = filtroTipoInforme!;
     if (filtroCentroId != null) m['centro_id'] = filtroCentroId!;
     if (filtroUsuarioId != null) m['usuario_id'] = filtroUsuarioId!;
     if (filtroEmbarcacionId != null) m['embarcacion_id'] = filtroEmbarcacionId!;

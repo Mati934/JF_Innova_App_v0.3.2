@@ -70,7 +70,8 @@ class TicketListController extends ChangeNotifier {
   List<Map<String, dynamic>> catalogoEmbarcaciones = [];
   List<Map<String, dynamic>> catalogoContratistas = [];
 
-  // Filtros activos (claves: estado, tipo_ticket, tipo_inspeccion, centro_id,
+  // Filtros activos (claves: estado, tipo_ticket, tipo_inspeccion,
+  // tipo_informe, centro_id,
   // embarcacion_id, area_id, contratista_id; y en la app: plazo, responsable)
   Map<String, String> activeFilters = {};
 
@@ -143,6 +144,7 @@ class TicketListController extends ChangeNotifier {
         estado: activeFilters['estado'],
         tipoTicket: activeFilters['tipo_ticket'],
         tipoInspeccion: activeFilters['tipo_inspeccion'],
+        tipoInforme: activeFilters['tipo_informe'],
         centroId: activeFilters['centro_id'],
         embarcacionId: activeFilters['embarcacion_id'],
         areaId: activeFilters['area_id'],

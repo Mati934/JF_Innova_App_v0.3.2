@@ -89,6 +89,45 @@ enum TipoInforme {
   const TipoInforme(this.etiqueta);
 }
 
+/// Filtro "Tipo de informe" de Tickets e Historial (2026-12-08).
+/// Valores: `INICIAL`, `CONSECUTIVA`, `PRE_ZARPE`. Pre zarpe manda sobre
+/// `numero_seguimiento` (un pre zarpe se guarda con 0).
+class TipoInformeFiltro {
+  static const inicial = 'INICIAL';
+  static const consecutiva = 'CONSECUTIVA';
+  static const preZarpe = 'PRE_ZARPE';
+
+  static const _etiquetas = {
+    inicial: 'Inicial',
+    consecutiva: 'Consecutiva',
+    preZarpe: 'Pre zarpe',
+  };
+
+  static List<String> get etiquetas => _etiquetas.values.toList();
+
+  static String valorDe(String etiqueta) =>
+      _etiquetas.entries
+          .where((e) => e.value == etiqueta)
+          .map((e) => e.key)
+          .firstOrNull ??
+      etiqueta;
+
+  static String etiquetaDe(String valor) => _etiquetas[valor] ?? valor;
+
+  /// Tipo de informe de una fila del historial (local: `es_pre_zarpe` 0/1;
+  /// nube: bool). Null si no es inspección de buceo o embarcación.
+  static String? deFila(Map<String, dynamic> row) {
+    final tipo = row['tipo_registro']?.toString();
+    if (tipo != TipoInspeccion.buceo && tipo != TipoInspeccion.embarcacion) {
+      return null;
+    }
+    final pz = row['es_pre_zarpe'];
+    if (pz == true || pz == 1) return preZarpe;
+    final seg = int.tryParse(row['numero_seguimiento']?.toString() ?? '') ?? 0;
+    return seg > 0 ? consecutiva : inicial;
+  }
+}
+
 /// Actividades con puerto cerrado. El código se guarda tal cual.
 /// Desde 2026-12-08 solo estas tres (se quitaron Charlas de seguridad y
 /// Limpieza de playa; los registros viejos conservan su texto en

@@ -34,7 +34,7 @@ de informe oficial. Los "No cumple" alimentan el módulo de [Tickets](tickets.md
   **sin centro** (si se había elegido, se quita), guarda el área en `actividades.area_id` (el área y el cliente del PDF
   salen de ahí) y el servicio queda siempre habilitado: se guarda `estado_faena = HABILITADA` y se muestra
   "Servicio Habilitado". En buceo no se puede forzar suspensión. Historial local: chip PRE ZARPE; historial en
-  línea: igual cuando se aplique `supabase_migration_historial_pre_zarpe_v1.sql`. El dashboard aún no lo distingue.
+  línea: igual (`supabase_migration_historial_pre_zarpe_v1.sql` aplicada). Tickets e Historial filtran por tipo de informe y por pauta. El dashboard aún no lo distingue.
 - **Buceo**: exige al menos **1 participante** en la cuadrilla para finalizar
   (confirmado 2026-10-22). Registra nivel de buceo (`Superficie, Basico,
   Intermedio, Avanzado`), profundidad máxima, compresores y supervisor.
@@ -45,7 +45,9 @@ de informe oficial. Los "No cumple" alimentan el módulo de [Tickets](tickets.md
 - **NC** exige observación; se registra criticidad (`Tolerable / Moderado / Intolerable`).
 - **Pautas de embarcación Seguridad y Habitabilidad** (2026-12-08): tipos "Embarcación · Seguridad" y
   "Embarcación · Habitabilidad" (`formato_informe` = `SEGURIDAD` / `HABITABILIDAD`, mismo `tipo_actividad`
-  `INSPECCION_EMBARCACION` y misma numeración). La criticidad de cada pregunta viene fija del Excel del cliente
+  `INSPECCION_EMBARCACION` y misma numeración: el correlativo de embarcación es uno solo por empresa para Original,
+  Seguridad, Habitabilidad, Searov y pre zarpe, y sigue desde el último número de embarcación; verificado en el trigger
+  `asignar_numero_informe` 2026-12-08). Generan tickets automáticos igual que la Original. La criticidad de cada pregunta viene fija del Excel del cliente
   (`Tolerable`, `Moderado`, `Importante`, `Intolerable`): se muestra con candado al marcar No cumple y no se edita.
   Resultado ponderado (pesos 1-2-3-4, umbral 80 %): **Cumple conforme**, **Cumple con observaciones** (algún NC no
   tolerable) o **No cumple** (algún Intolerable o menos de 80 %); se guarda en `estado_faena` y sale en el PDF como
@@ -96,7 +98,6 @@ de informe oficial. Los "No cumple" alimentan el módulo de [Tickets](tickets.md
 
 ## Pendientes
 
-- Aplicar `supabase_migration_historial_pre_zarpe_v1.sql` (historial en línea con pre zarpe y pauta).
 - Dashboard: pre zarpe, área por `area_id` sin centro, resultados de pauta y criticidad `Importante`
   ([PENDIENTES_DASHBOARD §7](../planificacion/03_por_realizar/PENDIENTES_DASHBOARD.md)).
 - Decidir si se corrige `puerto_abierto` en las inspecciones antiguas (quedó `false` por un error del guardado,

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/widgets/custom_filter_sheet.dart';
+import '../../../inspection/domain/tipos_inspeccion.dart';
 import '../../../../shared/widgets/gradient_app_bar.dart';
 import '../../controllers/history_controller.dart';
 import '../widgets/history_card.dart';
@@ -191,6 +192,14 @@ class _HistoryScreenState extends State<HistoryScreen> {
         icon: Icons.category_rounded,
         items: tipos,
         enableSearch: tipos.length > 6,
+      ),
+      FilterDef(
+        key: 'tipo_informe',
+        label: 'Tipo de informe',
+        icon: Icons.description_outlined,
+        items: TipoInformeFiltro.etiquetas,
+        resolveId: TipoInformeFiltro.valorDe,
+        resolveDisplayName: TipoInformeFiltro.etiquetaDe,
       ),
     ];
 

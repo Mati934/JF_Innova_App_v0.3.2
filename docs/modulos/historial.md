@@ -2,7 +2,7 @@
 
 > **Para qué es:** Ficha del módulo Historial: qué hace hoy, reglas de negocio, tablas, pantallas y pendientes.
 
-> Clave: `HISTORY` · Estado: en producción · Solo online · Última revisión: 2026-11-23
+> Clave: `HISTORY` · Estado: en producción · Solo online · Última revisión: 2026-12-08
 > Empresas con el módulo (2026-10-22): todas menos Hidroser.
 
 ## Qué hace
@@ -24,8 +24,12 @@ o compartir su PDF. Filtros por tipo, centro, área, usuario, embarcación y con
   filtro (inspección de buceo, de embarcación, registro de actividad, AST,
   Hidroser, cada checklist…) armado con los tipos que el usuario tiene. Las
   opciones de cada filtro muestran solo valores con registros.
-- La RPC **no devuelve** `area_id` ni `contratista_id`: el área se deduce del
-  centro (`centros.area_id`) y el contratista de la embarcación
+- Desde 2026-12-08 embarcación se separa por pauta en **Tipo** (Embarcación · Original, · Seguridad,
+  · Habitabilidad, (Searov)) y hay un filtro **Tipo de informe** (Inicial, Consecutiva, Pre zarpe) que solo
+  aplica a inspecciones de buceo y embarcación. Usa `es_pre_zarpe`, `numero_seguimiento` y `formato_informe`,
+  que la RPC devuelve desde `supabase_migration_historial_pre_zarpe_v1.sql` (aplicada, verificado 2026-12-08).
+- La RPC **no devuelve** `contratista_id` (y `area_id` solo desde 2026-12-08): el área se deduce del
+  centro cuando falta (`centros.area_id`) y el contratista de la embarcación
   (`embarcaciones.contratista_id`). Un registro sin embarcación (ej. registro de
   actividad con contratista) no aparece al filtrar por contratista.
 - Los registros locales eliminados (`eliminado = 1`) ya no se muestran.

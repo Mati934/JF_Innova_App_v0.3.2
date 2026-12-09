@@ -95,21 +95,59 @@ class TicketRepository {
   // LECTURA
   // ---------------------------------------------------------------------
 
+  /// [tipoInspeccion] puede traer el formato de la inspección
+  /// (`INSPECCION_EMBARCACION|SEGURIDAD`, ver `OpcionInspeccion.clave`).
+  /// [tipoInforme]: `INICIAL`, `CONSECUTIVA` o `PRE_ZARPE`. El formato y el
+  /// tipo de informe no están en `tickets`: se filtran por la inspección que
+  /// originó el ticket (join a `actividades`, que todos pueden leer).
   Future<List<TicketModel>> getTickets({
     String? estado,
     String? tipoTicket,
     String? tipoInspeccion,
+    String? tipoInforme,
     String? centroId,
     String? embarcacionId,
     String? areaId,
     String? contratistaId,
   }) async {
-    var query = _client.from('tickets').select().eq('eliminado', false);
+    final partes = tipoInspeccion?.split('|');
+    final formato = (partes != null && partes.length > 1) ? partes[1] : null;
+    final conActividad = formato != null || tipoInforme != null;
+    var query = _client
+        .from('tickets')
+        .select(
+          conActividad
+              ? '*, actividades!tickets_inspeccion_id_fkey!inner('
+                    'formato_informe, es_pre_zarpe, numero_seguimiento)'
+              : '*',
+        )
+        .eq('eliminado', false);
 
     if (estado != null) query = query.eq('estado', estado);
     if (tipoTicket != null) query = query.eq('tipo_ticket', tipoTicket);
-    if (tipoInspeccion != null) {
-      query = query.eq('tipo_inspeccion', tipoInspeccion);
+    if (partes != null) {
+      query = query.eq('tipo_inspeccion', partes.first);
+    }
+    if (formato == 'ESTANDAR') {
+      // Las inspecciones anteriores a los formatos tienen formato NULL.
+      query = query.or(
+        'formato_informe.is.null,formato_informe.eq.ESTANDAR',
+        referencedTable: 'actividades',
+      );
+    } else if (formato != null) {
+      query = query.eq('actividades.formato_informe', formato);
+    }
+    switch (tipoInforme) {
+      case 'PRE_ZARPE':
+        query = query.eq('actividades.es_pre_zarpe', true);
+      case 'CONSECUTIVA':
+        query = query
+            .not('actividades.es_pre_zarpe', 'is', true)
+            .gt('actividades.numero_seguimiento', 0);
+      case 'INICIAL':
+        query = query
+            .not('actividades.es_pre_zarpe', 'is', true)
+            .not('actividades.numero_seguimiento', 'gt', 0);
     }
     if (centroId != null) query = query.eq('centro_id', centroId);
     if (embarcacionId != null) {
