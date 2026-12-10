@@ -617,6 +617,7 @@ class TarjetaTarea extends StatelessWidget {
     };
     final detalle = [
       t.tipo.etiqueta,
+      if (t.frecuencia != null) t.frecuencia!.etiqueta,
       t.expuestos,
       if (t.fechaProgramada != null) fechaCorta(t.fechaProgramada!),
     ].where((s) => s.isNotEmpty).join(' · ');

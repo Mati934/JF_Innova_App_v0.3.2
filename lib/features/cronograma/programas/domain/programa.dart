@@ -49,6 +49,120 @@ enum TipoActividad {
   };
 }
 
+/// Cada cuánto se hace una actividad. Mismos valores que el check de
+/// `cronograma_tareas.frecuencia` (v3) y que `docs/glosario.md`. Es una
+/// etiqueta: las metas por mes se generan desde ella ([generarPlan]) y se
+/// guardan igual que siempre. Null en la actividad = meses puestos a mano.
+///
+/// Diaria cuenta **1 registro al mes** (la revisión de los registros diarios
+/// del mes, ej. los checklists de pre-uso), no uno por día: con 22 metas al
+/// mes una sola actividad diaria se comería el % de todo el programa, que es
+/// Σ realizado ÷ Σ planificado.
+enum Frecuencia {
+  diaria('DIARIA', 'Diaria', 1, 1),
+  semanal('SEMANAL', 'Semanal', 1, 4),
+  quincenal('QUINCENAL', 'Quincenal', 1, 2),
+  mensual('MENSUAL', 'Mensual', 1, 1),
+  bimestral('BIMESTRAL', 'Bimestral', 2, 1),
+  trimestral('TRIMESTRAL', 'Trimestral', 3, 1),
+  cuatrimestral('CUATRIMESTRAL', 'Cuatrimestral', 4, 1),
+  semestral('SEMESTRAL', 'Semestral', 6, 1),
+  anual('ANUAL', 'Anual', 12, 1),
+  unica('UNICA', 'Una vez', 0, 1);
+
+  final String valor;
+  final String etiqueta;
+
+  /// Cada cuántos meses toca (0 = una sola vez).
+  final int cadaMeses;
+
+  /// Registros que se piden en cada mes que toca.
+  final int vecesMes;
+  const Frecuencia(this.valor, this.etiqueta, this.cadaMeses, this.vecesMes);
+
+  /// Registros por mes en promedio, para comparar frecuencias (Una vez = 0).
+  double get porMes => cadaMeses == 0 ? 0 : vecesMes / cadaMeses;
+
+  static Frecuencia? de(String? v) {
+    for (final f in values) {
+      if (f.valor == v) return f;
+    }
+    return null;
+  }
+
+  /// Qué se pide registrar, en palabras.
+  String get explicacion => switch (this) {
+    diaria =>
+      'Se hace todos los días, pero en el programa se registra 1 vez al mes: '
+          'la revisión de los registros diarios del mes (ej. checklists de pre-uso).',
+    semanal => 'Se registra 4 veces al mes (una por semana).',
+    quincenal => 'Se registra 2 veces al mes (una cada 15 días).',
+    mensual => 'Se registra 1 vez al mes.',
+    unica => 'Se registra 1 sola vez, en el mes de su fecha o en el primero.',
+    _ => 'Se registra 1 vez cada $cadaMeses meses, desde el mes de inicio.',
+  };
+
+  /// Metas para [nMeses] meses, empezando en el índice [desde] (el mes de la
+  /// fecha programada o el primero del período). Antes de [desde], 0.
+  List<int> generarPlan(int nMeses, {int desde = 0}) {
+    final d = desde.clamp(0, nMeses > 0 ? nMeses - 1 : 0);
+    return [
+      for (var i = 0; i < nMeses; i++)
+        i < d
+            ? 0
+            : cadaMeses == 0
+            ? (i == d ? vecesMes : 0)
+            : ((i - d) % cadaMeses == 0 ? vecesMes : 0),
+    ];
+  }
+}
+
+/// Frecuencia según el texto de la columna FRECUENCIA ("Diaria", "Cada 3
+/// meses", "1 vez al año", "Única"…). Null si viene vacío o no se reconoce.
+Frecuencia? frecuenciaPorTexto(String texto) {
+  final t = _sinTildes(texto).replaceAll('.', '');
+  if (t.isEmpty) return null;
+  for (final f in Frecuencia.values) {
+    if (t == f.valor || t == _sinTildes(f.etiqueta)) return f;
+  }
+  if (RegExp(r'^(DIARI|TODOS LOS DIAS|CADA DIA|PERMANENTE)').hasMatch(t)) {
+    return Frecuencia.diaria;
+  }
+  if (RegExp(r'^(SEMANAL|CADA SEMANA|1 VEZ (A LA|POR) SEMANA)').hasMatch(t)) {
+    return Frecuencia.semanal;
+  }
+  if (RegExp(
+    r'^(QUINCENAL|CADA (15|QUINCE) DIAS|2 VECES (AL|POR) MES)',
+  ).hasMatch(t)) {
+    return Frecuencia.quincenal;
+  }
+  if (RegExp(r'^(MENSUAL|CADA MES|1 VEZ (AL|POR) MES)').hasMatch(t)) {
+    return Frecuencia.mensual;
+  }
+  if (RegExp(r'^(UNICA|UNA VEZ|1 VEZ$|UNA SOLA VEZ|1 SOLA VEZ)').hasMatch(t)) {
+    return Frecuencia.unica;
+  }
+  if (RegExp(
+    r'^(ANUAL|CADA ANO|CADA AÑO|1 VEZ (AL|POR) AN|1 VEZ (AL|POR) AÑ)',
+  ).hasMatch(t)) {
+    return Frecuencia.anual;
+  }
+  final cada = RegExp(r'^CADA (\d+) MESES').firstMatch(t);
+  if (cada != null) {
+    final n = int.parse(cada.group(1)!);
+    for (final f in Frecuencia.values) {
+      if (f.cadaMeses == n && f.vecesMes == 1 && f != Frecuencia.diaria) {
+        return f;
+      }
+    }
+  }
+  if (t.startsWith('BIMESTRAL')) return Frecuencia.bimestral;
+  if (t.startsWith('TRIMESTRAL')) return Frecuencia.trimestral;
+  if (t.startsWith('CUATRIMESTRAL')) return Frecuencia.cuatrimestral;
+  if (t.startsWith('SEMESTRAL')) return Frecuencia.semestral;
+  return null;
+}
+
 /// Clave del módulo Registro de Actividad (charlas y capacitaciones).
 const moduloRegistroActividad = 'ACTIVIDADES_FORMATIVAS';
 
@@ -353,6 +467,9 @@ class TareaPrograma {
   String evidencia;
   DateTime? fechaProgramada;
   String detalle;
+
+  /// Cada cuánto se hace (null = meses puestos a mano).
+  Frecuencia? frecuencia;
   TipoCierre tipoCierre;
   String? moduloKey;
   int orden;
@@ -388,6 +505,7 @@ class TareaPrograma {
     this.evidencia = '',
     this.fechaProgramada,
     this.detalle = '',
+    this.frecuencia,
     this.tipoCierre = TipoCierre.evidencia,
     this.moduloKey,
     this.orden = 0,
@@ -460,6 +578,7 @@ class TareaPrograma {
     evidencia: evidencia,
     fechaProgramada: fechaProgramada,
     detalle: detalle,
+    frecuencia: frecuencia,
     tipoCierre: tipoCierre,
     moduloKey: moduloKey,
     orden: orden,
@@ -507,6 +626,7 @@ class TareaPrograma {
         m['fecha_programada'] as String? ?? '',
       ),
       detalle: m['detalle'] as String? ?? '',
+      frecuencia: Frecuencia.de(m['frecuencia'] as String?),
       tipoCierre: TipoCierre.de(m['tipo_cierre'] as String?),
       moduloKey: m['modulo_key'] as String?,
       orden: (m['orden'] as num?)?.toInt() ?? 0,
@@ -870,6 +990,7 @@ const _camposCambio = <String, String>{
   'fecha_programada': 'fecha programada',
   'detalle': 'detalle',
   'tarea_padre_id': 'grupo',
+  'frecuencia': 'frecuencia',
 };
 
 String _valorCambio(String campo, dynamic v) {
@@ -888,6 +1009,8 @@ String _valorCambio(String campo, dynamic v) {
       return s == TipoCierre.modulo.valor ? 'Módulo' : 'Evidencia';
     case 'modulo_key':
       return destinosPrograma[s] ?? s;
+    case 'frecuencia':
+      return Frecuencia.de(s)?.etiqueta ?? s;
     case 'visibilidad':
       return s == 'RESTRINGIDA' ? 'Restringido' : 'Todas';
     default:

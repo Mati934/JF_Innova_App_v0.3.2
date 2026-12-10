@@ -207,10 +207,21 @@ class _TareaFormScreenState extends State<TareaFormScreen> {
     Navigator.pop(context, false);
   }
 
-  /// Pone [veces] cada [cada] meses desde el primero del período.
-  void _atajo(int cada, int veces) => setState(() {
+  /// Índice del mes de la fecha programada dentro del período (0 si no hay).
+  int get _mesDesde {
+    final f = _t.fechaProgramada;
+    if (f == null) return 0;
+    final i = claveDe(f) - _t.claveInicio;
+    return i >= 0 && i < _t.nMeses ? i : 0;
+  }
+
+  /// Elige la frecuencia y llena los meses con ella (null = a mano).
+  void _ponerFrecuencia(Frecuencia? f) => setState(() {
+    _t.frecuencia = f;
+    if (f == null) return;
+    final plan = f.generarPlan(_t.nMeses, desde: _mesDesde);
     for (var i = 0; i < _t.nMeses; i++) {
-      _t.plan[i] = cada > 0 && i % cada == 0 ? veces : 0;
+      _t.plan[i] = plan[i];
     }
   });
 
@@ -229,6 +240,15 @@ class _TareaFormScreenState extends State<TareaFormScreen> {
     if (d == null) return;
     setState(() {
       _t.fechaProgramada = d;
+      final f = _t.frecuencia;
+      if (f != null) {
+        // Con frecuencia, la fecha marca desde qué mes se repite.
+        final plan = f.generarPlan(_t.nMeses, desde: _mesDesde);
+        for (var i = 0; i < _t.nMeses; i++) {
+          _t.plan[i] = plan[i];
+        }
+        return;
+      }
       // Sin metas todavía: la fecha define el mes (1 vez).
       final i = claveDe(d) - _t.claveInicio;
       if (_t.totalPlan == 0 && i >= 0 && i < _t.nMeses) _t.plan[i] = 1;
@@ -388,31 +408,41 @@ class _TareaFormScreenState extends State<TareaFormScreen> {
                 ],
               ),
               _Bloque(
-                titulo: 'Veces por mes',
+                titulo: '¿Cada cuánto se hace?',
                 subtitulo: 'Total: ${_t.totalPlan}',
                 children: [
                   Wrap(
                     spacing: 8,
                     runSpacing: 8,
                     children: [
-                      ActionChip(
-                        label: const Text('Todos los meses'),
-                        onPressed: () => _atajo(1, 1),
-                      ),
-                      ActionChip(
-                        label: const Text('Cada 3 meses'),
-                        onPressed: () => _atajo(3, 1),
-                      ),
-                      ActionChip(
-                        label: const Text('Cada 6 meses'),
-                        onPressed: () => _atajo(6, 1),
-                      ),
-                      ActionChip(
-                        label: const Text('Limpiar'),
-                        onPressed: () => _atajo(0, 0),
+                      for (final f in Frecuencia.values)
+                        ChoiceChip(
+                          label: Text(f.etiqueta),
+                          selected: _t.frecuencia == f,
+                          onSelected: (_) => _ponerFrecuencia(f),
+                        ),
+                      ChoiceChip(
+                        label: const Text('Elegir meses'),
+                        selected: _t.frecuencia == null,
+                        onSelected: (_) => _ponerFrecuencia(null),
                       ),
                     ],
                   ),
+                  const SizedBox(height: 10),
+                  Text(
+                    _t.frecuencia?.explicacion ??
+                        'Marca cuántas veces toca en cada mes.',
+                    style: const TextStyle(fontSize: 12.5, color: tintaSuave),
+                  ),
+                  if (_t.frecuencia != null && _t.fechaProgramada == null)
+                    const Padding(
+                      padding: EdgeInsets.only(top: 4),
+                      child: Text(
+                        'Parte en el primer mes del período. Para que parta '
+                        'otro mes, pon la fecha en "Más opciones".',
+                        style: TextStyle(fontSize: 12, color: tintaSuave),
+                      ),
+                    ),
                   const SizedBox(height: 12),
                   GridView.count(
                     shrinkWrap: true,
@@ -426,7 +456,12 @@ class _TareaFormScreenState extends State<TareaFormScreen> {
                         _MesStepper(
                           etiqueta: mesCorto(_t.clave(i)),
                           valor: _t.plan[i],
-                          onCambio: (v) => setState(() => _t.plan[i] = v),
+                          // Cambiar un mes a mano deja la frecuencia en
+                          // "Elegir meses".
+                          onCambio: (v) => setState(() {
+                            _t.plan[i] = v;
+                            _t.frecuencia = null;
+                          }),
                         ),
                     ],
                   ),
@@ -505,9 +540,16 @@ class _TareaFormScreenState extends State<TareaFormScreen> {
                                     ? const Icon(Icons.event_outlined)
                                     : IconButton(
                                         tooltip: 'Quitar fecha',
-                                        onPressed: () => setState(
-                                          () => _t.fechaProgramada = null,
-                                        ),
+                                        onPressed: () {
+                                          setState(
+                                            () => _t.fechaProgramada = null,
+                                          );
+                                          // Con frecuencia, vuelve a partir
+                                          // en el primer mes del período.
+                                          if (_t.frecuencia != null) {
+                                            _ponerFrecuencia(_t.frecuencia);
+                                          }
+                                        },
                                         icon: const Icon(Icons.close_rounded),
                                       ),
                               ),

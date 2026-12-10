@@ -3,7 +3,7 @@
 > **Para qué es:** Ficha del módulo Programa de trabajo: qué hace hoy, reglas de negocio, tablas, pantallas y pendientes.
 
 > Claves: `CRONOGRAMA_EMPRESAS` (programas de trabajo; tarjeta "Programa de trabajo"), `CRONOGRAMA_PLANTILLAS` (admin del sistema viejo)
-> Estado: **en desarrollo, sin publicar** (2026-12-07; migración aplicada, falta probarlo y que lo aprueben) · Última revisión: 2026-12-07
+> Estado: **visible también en el APK release** desde 2026-12-09 (decisión de Mati; migraciones v1, v2 y v3 aplicadas) · Última revisión: 2026-12-09
 > Empresas con el módulo (2026-12-07, `empresa_modulos.habilitado`): solo **Servimaf**. Aquachile, Hidroser, JF Innova, Laboratorio CIBA, M&S y Vaxxinnova tienen la fila pero deshabilitada. Decisión: lo usará JF Innova (falta habilitarlo).
 > Plan: carpeta [cronograma/](../planificacion/02_en_progreso/cronograma/README.md) (`PLAN.md`, 2026-12-07).
 
@@ -56,6 +56,13 @@ por mes. Cada actividad tiene un **tipo** (charla, capacitación, inspección…
     adjuntar foto o archivo (el comentario queda opcional). Una actividad de módulo también se puede cerrar con evidencia.
   - Si el módulo de destino no está habilitado para la empresa, se cierra con evidencia y se explica por qué.
   - Un borrador del Registro de Actividad finalizado después desde Inicio **no** queda vinculado (pendiente).
+- **Frecuencia** (`frecuencia`, migración v3 pendiente de aplicar): Diaria, Semanal, Quincenal, Mensual, Bimestral,
+  Trimestral, Cuatrimestral, Semestral, Anual o Una vez; vacía = meses elegidos a mano. Genera las metas desde el mes de
+  la fecha programada (o el primero del período): Semanal 4 al mes, Quincenal 2, Mensual 1, Bimestral…Anual 1 cada
+  2…12 meses, Una vez 1. **Diaria = 1 registro al mes** (la revisión de los registros diarios del mes, ej. checklists
+  de pre-uso): con 20+ metas al mes una actividad diaria se comería el %, que es Σ realizado ÷ Σ planificado. En el
+  formulario es "¿Cada cuánto se hace?"; cambiar un mes a mano la deja en "Elegir meses"; cambiar la fecha regenera
+  los meses. La app envía `frecuencia` solo si se usa, así lo demás funciona aunque falte la v3.
 - **Excel** (detalle en [PLAN.md](../planificacion/02_en_progreso/cronograma/PLAN.md)): se aceptan dos formatos.
   - **Matriz** (PGR): una fila por actividad y columnas ENE…DIC con P/R. Cada mes acepta un número o una marca
     ("X" = 1, "XX" = 2, "✓"). Cada mes se ubica en su primera
@@ -68,6 +75,29 @@ por mes. Cada actividad tiene un **tipo** (charla, capacitación, inspección…
     se proponen por acción (o se toman de TIPO / REGISTRO EN APP si traen un valor por acción). El grupo se nombra
     con la columna PELIGRO o RIESGO si viene; si no, "primera acción (+N acciones)". En la vista previa cada fila
     se puede "Cargar como una sola actividad". Lo "Realizado" de la fila se copia a cada subtarea.
+  - Columna opcional **FRECUENCIA** (sinónimos: "Cada 3 meses", "1 vez al año", "Permanente" = Diaria, PERIODICIDAD):
+    en FILAS el mes de inicio es la FECHA PROGRAMADA o el MES (si no, el primero del período) y las metas se generan
+    en todo el período, aunque dure más de 12 meses; una fila FILAS puede traer solo FRECUENCIA. En MATRIZ, si la
+    fila marcó meses, mandan los meses y no se guarda la frecuencia. Con frecuencia, la columna VECES no se usa
+    (Semanal = 4, etc.). Lo realizado que cae en un mes sin meta suma su meta. Solo se reconoce el encabezado
+    FRECUENCIA (o FRECUENCIA DE LA ACTIVIDAD, PERIODICIDAD), no "frecuencia de exposición". Frecuencia desconocida = aviso.
+  - **Matriz IPER** (2026-12-09): si la tabla tiene la columna **MEDIDA DE CONTROL**, esa es la actividad (la
+    columna TAREA de la IPER es el trabajo, no la actividad). Se lee ÁREA (en celdas combinadas, la de arriba), el
+    puesto (columna sin título al lado del área) como dirigido a y PELIGROS como detalle; el grupo de una fila se
+    nombra "Área · Peligro". No necesita fechas: el período es el del programa. FRECUENCIA y REGISTRO EN APP van con
+    **una línea por medida**, en el mismo orden (una sola línea vale para todas); **sin FRECUENCIA queda Mensual**
+    (con aviso). Así basta con agregarle esas 2 columnas a la IPER del cliente.
+  - **Formas de cargar** (cuando una fila junta medidas o hay medidas repetidas entre filas, y ninguna fila trae
+    fecha, MES ni meses marcados): la vista previa ofrece 3 y recomienda una.
+    - *Una actividad por medida*: cada medida distinta una sola vez (se juntan sus áreas, puestos y peligros en el
+      detalle). Si la misma medida trae frecuencias distintas se usa la más frecuente (avisa); el REGISTRO EN APP,
+      el primero que venga del Excel.
+    - *Una por medida, agrupadas por tipo*: lo mismo en grupos Charlas, Capacitaciones, Inspecciones, Protocolos,
+      Chequeos, Medidas, Otras (un tipo con una sola medida queda suelto).
+    - *Como está el Excel*: una fila con varias medidas = un grupo; las repetidas se cargan cada vez.
+    - Recomienda "como está" si no hay repetidas; si las hay, "por tipo" con 12 o más medidas distintas de 2 o más
+      tipos, si no "por medida". Motivo: en la IPER de San Agustín 102 medidas son 33 distintas ("Inspección orden y
+      aseo" está en 16 filas); cargarlas tal cual pediría 16 inspecciones iguales cada mes y bajaría el %.
   - Columnas opcionales **TIPO** y **REGISTRO EN APP**; si faltan o están en blanco, la app propone. Encabezado
     opcional FECHA INICIO / FECHA TÉRMINO para el período (switch "Usar el período del Excel").
   - Encabezados por sinónimos (ACTIVIDAD…, ACCIÓN, TAREA o TEMA = actividad, DIRIGIDO A = expuestos; línea, modalidad, duración, peligro y
@@ -79,6 +109,15 @@ por mes. Cada actividad tiene un **tipo** (charla, capacitación, inspección…
     elimina (lógico) las actividades anteriores solo después de guardar las nuevas.
   - Para clientes: `docs/planificacion/02_en_progreso/cronograma/excel/EJEMPLO_PROGRAMA_TRABAJO.xlsx` (ejemplo completo
     con hoja "Cómo llenar"); `PLANTILLA_PROGRAMA_TRABAJO.xlsx` es la versión corta.
+  - **San Agustín** (2026-12-09): `excel/PROGRAMA_TRABAJO_SAN_AGUSTIN_2026-2027.xlsx` (fuera de git), formato FILAS con
+    FRECUENCIA: 16 actividades del programa de formación (fechas del PDF, dos corregidas) y 28 medidas de control de
+    la IPER con frecuencia y mes de inicio **propuestos** (hoja "Notas"; confirmar con el APR).
+  - **IPER de San Agustín con columnas app** (2026-12-09): `excel/Matriz IPER San Agustín Según DS 44 - con columnas
+    app.xlsx` (fuera de git): la IPER original sin cambios (logo, formato y hojas intactos) más **REGISTRO EN APP** y
+    **FRECUENCIA** (columnas V y W, encabezado azul, lista desplegable) y una nota arriba. Frecuencias: Mensual por
+    defecto; Anual los protocolos (MMC, TMERT, RUV, Psicosocial, frío) y "Personal apto físicamente"; Una vez
+    demarcar y la botonera; Diaria los chequeos "permanentes" del equipo. Registro: charlas y capacitaciones a
+    Registro de Actividad, "Inspección periódica vehículos" a Checklist Vehículos, el resto Evidencia.
 - **Cumplimiento**: realizado ÷ planificado hasta el mes en curso, con tope por mes (registrar de más no
   compensa otro mes). Programa por comenzar: nada vence; terminado: vencen todos sus meses. Umbrales
   provisorios: al día ≥ 90%, en riesgo ≥ 70%, atrasado bajo eso.
@@ -118,11 +157,12 @@ Las tablas del sistema anterior (`cronograma_clientes_empresas`, plantillas, pla
    muestra "Parte de: <grupo>" (vuelve al grupo). La ficha de un **grupo** muestra su avance por mes y sus
    subtareas (al tocar una se abre su ficha); admin: "Agregar subtarea" y "Modificar".
 4. **Registrar evidencia**: cámara (no en web), galería o archivo + comentario.
-5. **Actividad** (crear/modificar, admin): nombre, tipo, dónde se registra (tarjetas), veces por mes (atajos
-   "Todos los meses", "Cada 3", "Cada 6") y **Más opciones** (N°, fecha programada, responsable, dirigido a,
+5. **Actividad** (crear/modificar, admin): nombre, tipo, dónde se registra (tarjetas), "¿Cada cuánto se hace?"
+   (frecuencia o "Elegir meses", con las veces por mes) y **Más opciones** (N°, fecha programada, responsable, dirigido a,
    evidencia esperada, detalle, grupo). Un grupo solo tiene nombre y datos generales.
-6. **Cargar Excel** (admin): elegir el `.xlsx`, la hoja, revisar (tipo, destino y meses de cada fila, grupos con
-   sus subtareas, avisos) y cargar.
+6. **Cargar Excel** (admin): elegir el `.xlsx`, la hoja, **cómo cargar** (solo si el Excel junta o repite
+   medidas: las 3 formas con lo que deja cada una, por qué y la recomendada), revisar (tipo, destino, frecuencia y
+   meses de cada fila, grupos con sus subtareas, avisos) y cargar.
 
 ## Archivos principales
 

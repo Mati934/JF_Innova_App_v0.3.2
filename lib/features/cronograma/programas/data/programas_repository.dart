@@ -401,13 +401,16 @@ class ProgramasRepository {
       'fecha_programada': esGrupo || f.fechaProgramada == null
           ? null
           : fechaIso(f.fechaProgramada!),
-      'detalle': padreId == null ? _nulo(f.detalle) : null,
+      // Subtarea: su detalle (paraParte; vacío salvo al agrupar por tipo).
+      'detalle': _nulo(f.detalle),
       'orden': orden++,
       'origen': 'EXCEL',
       'importacion_id': importacionId,
       'created_by': _uid,
       if (esGrupo) 'es_grupo': true,
       if (padreId != null) 'tarea_padre_id': padreId,
+      // Solo si viene: sin FRECUENCIA la carga funciona aunque falte la v3.
+      if (!esGrupo && f.frecuencia != null) 'frecuencia': f.frecuencia!.valor,
     };
 
     /// Metas y realizado de la fila, para una actividad (no para un grupo).
@@ -455,7 +458,7 @@ class ProgramasRepository {
         continue;
       }
       // Fila con varias acciones: la fila es el grupo (sin metas propias) y
-      // cada acción una subtarea con los meses de la fila.
+      // cada acción una subtarea con los meses de la fila o su frecuencia.
       filasTareas.add(
         filaTarea(
           f,
@@ -468,9 +471,11 @@ class ProgramasRepository {
       );
       for (final pt in f.partes) {
         final subId = const Uuid().v4();
+        // Cada subtarea con su frecuencia (línea de FRECUENCIA) y detalle.
+        final sub = f.paraParte(pt);
         filasTareas.add(
           filaTarea(
-            f,
+            sub,
             id: subId,
             nombre: pt.nombre,
             tipo: pt.tipo,
@@ -478,7 +483,7 @@ class ProgramasRepository {
             padreId: tareaId,
           ),
         );
-        metasYRealizado(f, subId);
+        metasYRealizado(sub, subId);
       }
     }
 
@@ -625,6 +630,11 @@ class ProgramasRepository {
     }
     if (padre != null || antes?.padreId != null) {
       datos['tarea_padre_id'] = padre;
+    }
+    // Igual con la frecuencia (migración v3): solo si se usa o se quita.
+    final frecuencia = t.esGrupo ? null : t.frecuencia;
+    if (frecuencia != null || antes?.frecuencia != null) {
+      datos['frecuencia'] = frecuencia?.valor;
     }
     String id;
     if (t.id == null) {

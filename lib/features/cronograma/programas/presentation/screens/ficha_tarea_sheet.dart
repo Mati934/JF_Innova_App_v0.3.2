@@ -368,7 +368,9 @@ class _FichaTareaState extends State<_FichaTarea> {
               ),
             _Etiqueta(
               Icons.repeat_rounded,
-              '${t.totalPlan} veces en el período',
+              t.frecuencia == null
+                  ? '${t.totalPlan} veces en el período'
+                  : '${t.frecuencia!.etiqueta} · ${t.totalPlan} veces en el período',
             ),
             if (t.detalle.isNotEmpty) _Etiqueta(Icons.notes_rounded, t.detalle),
           ],

@@ -28,6 +28,15 @@ class CargarExcelScreen extends StatefulWidget {
 class _CargarExcelScreenState extends State<CargarExcelScreen> {
   late final ProgramasRepository _repo = widget.repo ?? ProgramasRepository();
   LecturaExcel? _lectura;
+
+  /// La hoja elegida tal como se leyó.
+  HojaPgr? _leida;
+
+  /// Formas de cargar la hoja (null si no hay nada que elegir) y la elegida.
+  List<OpcionCarga>? _opciones;
+  ModoCarga _modo = ModoCarga.porFila;
+
+  /// La hoja que se carga: [_leida] armada según [_modo].
   HojaPgr? _hoja;
   String? _error;
   bool _leyendo = false;
@@ -66,12 +75,24 @@ class _CargarExcelScreenState extends State<CargarExcelScreen> {
   }
 
   void _elegirHoja(HojaPgr? h) {
-    _hoja = h;
+    _leida = h;
+    _opciones = h == null ? null : opcionesDeCarga(h);
+    _modo =
+        _opciones?.firstWhere((o) => o.recomendada).modo ?? ModoCarga.porFila;
+    _hoja = h == null ? null : cargarComo(h, _modo);
     _conRealizado = false;
     _sinSeparar.clear();
     // Programa sin actividades: se propone el período del Excel.
     _usarPeriodoExcel =
         h != null && _p.tareas.isEmpty && _periodoExcel(h) != null;
+  }
+
+  void _elegirModo(ModoCarga m) {
+    final h = _leida;
+    if (h == null) return;
+    _modo = m;
+    _hoja = cargarComo(h, m);
+    _sinSeparar.clear();
   }
 
   Future<void> _elegir() async {
@@ -102,8 +123,8 @@ class _CargarExcelScreenState extends State<CargarExcelScreen> {
         _elegirHoja(lectura.mejor);
         _error = lectura.hojas.isEmpty
             ? 'No se encontró ninguna hoja que se pueda leer. Debe tener una '
-                  'columna ACTIVIDAD (o TEMA) y los meses ENE…DIC, o una columna '
-                  'FECHA PROGRAMADA (o MES).'
+                  'columna ACTIVIDAD (o TEMA) y los meses ENE…DIC, una columna '
+                  'FECHA PROGRAMADA, MES o FRECUENCIA, o una columna MEDIDA DE CONTROL.'
             : null;
       });
     } on FormatoXlsxInvalido catch (e) {
@@ -232,7 +253,7 @@ class _CargarExcelScreenState extends State<CargarExcelScreen> {
                           child: CircularProgressIndicator(strokeWidth: 2),
                         )
                       : const Icon(Icons.cloud_upload_outlined),
-                  label: Text('Cargar ${hoja.filas.length} actividades'),
+                  label: Text('Cargar ${_contar(hoja).$1} actividades'),
                 ),
               ),
             ),
@@ -257,8 +278,9 @@ class _CargarExcelScreenState extends State<CargarExcelScreen> {
                   const SizedBox(height: 4),
                   const Text(
                     'Elige el Excel del programa (.xlsx). Sirve el PGR (meses ENE…DIC con '
-                    'filas Planificado / Realizado) o una fila por actividad con su fecha '
-                    'programada. Si trae las columnas TIPO y REGISTRO EN APP, se usan.',
+                    'filas Planificado / Realizado), una fila por actividad con su fecha '
+                    'programada o una matriz IPER (columna MEDIDA DE CONTROL). Si trae '
+                    'las columnas TIPO, REGISTRO EN APP y FRECUENCIA, se usan.',
                     style: TextStyle(
                       fontSize: 12.5,
                       color: tintaSuave,
@@ -320,7 +342,7 @@ class _CargarExcelScreenState extends State<CargarExcelScreen> {
                   children: [
                     for (final h in _lectura!.hojas)
                       RadioGroup<HojaPgr>(
-                        groupValue: _hoja,
+                        groupValue: _leida,
                         onChanged: (v) => setState(() => _elegirHoja(v)),
                         child: RadioListTile<HojaPgr>(
                           value: h,
@@ -330,7 +352,7 @@ class _CargarExcelScreenState extends State<CargarExcelScreen> {
                             style: const TextStyle(fontWeight: FontWeight.w600),
                           ),
                           subtitle: Text(
-                            '${h.filas.length} actividades · ${h.totalPlan} veces'
+                            '${h.filas.length} actividades'
                             '${h.omitidas > 0 ? ' · ${h.omitidas} sin nombre' : ''}',
                           ),
                         ),
@@ -346,7 +368,8 @@ class _CargarExcelScreenState extends State<CargarExcelScreen> {
                   ],
                 ),
               ),
-              if (hoja != null) _resumen(hoja),
+              if (hoja != null && _opciones != null) _formas(_opciones!),
+              if (hoja != null) _resumen(hoja, numero: _opciones == null ? 3 : 4),
             ],
           ],
         ),
@@ -357,25 +380,91 @@ class _CargarExcelScreenState extends State<CargarExcelScreen> {
   bool _separada(FilaPgr f) =>
       f.partes.isNotEmpty && !_sinSeparar.contains(f.fila);
 
-  Widget _resumen(HojaPgr h) {
-    // Cuentan las actividades que se crean: las subtareas de cada grupo.
-    var nActividades = 0, porModulo = 0, veces = 0;
+  /// Actividades que se crean (las subtareas de cada grupo), cuántas van a
+  /// un módulo y las veces en el período (cada subtarea con su frecuencia).
+  (int, int, int) _contar(HojaPgr h) {
+    final (inicio, fin) = _periodo(h);
+    final claveInicio = claveDe(inicio);
+    final nMeses = claveDe(fin) - claveInicio + 1;
+    int veces(FilaPgr f) => ubicarFila(
+      f,
+      claveInicio,
+      nMeses,
+    ).metas.values.fold(0, (a, b) => a + b);
+    var nActividades = 0, porModulo = 0, total = 0;
     for (final f in h.filas) {
-      if (_separada(f)) {
-        nActividades += f.partes.length;
-        porModulo += f.partes.where((pt) => pt.destino != null).length;
-        veces += f.totalPlan * f.partes.length;
-      } else {
+      final actividades = _separada(f)
+          ? [for (final pt in f.partes) f.paraParte(pt)]
+          : [f];
+      for (final a in actividades) {
         nActividades++;
-        if (f.destino != null) porModulo++;
-        veces += f.totalPlan;
+        if (a.destino != null) porModulo++;
+        total += veces(a);
       }
     }
-    final nGrupos = h.filas.where(_separada).length;
+    return (nActividades, porModulo, total);
+  }
+
+  /// Paso "Cómo cargar": las formas de armar las actividades, con lo que
+  /// deja cada una y por qué conviene.
+  Widget _formas(List<OpcionCarga> opciones) => _Paso(
+    numero: 3,
+    titulo: 'Cómo cargar',
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const Text(
+          'El Excel junta varias medidas por fila o repite medidas entre filas. '
+          'Elige cómo armar las actividades:',
+          style: TextStyle(fontSize: 12.5, color: tintaSuave, height: 1.35),
+        ),
+        const SizedBox(height: 4),
+        RadioGroup<ModoCarga>(
+          groupValue: _modo,
+          onChanged: (v) {
+            if (v != null) setState(() => _elegirModo(v));
+          },
+          child: Column(
+            children: [
+              for (final o in opciones)
+                RadioListTile<ModoCarga>(
+                  value: o.modo,
+                  contentPadding: EdgeInsets.zero,
+                  title: Text.rich(
+                    TextSpan(
+                      text: o.titulo,
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                      children: [
+                        if (o.recomendada)
+                          const TextSpan(
+                            text: '  · Recomendada',
+                            style: TextStyle(
+                              color: Color(0xFF2E7D4F),
+                              fontSize: 12,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                  subtitle: Text(
+                    '${o.queQueda}\n${o.porQue}',
+                    style: const TextStyle(fontSize: 12, height: 1.35),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ],
+    ),
+  );
+
+  Widget _resumen(HojaPgr h, {required int numero}) {
     final pe = _periodoExcel(h);
     final (inicio, fin) = _periodo(h);
     final claveInicio = claveDe(inicio);
     final nMeses = claveDe(fin) - claveInicio + 1;
+    final (nActividades, porModulo, veces) = _contar(h);
+    final nGrupos = h.filas.where(_separada).length;
     final avisos = [
       ...h.avisos,
       ...validarCarga(
@@ -387,7 +476,7 @@ class _CargarExcelScreenState extends State<CargarExcelScreen> {
       ),
     ];
     return _Paso(
-      numero: 3,
+      numero: numero,
       titulo: 'Revisar',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -476,7 +565,8 @@ class _CargarExcelScreenState extends State<CargarExcelScreen> {
               conRealizado: _conRealizado,
               habilitados: _habilitados,
               separada: _separada(f),
-              onSeparar: f.partes.isEmpty
+              // Solo tal cual el Excel: en las otras formas ya se decidió.
+              onSeparar: f.partes.isEmpty || _modo != ModoCarga.porFila
                   ? null
                   : (v) => setState(
                       () => v
@@ -692,19 +782,29 @@ class _FilaPreview extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final f = fila;
-    final u = ubicarFila(f, claveInicio, nMeses);
+    // Un grupo muestra la suma de sus subtareas (cada una con su frecuencia).
+    final ubicadas = [
+      for (final a in separada ? f.partes.map(f.paraParte) : [f])
+        ubicarFila(a, claveInicio, nMeses),
+    ];
+    int suma(Map<int, int> Function(FilaUbicada) de, int clave) =>
+        ubicadas.fold(0, (s, u) => s + (de(u)[clave] ?? 0));
     final plan = [
-      for (var i = 0; i < nMeses; i++) u.metas[claveInicio + i] ?? 0,
+      for (var i = 0; i < nMeses; i++) suma((u) => u.metas, claveInicio + i),
     ];
     final real = [
       for (var i = 0; i < nMeses; i++)
-        conRealizado ? (u.real[claveInicio + i] ?? 0) : 0,
+        conRealizado ? suma((u) => u.real, claveInicio + i) : 0,
     ];
     final mesActual = (claveDe(DateTime.now()) - claveInicio).clamp(-1, nMeses);
     final cuando = Text(
-      f.fechaProgramada != null
-          ? fechaCorta(f.fechaProgramada!)
-          : '${f.totalPlan} veces',
+      [
+        if (f.frecuencia != null) f.frecuencia!.etiqueta,
+        if (f.fechaProgramada != null)
+          fechaCorta(f.fechaProgramada!)
+        else if (f.frecuencia == null)
+          '${f.totalPlan} veces',
+      ].join(' · '),
       style: const TextStyle(fontSize: 11.5, color: tintaSuave),
     );
     return Container(
@@ -746,7 +846,6 @@ class _FilaPreview extends StatelessWidget {
                   ),
                 ),
               ),
-              if (separada) cuando,
             ],
           ),
           const SizedBox(height: 4),
@@ -763,7 +862,18 @@ class _FilaPreview extends StatelessWidget {
                       pt.nombre,
                       style: const TextStyle(fontSize: 12.5, color: tinta),
                     ),
-                    _registro(pt.tipo, pt.destino, pt.destinoDelExcel),
+                    _registro(
+                      pt.tipo,
+                      pt.destino,
+                      pt.destinoDelExcel,
+                      fin: Text(
+                        f.paraParte(pt).frecuencia?.etiqueta ?? '',
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          color: tintaSuave,
+                        ),
+                      ),
+                    ),
                   ],
                 ),
               ),

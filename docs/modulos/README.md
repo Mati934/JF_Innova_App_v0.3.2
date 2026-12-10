@@ -30,7 +30,7 @@ archivos principales y pendientes. **Antes de trabajar en un módulo, leer su fi
 | [Historial](historial.md) | `HISTORY` | En producción |
 | [Administración](administracion.md) | `ADMIN` | En producción (solo admin) |
 | [Correo](correo.md) | `EMAIL_OUTBOX`, `EMAIL_ADMIN`, `EMAIL_TEST` | Etapa inicial |
-| [Programa de trabajo (ex Cronograma)](cronograma.md) | `CRONOGRAMA_EMPRESAS`, `CRONOGRAMA_PLANTILLAS` | En desarrollo, sin publicar (programas de trabajo, 2026-12-07) |
+| [Programa de trabajo (ex Cronograma)](cronograma.md) | `CRONOGRAMA_EMPRESAS`, `CRONOGRAMA_PLANTILLAS` | Visible en release desde 2026-12-09 (programas de trabajo) |
 | [Rendiciones](rendiciones.md) | `RENDICIONES` | Solo tarjeta (sin implementar) |
 
 ## Funcionalidades transversales

@@ -22,7 +22,6 @@ import '../../features/email/presentation/screens/email_setup_screen.dart';
 import '../../features/email/presentation/screens/email_outbox_screen.dart';
 import '../../features/email/presentation/screens/email_admin_screen.dart';
 import '../../features/cronograma/programas/presentation/screens/programas_screen.dart';
-import '../../features/cronograma/presentation/screens/cronograma_empresas_screen.dart';
 import '../../features/cronograma/presentation/screens/cronograma_templates_admin_screen.dart';
 import '../../features/formative_activities/presentation/screens/formative_activity_module_screen.dart';
 
@@ -234,28 +233,16 @@ class ModuleRegistry {
       requiresAdmin: true,
       screenBuilder: (_) => const EmailAdminScreen(),
     ),
-    // Programas de trabajo (PGR, Supabase) todavía sin publicar (decisión de
-    // Mati, 2026-12-08): el APK publicado (release) sigue con la pantalla de
-    // la 0.7.10; con `flutter run` (debug) se ve el módulo nuevo. Al
-    // publicarlo, dejar solo la rama de ProgramasScreen.
-    if (kReleaseMode)
-      ModuleDefinition(
-        moduleKey: 'CRONOGRAMA_EMPRESAS',
-        title: 'Cronograma',
-        subtitle: 'Tareas programadas por empresa',
-        icon: Icons.calendar_month_outlined,
-        color: Colors.teal.shade700,
-        screenBuilder: (_) => const CronogramaEmpresasScreen(),
-      )
-    else
-      ModuleDefinition(
-        moduleKey: 'CRONOGRAMA_EMPRESAS',
-        title: 'Programa de trabajo',
-        subtitle: 'Actividades por cliente',
-        icon: Icons.calendar_month_outlined,
-        color: Colors.teal.shade700,
-        screenBuilder: (_) => const ProgramasScreen(),
-      ),
+    // Programas de trabajo (PGR, Supabase): visible también en release desde
+    // 2026-12-09 (decisión de Mati).
+    ModuleDefinition(
+      moduleKey: 'CRONOGRAMA_EMPRESAS',
+      title: 'Programa de trabajo',
+      subtitle: 'Actividades por cliente',
+      icon: Icons.calendar_month_outlined,
+      color: Colors.teal.shade700,
+      screenBuilder: (_) => const ProgramasScreen(),
+    ),
     ModuleDefinition(
       moduleKey: 'CRONOGRAMA_PLANTILLAS',
       title: 'Plantillas Cronograma',

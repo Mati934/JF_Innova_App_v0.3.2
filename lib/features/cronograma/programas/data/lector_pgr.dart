@@ -26,6 +26,15 @@ class ParteFila {
   final bool destinoDelExcel;
   final String destinoDesconocido;
 
+  /// Su línea de FRECUENCIA; null = la de la fila.
+  final Frecuencia? frecuencia;
+
+  /// Solo al agrupar por tipo: los de la medida (null = los de la fila).
+  final String? expuestos;
+  final String? detalle;
+  final String? responsable;
+  final String? evidencia;
+
   const ParteFila({
     required this.nombre,
     required this.tipo,
@@ -33,6 +42,11 @@ class ParteFila {
     required this.destino,
     required this.destinoDelExcel,
     this.destinoDesconocido = '',
+    this.frecuencia,
+    this.expuestos,
+    this.detalle,
+    this.responsable,
+    this.evidencia,
   });
 }
 
@@ -42,6 +56,7 @@ ParteFila parteDeFila(
   String nombre, {
   String textoTipo = '',
   String textoDestino = '',
+  Frecuencia? frecuencia,
 }) {
   final tipoExcel = tipoPorTexto(textoTipo);
   final tipo = tipoExcel ?? detectarTipo(nombre);
@@ -53,7 +68,22 @@ ParteFila parteDeFila(
     destino: ok ? modulo : destinoPorTipo(tipo, nombre),
     destinoDelExcel: ok,
     destinoDesconocido: textoDestino.isNotEmpty && !ok ? textoDestino : '',
+    frecuencia: frecuencia,
   );
+}
+
+/// La más frecuente (Semanal antes que Mensual); en empate, la que no es
+/// Mensual, que es el valor por defecto. Null si no hay ninguna.
+Frecuencia? masFrecuente(Iterable<Frecuencia?> frecuencias) {
+  Frecuencia? mejor;
+  for (final f in frecuencias.whereType<Frecuencia>()) {
+    if (mejor == null ||
+        f.porMes > mejor.porMes ||
+        (f.porMes == mejor.porMes && mejor == Frecuencia.mensual)) {
+      mejor = f;
+    }
+  }
+  return mejor;
 }
 
 /// Pedazos de una celda TIPO o REGISTRO EN APP con un valor por acción.
@@ -100,6 +130,13 @@ class FilaPgr {
   /// Texto de la columna PELIGRO o RIESGO, para nombrar el grupo.
   final String peligro;
 
+  /// Columna FRECUENCIA (null si no venía o no se reconoció). Si la fila no
+  /// trae meses marcados, las metas se generan con ella en todo el período.
+  final Frecuencia? frecuencia;
+
+  /// Texto de FRECUENCIA que no se reconoció.
+  final String frecuenciaDesconocida;
+
   const FilaPgr({
     required this.fila,
     required this.numero,
@@ -120,16 +157,55 @@ class FilaPgr {
     this.mesTexto,
     this.partes = const [],
     this.peligro = '',
+    this.frecuencia,
+    this.frecuenciaDesconocida = '',
+    this.mesesMarcados = false,
+    this.area = '',
   });
 
-  /// Nombre del grupo cuando la fila se separa en subtareas: el peligro o
-  /// riesgo si el Excel lo trae; si no, la primera acción "(+N acciones)".
+  /// Formato MATRIZ con algún mes marcado: mandan los meses, no la frecuencia.
+  final bool mesesMarcados;
+
+  /// Columna ÁREA (matriz IPER); en celdas combinadas, la de la fila de arriba.
+  final String area;
+
+  /// Las metas se generan con la frecuencia en todo el período.
+  bool get metasPorFrecuencia => frecuencia != null && !mesesMarcados;
+
+  /// Nombre del grupo cuando la fila se separa en subtareas: el área y el
+  /// peligro o riesgo si el Excel los trae; si no, la primera acción
+  /// "(+N acciones)".
   String get nombreGrupo => peligro.isNotEmpty
-      ? peligro
+      ? (area.isEmpty ? peligro : '${comoTitulo(area)} · $peligro')
       : partes.isEmpty
       ? nombre
       : '${partes.first.nombre} (+${partes.length - 1} '
             '${partes.length == 2 ? 'acción' : 'acciones'})';
+
+  /// La fila como una de sus partes (subtarea): su nombre, tipo, destino y
+  /// frecuencia; los meses y lo realizado, los de la fila.
+  FilaPgr paraParte(ParteFila pt) => FilaPgr(
+    fila: fila,
+    numero: numero,
+    nombre: pt.nombre,
+    tipo: pt.tipo,
+    tipoDesconocido: pt.tipoDesconocido,
+    destino: pt.destino,
+    destinoDelExcel: pt.destinoDelExcel,
+    destinoDesconocido: pt.destinoDesconocido,
+    responsable: pt.responsable ?? responsable,
+    expuestos: pt.expuestos ?? expuestos,
+    evidencia: pt.evidencia ?? evidencia,
+    detalle: pt.detalle ?? '',
+    plan: plan,
+    real: real,
+    fechaProgramada: fechaProgramada,
+    fechaRealizada: fechaRealizada,
+    mesTexto: mesTexto,
+    frecuencia: mesesMarcados ? null : (pt.frecuencia ?? frecuencia),
+    mesesMarcados: mesesMarcados,
+    area: area,
+  );
 
   int get totalPlan => plan.fold(0, (a, b) => a + b);
   int get totalReal => real.fold(0, (a, b) => a + b);
@@ -152,6 +228,10 @@ class HojaPgr {
   final List<FilaPgr> filas;
   final int omitidas;
   final List<String> avisos;
+
+  /// La actividad sale de la columna MEDIDA DE CONTROL (matriz IPER): una
+  /// fila por peligro, con medidas que se repiten entre filas.
+  final bool esIper;
   const HojaPgr({
     required this.hoja,
     this.formato = FormatoHoja.matriz,
@@ -165,7 +245,26 @@ class HojaPgr {
     required this.filas,
     required this.omitidas,
     required this.avisos,
+    this.esIper = false,
   });
+
+  /// La misma hoja con otras filas (una forma de carga) y avisos extra.
+  HojaPgr conFilas(List<FilaPgr> nuevas, {List<String> masAvisos = const []}) =>
+      HojaPgr(
+        hoja: hoja,
+        formato: formato,
+        titulo: titulo,
+        codigo: codigo,
+        version: version,
+        fecha: fecha,
+        elaboradoPor: elaboradoPor,
+        fechaInicio: fechaInicio,
+        fechaFin: fechaFin,
+        filas: nuevas,
+        omitidas: omitidas,
+        avisos: [...avisos, ...masAvisos],
+        esIper: esIper,
+      );
 
   int get totalPlan => filas.fold(0, (s, f) => s + f.totalPlan);
   int get totalReal => filas.fold(0, (s, f) => s + f.totalReal);
@@ -252,6 +351,14 @@ String _norm(String s) => s
     .replaceAll('º', '°')
     .replaceAll(RegExp(r'\s+'), ' ');
 
+/// "BODEGA INTERNA" → "Bodega interna"; un texto que no va todo en
+/// mayúsculas queda igual.
+String comoTitulo(String s) {
+  final t = s.trim();
+  if (t.isEmpty || t != t.toUpperCase()) return t;
+  return t[0] + t.substring(1).toLowerCase();
+}
+
 /// Columnas que se reconocen en la fila de encabezado de la tabla.
 enum _Col {
   numero,
@@ -265,8 +372,13 @@ enum _Col {
   fechaRealizada,
   mes,
   veces,
+  frecuencia,
   estado,
   detalle,
+
+  /// MEDIDA DE CONTROL (matriz IPER): manda sobre ACTIVIDAD/TAREA.
+  medida,
+  area,
 }
 
 _Col? _columna(String t) {
@@ -279,6 +391,11 @@ _Col? _columna(String t) {
       t == 'ID') {
     return _Col.numero;
   }
+  // "Tipo Medida de Control" no: empieza con TIPO.
+  if (t.startsWith('MEDIDA DE CONTROL') || t.startsWith('MEDIDAS DE CONTROL')) {
+    return _Col.medida;
+  }
+  if (t == 'AREA' || t == 'AREAS' || t.startsWith('AREA ')) return _Col.area;
   if (t.startsWith('ACTIVIDAD') ||
       t == 'TAREA' ||
       t == 'TAREAS' ||
@@ -313,6 +430,13 @@ _Col? _columna(String t) {
   if (t == 'MES') return _Col.mes;
   if (t == 'VECES' || t.startsWith('VECES ')) return _Col.veces;
   if (t == 'ESTADO') return _Col.estado;
+  // No "FRECUENCIA DE EXPOSICIÓN" ni similares de una matriz de riesgos.
+  if (t == 'FRECUENCIA' ||
+      t.startsWith('FRECUENCIA DE LA ACTIVIDAD') ||
+      t.startsWith('FRECUENCIA ACTIVIDAD') ||
+      t == 'PERIODICIDAD') {
+    return _Col.frecuencia;
+  }
   if (t.startsWith('LINEA') ||
       t.startsWith('MODALIDAD') ||
       t.startsWith('DURACION') ||
@@ -340,6 +464,9 @@ LecturaExcel leerExcelPgr(Uint8List bytes, String archivo) {
     hojasIgnoradas: ignoradas,
   );
 }
+
+/// Lee una hoja ya abierta (para tests); null si no es un programa.
+HojaPgr? leerHojaPgr(HojaXlsx h) => _leerHoja(h);
 
 HojaPgr? _leerHoja(HojaXlsx h) {
   // 1. Fila de meses (formato MATRIZ).
@@ -380,7 +507,7 @@ HojaPgr? _leerHoja(HojaXlsx h) {
         } else {
           cols[col] = c;
         }
-        if (col == _Col.actividad) filaEncabezado = r;
+        if (col == _Col.actividad || col == _Col.medida) filaEncabezado = r;
       }
     }
   } else {
@@ -399,9 +526,11 @@ HojaPgr? _leerHoja(HojaXlsx h) {
           enFila[col] ??= c;
         }
       }
-      if (enFila.containsKey(_Col.actividad) &&
-          (enFila.containsKey(_Col.fechaProgramada) ||
-              enFila.containsKey(_Col.mes))) {
+      if (enFila.containsKey(_Col.medida) ||
+          (enFila.containsKey(_Col.actividad) &&
+              (enFila.containsKey(_Col.fechaProgramada) ||
+                  enFila.containsKey(_Col.mes) ||
+                  enFila.containsKey(_Col.frecuencia)))) {
         encontrada = r;
         cols.addAll(enFila);
         colsDetalle.addAll(detalle);
@@ -409,6 +538,19 @@ HojaPgr? _leerHoja(HojaXlsx h) {
     }
     if (encontrada == null) return null;
     filaEncabezado = encontrada;
+  }
+  // Matriz IPER: la actividad es la medida de control (la TAREA es el
+  // trabajo que se hace, no la actividad del programa). Su puesto de trabajo
+  // va al lado del ÁREA, sin título: se lee como DIRIGIDO A.
+  final esIper = cols.containsKey(_Col.medida);
+  if (esIper) {
+    cols[_Col.actividad] = cols[_Col.medida]!;
+    final ca = cols[_Col.area];
+    if (ca != null &&
+        !cols.containsKey(_Col.expuestos) &&
+        h.texto(filaEncabezado, ca + 1).trim().isEmpty) {
+      cols[_Col.expuestos] = ca + 1;
+    }
   }
   final colAct = cols[_Col.actividad];
   if (colAct == null) return null;
@@ -489,6 +631,10 @@ HojaPgr? _leerHoja(HojaXlsx h) {
     return c == null ? '' : h.texto(r, c).trim();
   }
 
+  // ÁREA en celdas combinadas: solo la primera fila trae el texto.
+  var areaActual = '';
+  // Filas de la matriz IPER sin FRECUENCIA (quedan Mensual).
+  var sinFrecuencia = 0;
   for (var r = filaEncabezado + 1; r <= h.maxFila; r++) {
     if (filaMeses != null && r <= filaMeses) continue;
     final primera = _norm(h.texto(r, 1));
@@ -496,6 +642,8 @@ HojaPgr? _leerHoja(HojaXlsx h) {
         primera.startsWith('ELABORADO')) {
       break;
     }
+    final textoArea = celda(_Col.area, r);
+    if (textoArea.isNotEmpty) areaActual = textoArea;
 
     var plan = List<int>.filled(12, 0);
     var real = List<int>.filled(12, 0);
@@ -519,7 +667,12 @@ HojaPgr? _leerHoja(HojaXlsx h) {
       final nombre = h.texto(r, colAct).trim();
       final textoFecha = celda(_Col.fechaProgramada, r);
       final textoMes = celda(_Col.mes, r);
-      if (nombre.isEmpty && textoFecha.isEmpty && textoMes.isEmpty) continue;
+      if (nombre.isEmpty &&
+          textoFecha.isEmpty &&
+          textoMes.isEmpty &&
+          celda(_Col.frecuencia, r).isEmpty) {
+        continue;
+      }
       fechaProg = leerFecha(textoFecha);
       mesTexto = leerMes(textoMes);
       final textoReal = celda(_Col.fechaRealizada, r);
@@ -545,6 +698,13 @@ HojaPgr? _leerHoja(HojaXlsx h) {
       continue;
     }
     final evidencia = celda(_Col.evidencia, r);
+    final textoFrecuencia = celda(_Col.frecuencia, r);
+    // En MATRIZ con meses marcados mandan los meses: no se guarda una
+    // etiqueta que no calce con ellos.
+    final marcados = formato == FormatoHoja.matriz && plan.any((v) => v > 0);
+    // Matriz IPER sin FRECUENCIA: 1 vez al mes, lo normal en un programa.
+    final porDefecto = esIper && !marcados ? Frecuencia.mensual : null;
+    if (porDefecto != null && textoFrecuencia.isEmpty) sinFrecuencia++;
     final textoTipo = celda(_Col.tipo, r);
     final tipoExcel = tipoPorTexto(textoTipo);
     final tipo = tipoExcel ?? detectarTipo(nombre, evidencia);
@@ -564,6 +724,35 @@ HojaPgr? _leerHoja(HojaXlsx h) {
     final acciones = dividirAcciones(nombre);
     final tiposCelda = _partirCelda(textoTipo);
     final destinosCelda = _partirCelda(textoDestino);
+    // FRECUENCIA: una línea por acción, en el mismo orden, o una para todas.
+    final frecCelda = textoFrecuencia
+        .split(RegExp(r'[\n;]'))
+        .map((t) => t.trim())
+        .where((t) => t.isNotEmpty)
+        .toList();
+    final desconocidas = <String>[];
+    Frecuencia? frecuenciaParte(int i, int n) {
+      final t = frecCelda.length == n
+          ? frecCelda[i]
+          : frecCelda.length == 1
+          ? frecCelda.first
+          : '';
+      final f = frecuenciaPorTexto(t);
+      if (t.isNotEmpty && f == null && !desconocidas.contains(t)) {
+        desconocidas.add(t);
+      }
+      return f;
+    }
+
+    final nAcciones = acciones?.length ?? 1;
+    if (frecCelda.length > 1 && frecCelda.length != nAcciones) {
+      avisos.add(
+        'Fila $r: FRECUENCIA tiene ${frecCelda.length} líneas y la actividad '
+        '$nAcciones ${nAcciones == 1 ? 'acción' : 'acciones'}. Va una línea '
+        'por acción, en el mismo orden; se usa '
+        '${porDefecto?.etiqueta ?? 'la fecha o los meses'}.',
+      );
+    }
     final partes = acciones == null
         ? const <ParteFila>[]
         : [
@@ -576,8 +765,18 @@ HojaPgr? _leerHoja(HojaXlsx h) {
                 textoDestino: destinosCelda.length == acciones.length
                     ? destinosCelda[i]
                     : '',
+                frecuencia: marcados
+                    ? null
+                    : frecuenciaParte(i, acciones.length) ?? porDefecto,
               ),
           ];
+    // La de la fila: la de la celda; con varias acciones, la más frecuente
+    // (se usa si la fila se carga como una sola actividad).
+    var frecuencia = acciones == null
+        ? (frecCelda.length > 1 ? null : frecuenciaParte(0, 1))
+        : masFrecuente(partes.map((pt) => pt.frecuencia));
+    if (marcados) frecuencia = null;
+    frecuencia ??= porDefecto;
     final peligro = [
       for (final e in colsDetalle.entries)
         if (RegExp(r'^(PELIGRO|RIESGO)').hasMatch(_norm(e.value)) &&
@@ -585,6 +784,8 @@ HojaPgr? _leerHoja(HojaXlsx h) {
           h.texto(r, e.key).trim().replaceAll(RegExp(r'\s*\n\s*'), ' / '),
     ].firstOrNull;
     final detalle = [
+      if (areaActual.isNotEmpty && cols.containsKey(_Col.area))
+        'Área: ${comoTitulo(areaActual)}',
       for (final e in colsDetalle.entries)
         if (h.texto(r, e.key).trim().isNotEmpty)
           '${e.value}: ${h.texto(r, e.key).trim()}',
@@ -615,6 +816,10 @@ HojaPgr? _leerHoja(HojaXlsx h) {
         mesTexto: mesTexto,
         partes: partes,
         peligro: peligro ?? '',
+        frecuencia: frecuencia,
+        frecuenciaDesconocida: desconocidas.join(', '),
+        mesesMarcados: marcados,
+        area: cols.containsKey(_Col.area) ? areaActual : '',
       ),
     );
   }
@@ -627,12 +832,21 @@ HojaPgr? _leerHoja(HojaXlsx h) {
       'Complétalas en el Excel o agrégalas a mano después.',
     );
   }
-  final sinMeses = filas.where((f) => f.totalPlan == 0).length;
+  final sinMeses = filas
+      .where((f) => f.totalPlan == 0 && !f.metasPorFrecuencia)
+      .length;
   if (sinMeses > 0) {
     avisos.add(
       formato == FormatoHoja.filas
-          ? '$sinMeses actividades no tienen fecha ni mes: se cargan sin meta.'
+          ? '$sinMeses actividades no tienen fecha, mes ni frecuencia: se '
+                'cargan sin meta.'
           : '$sinMeses actividades no tienen ningún mes planificado.',
+    );
+  }
+  if (sinFrecuencia > 0) {
+    avisos.add(
+      '$sinFrecuencia filas no tienen FRECUENCIA: sus medidas quedan Mensual '
+      '(1 vez al mes). Se cambia en el Excel o después en cada actividad.',
     );
   }
   if (recortados > 0) {
@@ -657,6 +871,7 @@ HojaPgr? _leerHoja(HojaXlsx h) {
     filas: filas,
     omitidas: omitidas,
     avisos: avisos,
+    esIper: esIper,
   );
 }
 
@@ -811,8 +1026,29 @@ FilaUbicada ubicarFila(FilaPgr f, int claveInicio, int nMeses) {
   for (var m = 0; m < 12; m++) {
     final c = destino(m);
     if (c == null) continue;
-    if (f.plan[m] > 0) metas[c] = (metas[c] ?? 0) + f.plan[m];
+    if (f.plan[m] > 0 && !f.metasPorFrecuencia) {
+      metas[c] = (metas[c] ?? 0) + f.plan[m];
+    }
     if (f.real[m] > 0) real[c] = (real[c] ?? 0) + f.real[m];
+  }
+  if (f.metasPorFrecuencia) {
+    // Desde el mes de la fecha (o del MES) si cae en el período; si no, el
+    // primero. Recorre el período real, aunque dure más de 12 meses.
+    final conAnio = f.fechaProgramada != null
+        ? claveDe(f.fechaProgramada!)
+        : f.mesTexto;
+    final desde = conAnio != null && conAnio >= claveInicio && conAnio <= fin
+        ? conAnio - claveInicio
+        : 0;
+    final plan = f.frecuencia!.generarPlan(nMeses, desde: desde);
+    for (var i = 0; i < nMeses; i++) {
+      if (plan[i] > 0) metas[claveInicio + i] = plan[i];
+    }
+    // Lo realizado que cae en un mes sin meta (ej. MES sin año) suma su meta,
+    // para que cuente en el %.
+    for (final e in real.entries) {
+      if ((metas[e.key] ?? 0) < e.value) metas[e.key] = e.value;
+    }
   }
   return FilaUbicada(metas, real);
 }
@@ -863,6 +1099,12 @@ List<String> validarCarga(
       avisos.add(
         '${quien(f)}: dice ${nombreMes(f.mesTexto!)} pero la fecha es '
         '${fechaCorta(fp)}. Se usa la fecha.',
+      );
+    }
+    if (f.frecuenciaDesconocida.isNotEmpty) {
+      avisos.add(
+        '${quien(f)}: la frecuencia "${f.frecuenciaDesconocida}" no se reconoce; '
+        '${h.esIper ? 'queda Mensual' : 'se usan los meses o la fecha de la fila'}.',
       );
     }
     final fr = f.fechaRealizada;
@@ -942,4 +1184,272 @@ List<String> validarCarga(
     }
   }
   return avisos;
+}
+
+// ------------------------------------------------- Formas de cargar
+
+/// Cómo se arman las actividades cuando el Excel junta varias acciones por
+/// fila o repite acciones entre filas (típico de una matriz IPER, donde cada
+/// fila es un peligro y la misma charla sirve para varios).
+enum ModoCarga { porFila, porMedida, porTipo }
+
+/// Una forma de cargar, con lo que deja y por qué conviene (vista previa).
+class OpcionCarga {
+  final ModoCarga modo;
+  final String titulo;
+  final String queQueda;
+  final String porQue;
+  final int actividades;
+  final int grupos;
+  final bool recomendada;
+  const OpcionCarga({
+    required this.modo,
+    required this.titulo,
+    required this.queQueda,
+    required this.porQue,
+    required this.actividades,
+    required this.grupos,
+    required this.recomendada,
+  });
+}
+
+/// Una acción de la hoja: una fila, o una parte de una fila con varias.
+typedef _Accion = (FilaPgr fila, ParteFila? parte);
+
+List<_Accion> _acciones(HojaPgr h) => [
+  for (final f in h.filas)
+    if (f.partes.isEmpty) (f, null) else ...[for (final pt in f.partes) (f, pt)],
+];
+
+String _clave(String nombre) =>
+    _norm(nombre).replaceAll(RegExp(r'[\s.,;:]+$'), '');
+
+/// Las formas de cargar la hoja, o null si no hay nada que elegir (ninguna
+/// fila junta acciones ni hay acciones repetidas) o si las filas traen fecha,
+/// mes o meses marcados (juntar filas mezclaría sus fechas).
+List<OpcionCarga>? opcionesDeCarga(HojaPgr h) {
+  if (h.filas.any(
+    (f) => f.fechaProgramada != null || f.mesTexto != null || f.mesesMarcados,
+  )) {
+    return null;
+  }
+  final acciones = _acciones(h);
+  final porNombre = <String, int>{};
+  final nombres = <String, String>{};
+  for (final (f, pt) in acciones) {
+    final n = pt?.nombre ?? f.nombre;
+    porNombre[_clave(n)] = (porNombre[_clave(n)] ?? 0) + 1;
+    nombres.putIfAbsent(_clave(n), () => n);
+  }
+  final unicas = porNombre.length;
+  final repetidas = acciones.length - unicas;
+  final gruposFila = h.filas.where((f) => f.partes.isNotEmpty).length;
+  if (repetidas == 0 && gruposFila == 0) return null;
+
+  final porTipo = cargarComo(h, ModoCarga.porTipo).filas;
+  final gruposTipo = porTipo.where((f) => f.partes.isNotEmpty).toList();
+  final masRepetida = porNombre.entries.reduce(
+    (a, b) => b.value > a.value ? b : a,
+  );
+  final recomendada = repetidas == 0
+      ? ModoCarga.porFila
+      : unicas >= 12 && gruposTipo.length >= 2
+      ? ModoCarga.porTipo
+      : ModoCarga.porMedida;
+  String plural(int n, String uno, String varios) =>
+      '$n ${n == 1 ? uno : varios}';
+
+  return [
+    OpcionCarga(
+      modo: ModoCarga.porMedida,
+      titulo: 'Una actividad por medida',
+      queQueda:
+          '${plural(unicas, 'actividad', 'actividades')}, sin repetir. Cada una '
+          'guarda las áreas, puestos y peligros donde aparece.',
+      porQue: repetidas == 0
+          ? 'Cada acción queda suelta, sin grupos.'
+          : 'Es como se arma un programa desde una matriz IPER: la lista única '
+                'de medidas de control. Cada medida se pide según su frecuencia, '
+                'aparezca en una fila o en muchas.',
+      actividades: unicas,
+      grupos: 0,
+      recomendada: recomendada == ModoCarga.porMedida,
+    ),
+    OpcionCarga(
+      modo: ModoCarga.porTipo,
+      titulo: 'Una por medida, agrupadas por tipo',
+      queQueda:
+          '${plural(unicas, 'actividad', 'actividades')} en '
+          '${plural(gruposTipo.length, 'grupo', 'grupos')}'
+          '${gruposTipo.isEmpty ? '' : ': ${gruposTipo.map((g) => g.nombre).join(', ')}'}.',
+      porQue:
+          'Lo mismo que la anterior, pero ordenado: una lista larga se recorre '
+          'mejor y cada grupo muestra su avance.',
+      actividades: unicas,
+      grupos: gruposTipo.length,
+      recomendada: recomendada == ModoCarga.porTipo,
+    ),
+    OpcionCarga(
+      modo: ModoCarga.porFila,
+      titulo: 'Como está el Excel (una fila, un grupo)',
+      queQueda:
+          '${plural(acciones.length, 'actividad', 'actividades')}'
+          '${gruposFila == 0 ? '' : ' en ${plural(gruposFila, 'grupo', 'grupos')} (uno por fila con varias medidas)'}.',
+      porQue: repetidas == 0
+          ? 'No hay medidas repetidas: cada fila es un trabajo distinto.'
+          : 'Las medidas repetidas se cargan cada vez que aparecen: '
+                '"${nombres[masRepetida.key]}" quedaría ${masRepetida.value} '
+                'veces y se pediría ${masRepetida.value} veces cada vez que '
+                'toque, lo que baja el % del programa.',
+      actividades: acciones.length,
+      grupos: gruposFila,
+      recomendada: recomendada == ModoCarga.porFila,
+    ),
+  ];
+}
+
+/// "Jefe de planta / Operarios" + "Todo el personal" → "Todo el personal".
+String _juntarExpuestos(Iterable<String> textos) {
+  final vistos = <String, String>{};
+  for (final t in textos) {
+    for (final p in t.split(RegExp(r'\s*[/,]\s*|\n'))) {
+      final q = p.trim();
+      if (q.isNotEmpty) vistos.putIfAbsent(_norm(q), () => q);
+    }
+  }
+  if (vistos.containsKey('TODO EL PERSONAL')) return 'Todo el personal';
+  return vistos.values.join(' / ');
+}
+
+/// La hoja cargada según [modo]. Por fila es la lectura tal cual.
+HojaPgr cargarComo(HojaPgr h, ModoCarga modo) {
+  if (modo == ModoCarga.porFila) return h;
+
+  // Cada acción distinta, con todas las filas donde aparece.
+  final orden = <String>[];
+  final apariciones = <String, List<_Accion>>{};
+  for (final a in _acciones(h)) {
+    final k = _clave(a.$2?.nombre ?? a.$1.nombre);
+    if (!apariciones.containsKey(k)) orden.add(k);
+    (apariciones[k] ??= []).add(a);
+  }
+  final avisos = <String>[];
+  final unicas = <FilaPgr>[];
+  for (final k in orden) {
+    final lista = apariciones[k]!;
+    final (f0, p0) = lista.first;
+    final base = p0 == null ? f0 : f0.paraParte(p0);
+    final todas = [for (final (f, pt) in lista) pt == null ? f : f.paraParte(pt)];
+    final frecuencias = {for (final t in todas) ?t.frecuencia};
+    final frecuencia = masFrecuente(todas.map((t) => t.frecuencia));
+    if (frecuencias.length > 1) {
+      avisos.add(
+        '"${base.nombre}" tiene frecuencias distintas según la fila '
+        '(${frecuencias.map((f) => f.etiqueta).join(', ')}): se usa '
+        '${frecuencia!.etiqueta}, la más frecuente.',
+      );
+    }
+    final delExcel = todas.where((t) => t.destinoDelExcel).toList();
+    final elegido = delExcel.isNotEmpty ? delExcel.first : base;
+    final destinosExcel = {for (final t in delExcel) t.destino};
+    if (destinosExcel.length > 1) {
+      avisos.add(
+        '"${base.nombre}" dice REGISTRO EN APP distinto según la fila: se usa '
+        '${elegido.destino == null ? 'Evidencia' : destinosPrograma[elegido.destino] ?? elegido.destino}.',
+      );
+    }
+    final areas = <String>{
+      for (final (f, _) in lista)
+        if (f.area.isNotEmpty) comoTitulo(f.area),
+    };
+    final peligros = <String>{
+      for (final (f, _) in lista)
+        if (f.peligro.isNotEmpty) f.peligro,
+    };
+    unicas.add(
+      FilaPgr(
+        fila: f0.fila,
+        numero: null,
+        nombre: base.nombre,
+        // Tipo y destino de la misma aparición (la del REGISTRO EN APP).
+        tipo: elegido.tipo,
+        tipoDesconocido: elegido.tipoDesconocido,
+        destino: elegido.destino,
+        destinoDelExcel: elegido.destinoDelExcel,
+        destinoDesconocido: elegido.destinoDesconocido,
+        responsable: base.responsable,
+        expuestos: _juntarExpuestos(todas.map((t) => t.expuestos)),
+        evidencia: base.evidencia,
+        detalle: [
+          if (areas.isNotEmpty)
+            '${areas.length == 1 ? 'Área' : 'Áreas (${areas.length})'}: '
+                '${areas.join(', ')}',
+          if (peligros.isNotEmpty) 'Peligros: ${peligros.join('; ')}',
+          if (areas.isEmpty && peligros.isEmpty && base.detalle.isNotEmpty)
+            base.detalle,
+        ].join(' · '),
+        plan: base.plan,
+        real: base.real,
+        frecuencia: frecuencia,
+        frecuenciaDesconocida: base.frecuenciaDesconocida,
+      ),
+    );
+  }
+  if (modo == ModoCarga.porMedida) return h.conFilas(unicas, masAvisos: avisos);
+
+  // Por tipo: un grupo por tipo de actividad (en el orden del enum); un tipo
+  // con una sola medida queda suelto.
+  const nombresGrupo = {
+    TipoActividad.charla: 'Charlas',
+    TipoActividad.capacitacion: 'Capacitaciones',
+    TipoActividad.inspeccion: 'Inspecciones',
+    TipoActividad.protocolo: 'Protocolos',
+    TipoActividad.chequeo: 'Chequeos',
+    TipoActividad.medida: 'Medidas',
+    TipoActividad.otro: 'Otras',
+  };
+  final filas = <FilaPgr>[];
+  for (final tipo in TipoActividad.values) {
+    final delTipo = unicas.where((f) => f.tipo == tipo).toList();
+    if (delTipo.isEmpty) continue;
+    if (delTipo.length == 1) {
+      filas.add(delTipo.single);
+      continue;
+    }
+    final nombre = nombresGrupo[tipo]!;
+    filas.add(
+      FilaPgr(
+        fila: delTipo.first.fila,
+        numero: null,
+        nombre: nombre,
+        tipo: tipo,
+        destino: null,
+        destinoDelExcel: false,
+        responsable: '',
+        expuestos: '',
+        evidencia: '',
+        plan: List.filled(12, 0),
+        real: List.filled(12, 0),
+        peligro: nombre,
+        frecuencia: masFrecuente(delTipo.map((f) => f.frecuencia)),
+        partes: [
+          for (final f in delTipo)
+            ParteFila(
+              nombre: f.nombre,
+              tipo: f.tipo,
+              tipoDesconocido: f.tipoDesconocido,
+              destino: f.destino,
+              destinoDelExcel: f.destinoDelExcel,
+              destinoDesconocido: f.destinoDesconocido,
+              frecuencia: f.frecuencia,
+              expuestos: f.expuestos,
+              detalle: f.detalle,
+              responsable: f.responsable,
+              evidencia: f.evidencia,
+            ),
+        ],
+      ),
+    );
+  }
+  return h.conFilas(filas, masAvisos: avisos);
 }
