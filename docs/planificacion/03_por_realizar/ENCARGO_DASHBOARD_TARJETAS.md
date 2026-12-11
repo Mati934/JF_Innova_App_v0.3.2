@@ -26,7 +26,7 @@
 | 4 | [Pre zarpe](#4-pre-zarpe) | Media | Pendiente |
 | 5 | [Tickets](#5-tickets) | Media | Pendiente |
 | 6 | [Transversal: criticidad Importante, NO APLICA y puerto_abierto](#6-transversal-criticidad-importante-no-aplica-y-puerto_abierto) | Junto con 2-3 | Pendiente |
-| 7 | [Informes: agregar todo, anual y ocultar el reporte antiguo](#7-informes-agregar-todo-anual-y-ocultar-el-reporte-antiguo) | Alta | Pendiente |
+| 7 | [Informes: agregar todo, trimestral y anual, guardar plantillas, ocultar lo antiguo](#7-informes-agregar-todo-anual-y-ocultar-el-reporte-antiguo) | Alta | Pendiente |
 | 8 | [Registro de inmersiones](#8-registro-de-inmersiones) | Baja | Pendiente |
 | 9 | [Programa de trabajo (cronograma)](#9-programa-de-trabajo-cronograma--todavía-no) | **Todavía no** | En espera |
 
@@ -46,7 +46,11 @@ En 852 de 1.123 No cumple desde el 2026-03-29 son distintas: el mismo hallazgo d
 - Usar `inspeccion_respuestas.criticidad_registrada`.
 - **Respaldo:** si es NULL **o la respuesta es anterior al 2026-03-29**, usar la fija de la pregunta. Antes de esa
   fecha la app guardó todo como "Tolerable" por un error y no se puede recuperar (no usar ese dato en métricas).
-- Pautas Seguridad/Habitabilidad: su criticidad es fija y la registrada es igual, así que la regla las cubre sola.
+- **Pautas de embarcación Seguridad/Habitabilidad:** cada pregunta tiene la criticidad **que definimos** (la del Excel
+  del cliente, cargada en `formulario_items`), con sus pesos 1-2-3-4. El auditor **no la puede cambiar**: la registrada
+  siempre es igual a la de la pregunta. El dashboard debe mostrar **esa** criticidad y nunca recalcularla ni
+  reinterpretarla. Verifícalo en la base (registrada = fija en todas las respuestas de esas pautas) y, si alguna no
+  coincide, avisa a Mati en vez de corregirla por tu cuenta.
 - Top de No cumple agrupado **por pregunta**: ahí no hay una sola registrada; mostrar la de la pregunta con el
   rótulo "criticidad de la pregunta" (o la más frecuente registrada; propón cuál).
 - `get_reporte_resumen` (función de Supabase que alimenta informes) usa `fi.criticidad`: hace falta una **versión
@@ -237,9 +241,11 @@ Revisar cada bloque existente y agregar los que falten, con los mismos datos y r
 ### 7.2 Habilitar el informe anual (igual que el mensual)
 Hoy `InformesView.tsx` usa el editor Typst solo para semanal y mensual (`esSemanal = kind === 'semanal' || kind ===
 'mensual'`); **trimestral y anual siguen con el formato fijo antiguo** (`InformeEjecutivoPdf`).
-- El **anual** debe ser **el mismo informe que el mensual** (portada, índice, bloques), con el período del año y el
-  título cambiado ("Informe anual"…). Revisar los textos que dicen "mensual" o "mes" dentro del informe.
-- Preguntar a Mati si el **trimestral** sigue igual o también pasa al editor (recomendación: sí, mismo cambio).
+- El **anual** y el **trimestral** (decidido por Mati, 2026-12-11) pasan al mismo informe que el mensual (portada,
+  índice, bloques), con su período y el título cambiado ("Informe trimestral", "Informe anual"). Revisar los textos
+  que dicen "mensual" o "mes" dentro del informe. Cada tipo guarda su propia selección de bloques (7.4).
+- Por ahora el anual es **solo el mensual con otro título**: configuraciones o bloques propios del anual quedan para
+  después (7.5).
 - Ojo con el volumen: un año entero son muchas más filas (tablas por inspección, fotos); revisar que las consultas no
   choquen con el largo de URL o el límite de filas de Supabase (consultar en lotes, como la app con tickets).
 
@@ -247,10 +253,26 @@ Hoy `InformesView.tsx` usa el editor Typst solo para semanal y mensual (`esSeman
 En el menú lateral (`src/components/layout/Sidebar.tsx`) siguen "Reporte de Actividades" (`/reporte-semanal`) y
 "Diseñador PDF", del flujo configurable viejo que convivía con Informes (decisión del 2026-11-15). **Ahora se usa solo
 Informes.**
-- **Ocultar** "Reporte de Actividades" del menú (no borrar el código todavía).
-- "Diseñador PDF" depende de ese flujo: preguntar a Mati si se oculta también (recomendación: sí, junto con él).
+- **Ocultar** "Reporte de Actividades" y **"Diseñador PDF"** del menú (decidido por Mati, 2026-12-11). No borrar el
+  código todavía.
 - Ojo: `InformesView` importa `PeriodSelector` desde `modules/reporte-semanal/components/`; ocultar la ruta no debe
   romper eso.
+
+### 7.4 Que se guarde lo que la tía deja en cada informe
+Hoy la selección de bloques **sí se guarda, pero solo en el navegador** (`localStorage`: `jf-informe-semanal-plantilla`
+y `jf-informe-mensual-plantilla` en `semanal.config.ts`; también los textos y los turnos a mano). Si cambia de
+computador o de navegador, o se borran los datos del navegador, la pierde.
+- Debe quedar **guardada de verdad**: una plantilla por tipo de informe (semanal, mensual, trimestral, anual), y
+  proponer si por usuario o por empresa (recomendación: por empresa, para que cualquiera de la empresa saque el mismo
+  informe). Eso es una tabla nueva en Supabase con RLS: **propón el script y pide OK a Mati antes de aplicarlo**.
+- Al pasar a la base, importar la plantilla que ya tenga guardada en su navegador, para que no tenga que rehacerla.
+- **Bloques nuevos con una plantilla ya guardada:** deben aparecer activados y marcados como "Nuevo", para que la tía
+  los vea y decida; no quedar escondidos porque su plantilla vieja no los conocía.
+
+### 7.5 Anual con configuraciones o bloques propios — **a conversar, no hacer**
+Mati quiere que el anual tenga más adelante configuraciones o módulos propios (comparación entre meses, tendencias,
+resumen del año…). **Es un tema a desarrollar en una conversación aparte, en profundidad, para dejarlo perfecto.** No
+implementar nada de esto ahora; si al trabajar los informes surgen ideas, anótalas aquí como propuesta.
 
 ---
 
