@@ -13,7 +13,7 @@
 
 | # | Pendiente | Origen | Estado |
 |---|---|---|---|
-| 1 | [Criticidad: usar la registrada y no la fija](#1-criticidad-usar-la-registrada-y-no-la-fija) | [CRITICIDAD_BACKLOG.md](CRITICIDAD_BACKLOG.md) | Por decidir |
+| 1 | [Criticidad: usar la registrada y no la fija](#1-criticidad-usar-la-registrada-y-no-la-fija) | [CRITICIDAD_BACKLOG.md](CRITICIDAD_BACKLOG.md) | Decidido 2026-12-11: arreglar (ver encargo §0.1) |
 | 2 | [Filtro de criticidad con un nivel que no existe](#2-filtro-de-criticidad-con-un-nivel-que-no-existe) | Revisión 2026-11-08 | Ya no aplica (2026-12-08) |
 | 3 | [Informes semanal y mensual (reunión 29-10)](#3-informes-semanal-y-mensual-reunión-29-10) | [Reunión 29-10-2026](../../1.%20Cosas/REUNIONES/REUNION-29-10-2026.md) | En lista |
 | 4 | [Compresores (si se implementa la propuesta)](#4-compresores-si-se-implementa-la-propuesta) | [PROPUESTA_COMPRESORES.md](PROPUESTA_COMPRESORES.md) | Depende de la propuesta |
