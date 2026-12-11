@@ -263,8 +263,9 @@ Hoy la selección de bloques **sí se guarda, pero solo en el navegador** (`loca
 y `jf-informe-mensual-plantilla` en `semanal.config.ts`; también los textos y los turnos a mano). Si cambia de
 computador o de navegador, o se borran los datos del navegador, la pierde.
 - Debe quedar **guardada de verdad**: una plantilla por tipo de informe (semanal, mensual, trimestral, anual), y
-  proponer si por usuario o por empresa (recomendación: por empresa, para que cualquiera de la empresa saque el mismo
-  informe). Eso es una tabla nueva en Supabase con RLS: **propón el script y pide OK a Mati antes de aplicarlo**.
+  **por cuenta de usuario** (decidido por Mati, 2026-12-11: cada usuario guarda la suya; hoy solo la tía usa el
+  informe). Eso es una tabla nueva en Supabase con RLS (cada usuario lee y escribe solo las suyas): **propón el script
+  y pide OK a Mati antes de aplicarlo**.
 - Al pasar a la base, importar la plantilla que ya tenga guardada en su navegador, para que no tenga que rehacerla.
 - **Bloques nuevos con una plantilla ya guardada:** deben aparecer activados y marcados como "Nuevo", para que la tía
   los vea y decida; no quedar escondidos porque su plantilla vieja no los conocía.
