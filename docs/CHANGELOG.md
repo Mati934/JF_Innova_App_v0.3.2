@@ -5,6 +5,16 @@
 > Desde esa fecha se mantiene con la skill `documentar-app`.
 > Formato: `## AAAA-MM-DD` + líneas `- [Módulo] qué cambió para el usuario`.
 
+## 2026-12-11
+
+- [Programa de trabajo] Las actividades **diarias** se siguen por día: en el mes en curso la tarjeta muestra "Hoy 0/1" ("Hecha hoy", "Pendiente hoy" o "Hoy no corresponde") y cuántos días lleva ("14 de 22 días"), y al día siguiente vuelve a pendientes. La ficha muestra los días del mes marcados. En el % del programa siguen pesando como 1 vez al mes, cumplida según los días hechos (antes bastaba 1 registro en el mes). En cada actividad diaria se elige qué días corresponden: lunes a viernes (por defecto), lunes a sábado o todos los días (`supabase_migration_cronograma_programas_v4.sql`, aplicada 2026-12-11).
+- [Programa de trabajo] Las **semanales** cuentan 1 por semana (días 1–7, 8–14, 15–21, 22 a fin de mes) y las **quincenales** 1 por quincena: dos registros en la misma semana ya no cubren otra. En el mes en curso se ve "Pendiente esta semana · 2 de 4 semanas".
+- [Programa de trabajo] El aviso "actividades pendientes este mes" cuenta actividades, no veces.
+
+## 2026-12-10
+
+- [Programa de trabajo] La ficha de una actividad (y la de un grupo) muestra el detalle ordenado en una sección "Dónde aplica": las áreas como fichas y los peligros como lista, acortadas con "Ver todo". Antes todo el texto ("Áreas (14): … · Peligros: …") salía en una sola etiqueta difícil de leer.
+
 ## 2026-12-09
 
 - [Programa de trabajo] La tarjeta abre el módulo nuevo de programas de trabajo también en el APK release (antes solo en `flutter run`); la pantalla vieja de la 0.7.10 ya no se abre. Llegará a los usuarios con la próxima versión publicada.

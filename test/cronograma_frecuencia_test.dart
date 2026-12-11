@@ -57,7 +57,7 @@ void main() {
   });
 
   group('generarPlan', () {
-    test('diaria = 1 registro al mes (no uno por día)', () {
+    test('diaria = 1 meta al mes (se cumple por días hechos)', () {
       expect(Frecuencia.diaria.generarPlan(4), [1, 1, 1, 1]);
     });
     test('semanal 4 y quincenal 2 por mes', () {
@@ -200,4 +200,116 @@ void main() {
     },
     skip: !archivo.existsSync(),
   );
+
+  group('avance por día y por semana', () {
+    // Diciembre 2026: 1 = martes, 31 días; L a V = 23 días, L a S = 27.
+    final dic = claveMes(2026, 12);
+    var n = 0;
+    Cumplimiento reg(int dia, {String tipo = 'EVIDENCIA'}) => Cumplimiento(
+      id: '${n++}',
+      tareaId: 't',
+      clave: dic,
+      tipo: TipoCumplimiento.de(tipo),
+      comentario: null,
+      archivoUrl: null,
+      archivoNombre: null,
+      archivoMime: null,
+      moduloKey: null,
+      usuarioId: null,
+      realizadoAt: DateTime(2026, 12, dia, 10),
+    );
+    TareaPrograma tarea(
+      Frecuencia f,
+      List<Cumplimiento> regs, {
+      DiasSemana? dias,
+    }) => TareaPrograma(
+      nombre: 'x',
+      frecuencia: f,
+      diasSemana: dias,
+      claveInicio: dic,
+      nMeses: 1,
+      plan: [f.vecesMes],
+      cumplimientos: regs,
+    );
+
+    test('días que corresponden en el mes', () {
+      expect(DiasSemana.lunesViernes.enMes(dic), 23);
+      expect(DiasSemana.lunesSabado.enMes(dic), 27);
+      expect(DiasSemana.todos.enMes(dic), 31);
+    });
+
+    test('diaria: cuenta días distintos, como fracción de su única meta', () {
+      final t = tarea(Frecuencia.diaria, [reg(1), reg(1), reg(2), reg(3)]);
+      expect(t.diasHechosEn(0), {1, 2, 3});
+      expect(t.realEn(0), closeTo(3 / 23, 1e-9));
+      expect(t.plan[0], 1);
+    });
+
+    test('diaria: todos los días que corresponden = meta cumplida', () {
+      final dias = [
+        for (var d = 1; d <= 31; d++)
+          if (DateTime(2026, 12, d).weekday <= 5) reg(d),
+      ];
+      expect(tarea(Frecuencia.diaria, dias).realEn(0), 1);
+      // Con lunes a sábado faltan los sábados.
+      final ls = tarea(Frecuencia.diaria, dias, dias: DiasSemana.lunesSabado);
+      expect(ls.realEn(0), closeTo(23 / 27, 1e-9));
+    });
+
+    test('diaria: lo importado del Excel cubre el mes', () {
+      expect(
+        tarea(Frecuencia.diaria, [reg(5, tipo: 'IMPORTADO')]).realEn(0),
+        1,
+      );
+    });
+
+    test('diaria en el mes en curso: pendiente o hecha según hoy', () {
+      final t = tarea(Frecuencia.diaria, [reg(10)]);
+      // Viernes 11: no hay registro hoy.
+      expect(t.hechaAhora(0, 0, hoy: DateTime(2026, 12, 11)), isFalse);
+      // Jueves 10: ya registrada.
+      expect(t.hechaAhora(0, 0, hoy: DateTime(2026, 12, 10, 18)), isTrue);
+      // Sábado 12 con lunes a viernes: hoy no corresponde.
+      expect(t.hechaAhora(0, 0, hoy: DateTime(2026, 12, 12)), isTrue);
+      final ls = tarea(Frecuencia.diaria, [
+        reg(10),
+      ], dias: DiasSemana.lunesSabado);
+      expect(ls.hechaAhora(0, 0, hoy: DateTime(2026, 12, 12)), isFalse);
+    });
+
+    test('semanal: dos registros en la misma semana cuentan una', () {
+      final t = tarea(Frecuencia.semanal, [reg(2), reg(3), reg(9)]);
+      expect(t.tramosHechosEn(0), {0, 1});
+      expect(t.realEn(0), 2);
+      // Semana 3 (días 15–21) pendiente; semana 2 hecha.
+      expect(t.hechaAhora(0, 0, hoy: DateTime(2026, 12, 16)), isFalse);
+      expect(t.hechaAhora(0, 0, hoy: DateTime(2026, 12, 10)), isTrue);
+    });
+
+    test('semanas 1–7, 8–14, 15–21 y 22 a fin; quincenas 1–15 y 16 a fin', () {
+      expect([1, 7, 8, 14, 15, 21, 22, 31].map((d) => tramoDelMes(d, 4)), [
+        0,
+        0,
+        1,
+        1,
+        2,
+        2,
+        3,
+        3,
+      ]);
+      expect([1, 15, 16, 31].map((d) => tramoDelMes(d, 2)), [0, 0, 1, 1]);
+    });
+
+    test('mensual sigue contando registros', () {
+      final t = tarea(Frecuencia.mensual, [reg(3)]);
+      expect(t.realEn(0), 1);
+      expect(t.hechaAhora(0, 0, hoy: DateTime(2026, 12, 20)), isTrue);
+    });
+
+    test('cifra: entera o con un decimal', () {
+      expect(cifra(3), '3');
+      expect(cifra(12.63), '12,6');
+      expect(cifra(2.0), '2');
+    });
+  });
 }

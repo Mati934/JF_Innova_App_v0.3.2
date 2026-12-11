@@ -159,7 +159,7 @@ enum EstadoMes {
   final String label;
   const EstadoMes(this.color, this.label);
 
-  static EstadoMes de(int plan, int real, int mes, int mesActual) {
+  static EstadoMes de(int plan, num real, int mes, int mesActual) {
     if (plan == 0) return sinActividades;
     if (mes > mesActual) return futuro;
     if (mes == mesActual) return real >= plan ? cumplido : enCurso;
@@ -171,7 +171,7 @@ enum EstadoMes {
 /// Un cuadrito por mes del período, con su estado. Toque largo: tooltip.
 class TiraMeses extends StatelessWidget {
   final List<int> plan;
-  final List<int> real;
+  final List<num> real;
   final int mesActual;
 
   /// Clave del primer mes ([claveMes]), para los nombres.
@@ -219,7 +219,7 @@ class TiraMeses extends StatelessWidget {
     final celda = Tooltip(
       message: plan[i] == 0
           ? '${nombreMes(clave)}: sin actividades'
-          : '${nombreMes(clave)}: ${real[i]} de ${plan[i]} · ${estado.label}',
+          : '${nombreMes(clave)}: ${cifra(real[i])} de ${plan[i]} · ${estado.label}',
       child: Column(
         children: [
           Container(
@@ -310,7 +310,7 @@ class LeyendaMeses extends StatelessWidget {
 /// detalle del mes.
 class BarrasMensuales extends StatefulWidget {
   final List<int> plan;
-  final List<int> real;
+  final List<num> real;
   final int mesActual;
   final int claveInicio;
   final double alto;
@@ -355,7 +355,7 @@ class _BarrasMensualesState extends State<BarrasMensuales> {
               TextSpan(
                 text: p == 0
                     ? 'sin actividades'
-                    : '$r de $p realizadas'
+                    : '${cifra(r)} de $p realizadas'
                           '${sel > widget.mesActual ? ' (por venir)' : ''}',
                 style: const TextStyle(color: tintaSuave),
               ),
@@ -767,5 +767,210 @@ class _PulsableState extends State<Pulsable> {
         child: widget.child,
       ),
     ),
+  );
+}
+
+/// El detalle de una actividad ordenado: áreas como fichas, peligros como
+/// lista y el resto como "etiqueta: valor". Las listas largas se acortan con
+/// "Ver todo". Reemplaza mostrar el texto entero en una sola etiqueta.
+class DetalleActividad extends StatefulWidget {
+  final String detalle;
+  const DetalleActividad({super.key, required this.detalle});
+
+  @override
+  State<DetalleActividad> createState() => _DetalleActividadState();
+}
+
+class _DetalleActividadState extends State<DetalleActividad> {
+  static const _maxAreas = 6;
+  static const _maxPeligros = 3;
+  bool _todo = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final secciones = seccionesDetalle(widget.detalle);
+    if (secciones.isEmpty) return const SizedBox.shrink();
+    final areas = secciones.where((s) => s.esArea).expand((s) => s.valores);
+    final dondeAplica = areas.isNotEmpty;
+    final hayMas = secciones.any(
+      (s) =>
+          (s.esArea && s.valores.length > _maxAreas) ||
+          (s.esPeligro && s.valores.length > _maxPeligros),
+    );
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF6F7FA),
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(
+                dondeAplica ? Icons.place_outlined : Icons.notes_rounded,
+                size: 16,
+                color: tintaSuave,
+              ),
+              const SizedBox(width: 6),
+              Text(
+                dondeAplica ? 'Dónde aplica' : 'Detalle',
+                style: const TextStyle(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w700,
+                  color: tinta,
+                ),
+              ),
+            ],
+          ),
+          if (areas.length > 1) ...[
+            const SizedBox(height: 2),
+            Text(
+              'Aparece en ${areas.length} áreas.',
+              style: const TextStyle(fontSize: 11.5, color: tintaSuave),
+            ),
+          ],
+          for (final s in secciones) ...[
+            const SizedBox(height: 10),
+            if (s.esArea)
+              _areas(s)
+            else if (s.esPeligro)
+              _peligros(s)
+            else if (s.etiqueta.isEmpty)
+              Text(
+                s.valores.join(),
+                style: const TextStyle(
+                  fontSize: 12.5,
+                  color: tinta,
+                  height: 1.35,
+                ),
+              )
+            else
+              _campo(s),
+          ],
+          if (hayMas)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton(
+                onPressed: () => setState(() => _todo = !_todo),
+                style: TextButton.styleFrom(
+                  padding: EdgeInsets.zero,
+                  minimumSize: const Size(0, 36),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+                child: Text(_todo ? 'Ver menos' : 'Ver todo'),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _titulo(SeccionDetalle s) => Text(
+    s.valores.length > 1
+        ? '${s.etiqueta.toUpperCase()} · ${s.valores.length}'
+        : s.etiqueta.toUpperCase(),
+    style: const TextStyle(
+      fontSize: 11,
+      fontWeight: FontWeight.w700,
+      letterSpacing: 0.4,
+      color: tintaTenue,
+    ),
+  );
+
+  Widget _areas(SeccionDetalle s) {
+    final visibles = _todo ? s.valores : s.valores.take(_maxAreas).toList();
+    final resto = s.valores.length - visibles.length;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _titulo(s),
+        const SizedBox(height: 6),
+        Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          children: [
+            for (final a in visibles) _ficha(a),
+            if (resto > 0) _ficha('+$resto más', tenue: true),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _ficha(String texto, {bool tenue = false}) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+    decoration: BoxDecoration(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(8),
+      border: Border.all(color: const Color(0xFFE6E8EE)),
+    ),
+    child: Text(
+      texto,
+      style: TextStyle(fontSize: 12, color: tenue ? tintaSuave : tinta),
+    ),
+  );
+
+  Widget _peligros(SeccionDetalle s) {
+    final visibles = _todo ? s.valores : s.valores.take(_maxPeligros).toList();
+    final resto = s.valores.length - visibles.length;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _titulo(s),
+        const SizedBox(height: 4),
+        for (final p in visibles)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Padding(
+                  padding: EdgeInsets.only(top: 2),
+                  child: Icon(
+                    Icons.warning_amber_rounded,
+                    size: 14,
+                    color: Color(0xFFB7791F),
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    p,
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      color: tinta,
+                      height: 1.3,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        if (resto > 0)
+          Padding(
+            padding: const EdgeInsets.only(top: 4, left: 20),
+            child: Text(
+              'y $resto más',
+              style: const TextStyle(fontSize: 12, color: tintaSuave),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _campo(SeccionDetalle s) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      _titulo(SeccionDetalle(s.etiqueta, const [''])),
+      const SizedBox(height: 2),
+      Text(
+        s.valores.join(),
+        style: const TextStyle(fontSize: 12.5, color: tinta, height: 1.3),
+      ),
+    ],
   );
 }

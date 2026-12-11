@@ -20,6 +20,7 @@ Falta probarlo, la reunión con el tío (2026-12-08) y enviarle el mensaje de co
 | [excel/ANALISIS_EXCEL.md](excel/ANALISIS_EXCEL.md) | Qué trae el Excel PGR del tío, problemas y cómo se carga. |
 | [DASHBOARD.md](DASHBOARD.md) | Tarjeta y vistas del cronograma en el dashboard web y seguimiento de su avance. |
 | [excel/](excel/) | **Aquí se deja el Excel** que manda el tío o el cliente (ver [excel/LEEME.md](excel/LEEME.md)). |
+| [demo/](demo/) | Videos demo del módulo (2026-12-10): `trailer.html` (datos de prueba) y `trailer-san-agustin.html` (IPER real de San Agustín, desde cero, explica las 3 formas de cargar). Recreaciones HTML de las pantallas; los `.mp4` se generan aparte y no van a git. |
 | [HISTORICO_PLAN_MVP_2026-08.md](HISTORICO_PLAN_MVP_2026-08.md) | Plan viejo (2026-08-13). Solo referencia; lo reemplaza PLAN.md. |
 
 ## Decisiones tomadas

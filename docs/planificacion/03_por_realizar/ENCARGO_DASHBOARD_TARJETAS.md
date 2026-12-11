@@ -19,8 +19,8 @@
 
 | # | Punto | Prioridad | Estado |
 |---|---|---|---|
-| 0 | [Reglas para todo: criticidad correcta y origen de cada dato](#0-reglas-para-todo-criticidad-correcta-y-origen-de-cada-dato) | **Primero** | Pendiente |
-| 1 | [Turno (en turno ahora + datos para los informes)](#1-turno) | Alta | Pendiente |
+| 0 | [Reglas para todo: criticidad correcta y origen de cada dato](#0-reglas-para-todo-criticidad-correcta-y-origen-de-cada-dato) | **Primero** | **Hecho 2026-12-11** (dashboard sin commit aún; RPC aplicada) |
+| 1 | [Turno (en turno ahora + datos para los informes)](#1-turno) | Alta | **Hecho 2026-12-11** (dashboard sin commit aún; sin cambios en la base) |
 | 2 | [Inspecciones de buceo (tarjeta sola)](#2-inspecciones-de-buceo-tarjeta-sola) | Alta | Pendiente |
 | 3 | [Inspecciones de embarcación (3 pautas)](#3-inspecciones-de-embarcación-3-pautas) | Alta | Pendiente |
 | 4 | [Pre zarpe](#4-pre-zarpe) | Media | Pendiente |
@@ -63,6 +63,23 @@ Contexto: `jf_innova_app/docs/planificacion/03_por_realizar/CRITICIDAD_BACKLOG.m
 
 **Al validar:** para unas cuantas inspecciones recientes, la criticidad de cada No cumple en el dashboard debe ser
 la misma del PDF de la app.
+
+**Hecho (dashboard, 2026-12-11).**
+- Regla única en `src/services/criticidad.calc.ts` (con tests), igual al PDF de la app (`deferred_pdf_service.dart`):
+  pautas Seguridad/Habitabilidad → fija; registrada NULL o inspección anterior al 2026-03-29 → fija; si no, la
+  registrada. Verificado en la base: el error "todo Tolerable" termina la semana del 23-03; en las pautas la registrada
+  = fija en el 100 % (solo hay 1 Seguridad y 0 Habitabilidad); `formato_informe` es NULL en las estándar.
+- Aplicada en detalle por inspección (browsers, ranking, informes semanal/mensual), análisis de NC y top 5.
+  Las 5 verificaciones de buceo siguen fijas en "Intolerable" (Mati). Peso y % de cumplimiento no cambian.
+- Top agrupado por pregunta: la registrada **más frecuente** (empate → la más grave) y el desglose al lado
+  ("4 Moderado · 2 Tolerable"); el filtro por criticidad cuenta solo esa criticidad.
+- Efecto: Intolerables de buceo 804 → 134 de 959 NC; embarcación 172 → 71 de 358.
+- RPC `get_reporte_resumen`: versión nueva `supabase/migrations/20261211_reporte_resumen_criticidad_registrada.sql`,
+  **aplicada** con OK de Mati; solo cambia la criticidad del top 5 (mismas preguntas y cantidades).
+- De paso: el análisis de NC ya no se corta en 1.000 filas (consulta en lotes y paginada).
+
+**0.2 (preparado):** `InspeccionDetalleItem` ya trae `formato` (pauta) y `esPreZarpe`, y el área de un pre zarpe sale
+de `actividades.area_id`. Mostrarlos (columnas, filtros, contador aparte) se hace en los puntos 2 a 5.
 
 ### 0.2 Que se sepa de dónde viene cada dato
 
@@ -118,6 +135,13 @@ puente se hizo cuando la app no tenía turnos; ya los tiene.
    al 2026-11-24 que no están en la base), con los datos de la base cargados por defecto. Proponlo a Mati.
 
 **Al validar:** un turno vencido sale distinto de uno activo; un auditor con dos turnos en el período sale dos veces.
+
+**Hecho (dashboard, 2026-12-11).** La RLS de `turnos` sirvió tal cual (administradores). Tarjeta "En turno ahora" por
+área (con áreas sin nadie, "Día X de Y", vencidos en ámbar) y detalle con los turnos del período. La tabla "Turnos" de
+los informes sale de la base: un activo se cuenta hasta `egreso_estimado` ("16/12 est."), un vencido sale marcado; el
+editor a mano quedó para corregir (por id del turno, con "volver al dato de la app") o agregar turnos que falten, y un
+turno a mano que repite uno de la app deja de contarse. Se excluye el usuario de pruebas "Mati". Detalle en
+`jf_innova_web/dashboard-jfinnova/docs/gestion-producto/planes/por-hacer/ENCARGO_TARJETAS_ESTADO.md`.
 
 ---
 
@@ -295,9 +319,8 @@ ya está en `jf_innova_app/docs/planificacion/02_en_progreso/cronograma/DASHBOAR
 
 ## Otros avisos
 
-- En el repo del dashboard hay una migración **sin commit**: `supabase/migrations/20261201_fusion_embarcaciones_mismo_servicio.sql`.
-  Revisar si se aplicó y commitearla o descartarla.
-- `PENDIENTES_FLUTTER.md` (en `jf_innova_web/`) dice que turnos e inmersiones "no existen en la app": ya existen,
-  actualizarlo.
-- En la app "Naviera" ahora se llama **"Contratista"** (2026-12-08). Si el dashboard muestra "Naviera", alinearlo.
+- ~~Migración sin commit `20261201_fusion_embarcaciones_mismo_servicio.sql`~~: aplicada el 2026-12-01 (verificado
+  2026-12-11: las 3 embarcaciones duplicadas ya no existen, 24 respaldos en `respaldo_cambios`); va en el commit.
+- ~~`PENDIENTES_FLUTTER.md` desactualizado~~: corregido 2026-12-11.
+- ~~"Naviera"~~: el dashboard no lo usa en ninguna parte (revisado 2026-12-11).
 - Toda escritura en Supabase (funciones, migraciones, RLS) necesita el OK de Mati antes de aplicarse.

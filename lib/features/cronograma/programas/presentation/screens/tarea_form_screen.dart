@@ -428,6 +428,31 @@ class _TareaFormScreenState extends State<TareaFormScreen> {
                       ),
                     ],
                   ),
+                  if (_t.frecuencia == Frecuencia.diaria) ...[
+                    const SizedBox(height: 12),
+                    const Text(
+                      '¿Qué días corresponde?',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 13,
+                        color: tinta,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        for (final d in DiasSemana.values)
+                          ChoiceChip(
+                            label: Text(d.etiqueta),
+                            selected: _t.dias == d,
+                            onSelected: (_) =>
+                                setState(() => _t.diasSemana = d),
+                          ),
+                      ],
+                    ),
+                  ],
                   const SizedBox(height: 10),
                   Text(
                     _t.frecuencia?.explicacion ??

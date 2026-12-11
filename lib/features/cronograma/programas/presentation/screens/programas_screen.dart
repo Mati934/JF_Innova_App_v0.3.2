@@ -570,7 +570,10 @@ class _ResumenGeneral extends StatelessWidget {
   Widget build(BuildContext context) {
     if (programas.isEmpty) return const SizedBox.shrink();
     final planHasta = programas.fold(0, (s, p) => s + p.planHasta(p.mesActual));
-    final realHasta = programas.fold(0, (s, p) => s + p.realHasta(p.mesActual));
+    final realHasta = programas.fold<num>(
+      0,
+      (s, p) => s + p.realHasta(p.mesActual),
+    );
     final double? cumplimiento = planHasta == 0 ? null : realHasta / planHasta;
     final hoy = claveDe(DateTime.now());
     final desde = programas
@@ -583,7 +586,7 @@ class _ResumenGeneral extends StatelessWidget {
     // El mes que se resume: hoy si está dentro; si no, el más cercano.
     final mes = hoy.clamp(desde, hasta);
     final planMes = programas.fold(0, (s, p) => s + p.planClave(mes));
-    final realMes = programas.fold(0, (s, p) => s + p.realClave(mes));
+    final realMes = programas.fold<num>(0, (s, p) => s + p.realClave(mes));
     final atrasadas = programas.fold(0, (s, p) => s + p.atrasadas);
     final alDia = programas
         .where(
@@ -597,7 +600,7 @@ class _ResumenGeneral extends StatelessWidget {
     ];
     final realPorMes = [
       for (var c = desde; c <= hasta; c++)
-        programas.fold(0, (s, p) => s + p.realClave(c)),
+        programas.fold<num>(0, (s, p) => s + p.realClave(c)),
     ];
     final nombre = mesesLargos[mes % 12].toLowerCase();
 
@@ -635,7 +638,7 @@ class _ResumenGeneral extends StatelessWidget {
                   children: [
                     _Dato(
                       icono: Icons.event_available_rounded,
-                      valor: '$realMes / $planMes',
+                      valor: '${cifra(realMes)} / $planMes',
                       texto: 'Actividades de $nombre',
                     ),
                     const SizedBox(height: 10),
@@ -747,10 +750,16 @@ class _Alertas extends StatelessWidget {
         .difference(DateTime(hoy.year, hoy.month, hoy.day))
         .inDays;
     final claveHoy = claveDe(hoy);
-    final pendientesMes = programas.fold(
-      0,
-      (s, p) => s + (p.planClave(claveHoy) - p.realClave(claveHoy)),
-    );
+    // Actividades (no metas) que aún no completan el mes: una diaria a medio
+    // mes cuenta 1, no los días que le faltan.
+    final pendientesMes = programas.fold(0, (s, p) {
+      final i = claveHoy - p.claveInicio;
+      if (i < 0 || i >= p.nMeses) return s;
+      return s +
+          p.actividades
+              .where((t) => t.plan[i] > 0 && t.realEn(i) < t.plan[i])
+              .length;
+    });
     final conAtrasos = programas.where((p) => p.atrasadas > 0).toList()
       ..sort((a, b) => b.atrasadas.compareTo(a.atrasadas));
 
@@ -952,7 +961,7 @@ class _TarjetaPrograma extends StatelessWidget {
                         titulo: p.mesActual < 0 || p.mesActual >= p.nMeses
                             ? mesCorto(p.clave(mes))
                             : 'Este mes',
-                        valor: '$realMes de $planMes',
+                        valor: '${cifra(realMes)} de $planMes',
                         progreso: planMes == 0 ? null : realMes / planMes,
                       ),
                     ),

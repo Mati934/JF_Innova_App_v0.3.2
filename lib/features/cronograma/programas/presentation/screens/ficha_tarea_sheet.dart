@@ -372,9 +372,12 @@ class _FichaTareaState extends State<_FichaTarea> {
                   ? '${t.totalPlan} veces en el período'
                   : '${t.frecuencia!.etiqueta} · ${t.totalPlan} veces en el período',
             ),
-            if (t.detalle.isNotEmpty) _Etiqueta(Icons.notes_rounded, t.detalle),
           ],
         ),
+        if (t.detalle.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          DetalleActividad(detalle: t.detalle),
+        ],
         const SizedBox(height: 18),
         // Selector de mes
         Row(
@@ -498,8 +501,7 @@ class _FichaTareaState extends State<_FichaTarea> {
         ),
         if (g.responsable.isNotEmpty ||
             g.expuestos.isNotEmpty ||
-            g.evidencia.isNotEmpty ||
-            g.detalle.isNotEmpty) ...[
+            g.evidencia.isNotEmpty) ...[
           const SizedBox(height: 14),
           Wrap(
             spacing: 8,
@@ -514,10 +516,12 @@ class _FichaTareaState extends State<_FichaTarea> {
                   Icons.inventory_2_outlined,
                   'Evidencia: ${g.evidencia}',
                 ),
-              if (g.detalle.isNotEmpty)
-                _Etiqueta(Icons.notes_rounded, g.detalle),
             ],
           ),
+        ],
+        if (g.detalle.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          DetalleActividad(detalle: g.detalle),
         ],
         if (subs.isNotEmpty) ...[
           const SizedBox(height: 18),
@@ -650,8 +654,14 @@ class _FichaTareaState extends State<_FichaTarea> {
 
   Widget _barraAcciones(Programa p, TareaPrograma t) {
     final plan = t.plan[_mes];
-    final real = t.realEn(_mes);
-    final completa = plan > 0 && real >= plan;
+    final completa = plan > 0 && t.hechaAhora(_mes, p.mesActual);
+    final completo = _mes == p.mesActual && t.realEn(_mes) < plan
+        ? t.esDiaria
+              ? (t.hechaHoy(_mes) ? 'Hoy cumplido' : 'Hoy no corresponde')
+              : t.frecuencia == Frecuencia.semanal
+              ? 'Esta semana cumplida'
+              : 'Esta quincena cumplida'
+        : '${mesesLargos[t.clave(_mes) % 12]} cumplido';
     final configurado = t.tipoCierre == TipoCierre.modulo
         ? ModuleRegistry.byKey(t.moduloKey ?? '')
         : null;
@@ -703,7 +713,7 @@ class _FichaTareaState extends State<_FichaTarea> {
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
-                        '${mesesLargos[_mes]} cumplido',
+                        completo,
                         style: TextStyle(
                           fontWeight: FontWeight.w700,
                           color: EstadoCumplimiento.alDia.color,
@@ -822,7 +832,7 @@ class _TarjetaEstado extends StatelessWidget {
     final rojo = EstadoCumplimiento.atrasado.color;
     const azul = Color(0xFF2E6DB4);
 
-    final (color, icono, titulo, texto) = switch (estado) {
+    var (color, icono, titulo, texto) = switch (estado) {
       EstadoMes.cumplido => (
         verde,
         Icons.check_circle_rounded,
@@ -858,6 +868,41 @@ class _TarjetaEstado extends StatelessWidget {
             : 'No toca en $mesTexto.',
       ),
     };
+
+    // Diaria: el texto va en días (lo realizado es una fracción de su meta).
+    final diaria = tarea.esDiaria && plan > 0;
+    if (diaria) {
+      final hechos = tarea.diasContadosEn(mes);
+      final exig = tarea.diasExigiblesEn(mes);
+      final dias = tarea.dias.etiqueta.toLowerCase();
+      final hoy = DateTime.now();
+      texto = switch (estado) {
+        EstadoMes.cumplido =>
+          'Se registró los $exig días que correspondían ($dias).',
+        EstadoMes.futuro => 'Corresponden $exig días en $mesTexto ($dias).',
+        EstadoMes.enCurso =>
+          '$hechos de $exig días hechos ($dias). '
+              '${tarea.hechaHoy(mes)
+                  ? 'Hoy ya está registrada.'
+                  : tarea.dias.incluye(hoy)
+                  ? 'Falta registrar hoy.'
+                  : 'Hoy no corresponde.'}',
+        _ =>
+          '$hechos de $exig días hechos ($dias). En el % cuenta '
+              '${cifra(real)} de 1.',
+      };
+      if (estado == EstadoMes.enCurso) {
+        titulo = tarea.hechaHoy(mes) ? 'Hecha hoy' : 'Pendiente hoy';
+      }
+    }
+    final porTramos =
+        tarea.porTramos && plan == tarea.frecuencia!.vecesMes && !diaria;
+    if (porTramos) {
+      texto += tarea.frecuencia == Frecuencia.semanal
+          ? ' Cuenta 1 por semana: S1 días 1–7, S2 8–14, S3 15–21, S4 22 a fin de mes.'
+          : ' Cuenta 1 por quincena: Q1 días 1–15, Q2 16 a fin de mes.';
+    }
+    final tramos = porTramos ? tarea.tramosHechosEn(mes) : const <int>{};
 
     return AnimatedContainer(
       duration: const Duration(milliseconds: 350),
@@ -902,31 +947,23 @@ class _TarjetaEstado extends StatelessWidget {
                     height: 1.3,
                   ),
                 ),
-                if (plan > 0) ...[
+                if (diaria) ...[
+                  const SizedBox(height: 10),
+                  _DiasDelMes(tarea: tarea, mes: mes),
+                ] else if (plan > 0) ...[
                   const SizedBox(height: 10),
                   Wrap(
                     spacing: 6,
                     runSpacing: 6,
                     children: [
                       for (var i = 0; i < plan; i++)
-                        AnimatedContainer(
-                          duration: Duration(milliseconds: 250 + i * 60),
-                          width: 22,
-                          height: 22,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: i < real ? verde : Colors.white,
-                            border: Border.all(
-                              color: i < real ? verde : const Color(0xFFC5CAD6),
-                              width: 2,
-                            ),
-                          ),
-                          child: i < real
-                              ? const Icon(
-                                  Icons.check_rounded,
-                                  size: 14,
-                                  color: Colors.white,
-                                )
+                        _Circulo(
+                          i: i,
+                          hecho: porTramos
+                              ? tramos.contains(i) || real >= plan
+                              : i < real,
+                          texto: porTramos
+                              ? '${tarea.frecuencia == Frecuencia.semanal ? 'S' : 'Q'}${i + 1}'
                               : null,
                         ),
                     ],
@@ -1575,3 +1612,111 @@ String? tipoRegistroActividad(TipoActividad t) => switch (t) {
   TipoActividad.capacitacion => 'CAPACITACION',
   _ => null,
 };
+
+/// Un círculo de lo planificado en el mes (con su texto: S1, Q2…).
+class _Circulo extends StatelessWidget {
+  final int i;
+  final bool hecho;
+  final String? texto;
+  const _Circulo({required this.i, required this.hecho, this.texto});
+
+  @override
+  Widget build(BuildContext context) {
+    final verde = EstadoCumplimiento.alDia.color;
+    final ancho = texto == null ? 22.0 : 30.0;
+    return AnimatedContainer(
+      duration: Duration(milliseconds: 250 + i * 60),
+      width: ancho,
+      height: 22,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(11),
+        color: hecho ? verde : Colors.white,
+        border: Border.all(
+          color: hecho ? verde : const Color(0xFFC5CAD6),
+          width: 2,
+        ),
+      ),
+      child: texto != null
+          ? Text(
+              texto!,
+              style: TextStyle(
+                fontSize: 10.5,
+                fontWeight: FontWeight.w800,
+                color: hecho ? Colors.white : tintaSuave,
+              ),
+            )
+          : hecho
+          ? const Icon(Icons.check_rounded, size: 14, color: Colors.white)
+          : null,
+    );
+  }
+}
+
+/// Días del mes de una actividad diaria: verde = registrado; borde rojo = día
+/// que correspondía y ya pasó sin registro; tenue = día que no corresponde.
+class _DiasDelMes extends StatelessWidget {
+  final TareaPrograma tarea;
+  final int mes;
+  const _DiasDelMes({required this.tarea, required this.mes});
+
+  @override
+  Widget build(BuildContext context) {
+    final clave = tarea.clave(mes);
+    final anio = anioDe(clave);
+    final m = clave % 12 + 1;
+    final n = DateTime(anio, m + 1, 0).day;
+    final hechos = tarea.diasHechosEn(mes);
+    final hoy = DateTime.now();
+    final hoySinHora = DateTime(hoy.year, hoy.month, hoy.day);
+    final verde = EstadoCumplimiento.alDia.color;
+    final rojo = EstadoCumplimiento.atrasado.color;
+    return Wrap(
+      spacing: 4,
+      runSpacing: 4,
+      children: [
+        for (var d = 1; d <= n; d++)
+          Builder(
+            builder: (_) {
+              final fecha = DateTime(anio, m, d);
+              final hecho = hechos.contains(d);
+              final corresponde = tarea.dias.incluye(fecha);
+              final paso = fecha.isBefore(hoySinHora);
+              final esHoy = fecha == hoySinHora;
+              final borde = hecho
+                  ? verde
+                  : !corresponde
+                  ? Colors.transparent
+                  : paso
+                  ? rojo.withValues(alpha: 0.6)
+                  : esHoy
+                  ? const Color(0xFF2E6DB4)
+                  : const Color(0xFFC5CAD6);
+              return Container(
+                width: 24,
+                height: 24,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: hecho ? verde : Colors.white,
+                  border: Border.all(color: borde, width: esHoy ? 2.5 : 1.5),
+                ),
+                child: Text(
+                  '$d',
+                  style: TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w700,
+                    color: hecho
+                        ? Colors.white
+                        : corresponde
+                        ? tinta
+                        : tintaTenue,
+                  ),
+                ),
+              );
+            },
+          ),
+      ],
+    );
+  }
+}

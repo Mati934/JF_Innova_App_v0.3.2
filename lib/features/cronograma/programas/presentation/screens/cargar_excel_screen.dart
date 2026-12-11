@@ -369,7 +369,8 @@ class _CargarExcelScreenState extends State<CargarExcelScreen> {
                 ),
               ),
               if (hoja != null && _opciones != null) _formas(_opciones!),
-              if (hoja != null) _resumen(hoja, numero: _opciones == null ? 3 : 4),
+              if (hoja != null)
+                _resumen(hoja, numero: _opciones == null ? 3 : 4),
             ],
           ],
         ),

@@ -3,7 +3,7 @@
 > **Para qué es:** Ficha del módulo Programa de trabajo: qué hace hoy, reglas de negocio, tablas, pantallas y pendientes.
 
 > Claves: `CRONOGRAMA_EMPRESAS` (programas de trabajo; tarjeta "Programa de trabajo"), `CRONOGRAMA_PLANTILLAS` (admin del sistema viejo)
-> Estado: **visible también en el APK release** desde 2026-12-09 (decisión de Mati; migraciones v1, v2 y v3 aplicadas) · Última revisión: 2026-12-09
+> Estado: **visible también en el APK release** desde 2026-12-09 (decisión de Mati; migraciones v1, v2 y v3 aplicadas) · Última revisión: 2026-12-11
 > Empresas con el módulo (2026-12-07, `empresa_modulos.habilitado`): solo **Servimaf**. Aquachile, Hidroser, JF Innova, Laboratorio CIBA, M&S y Vaxxinnova tienen la fila pero deshabilitada. Decisión: lo usará JF Innova (falta habilitarlo).
 > Plan: carpeta [cronograma/](../planificacion/02_en_progreso/cronograma/README.md) (`PLAN.md`, 2026-12-07).
 
@@ -56,13 +56,25 @@ por mes. Cada actividad tiene un **tipo** (charla, capacitación, inspección…
     adjuntar foto o archivo (el comentario queda opcional). Una actividad de módulo también se puede cerrar con evidencia.
   - Si el módulo de destino no está habilitado para la empresa, se cierra con evidencia y se explica por qué.
   - Un borrador del Registro de Actividad finalizado después desde Inicio **no** queda vinculado (pendiente).
-- **Frecuencia** (`frecuencia`, migración v3 pendiente de aplicar): Diaria, Semanal, Quincenal, Mensual, Bimestral,
+- **Frecuencia** (`frecuencia`, migración v3, aplicada): Diaria, Semanal, Quincenal, Mensual, Bimestral,
   Trimestral, Cuatrimestral, Semestral, Anual o Una vez; vacía = meses elegidos a mano. Genera las metas desde el mes de
   la fecha programada (o el primero del período): Semanal 4 al mes, Quincenal 2, Mensual 1, Bimestral…Anual 1 cada
-  2…12 meses, Una vez 1. **Diaria = 1 registro al mes** (la revisión de los registros diarios del mes, ej. checklists
-  de pre-uso): con 20+ metas al mes una actividad diaria se comería el %, que es Σ realizado ÷ Σ planificado. En el
-  formulario es "¿Cada cuánto se hace?"; cambiar un mes a mano la deja en "Elegir meses"; cambiar la fecha regenera
-  los meses. La app envía `frecuencia` solo si se usa, así lo demás funciona aunque falte la v3.
+  2…12 meses, Una vez 1, Diaria 1. En el formulario es "¿Cada cuánto se hace?"; cambiar un mes a mano la deja en
+  "Elegir meses"; cambiar la fecha regenera los meses. La app envía `frecuencia` solo si se usa.
+- **Cómo se cuenta cada frecuencia** (2026-12-11, decisión de Mati; [decisión](../decisiones/programa-diaria-por-dia.md)):
+  - **Diaria**: se sigue **por día**. En el mes en curso la tarjeta muestra "Hoy 0/1" ("Hecha hoy", "Pendiente hoy" u
+    "Hoy no corresponde") y "14 de 22 días"; al día siguiente vuelve a pendientes. En el % pesa como **1 meta al
+    mes**, cumplida en proporción: días distintos con registro ÷ días que corresponden (ej. 14/22 = 0,64). Así lo
+    diario no se come el % (Σ realizado ÷ Σ planificado). Lo importado del Excel cubre el mes (el Excel marca por mes).
+  - **Días que corresponden** (`dias_semana`, migración v4, aplicada 2026-12-11): se eligen en cada actividad
+    diaria: Lunes a viernes (por defecto, NULL), Lunes a sábado o Todos los días. Un registro en un día que no
+    corresponde igual suma. Feriados no se descuentan. Se cuentan los días del mes calendario completo.
+  - **Semanal / Quincenal**: 1 registro por **tramo** del mes: semanas 1–7, 8–14, 15–21 y 22 a fin de mes;
+    quincenas 1–15 y 16 a fin. Dos registros en la misma semana no cubren otra. Tramos fijos de al menos 7 días
+    para que una actividad de cada lunes (o viernes) caiga siempre en los 4 (con semanas de calendario un mes
+    tendría 4 o 5 y no calzaría con las 4 metas). En el mes en curso se ve "Pendiente esta semana · 2 de 4 semanas".
+  - **Mensual y las demás**: cuentan registros, como antes; cumplida queda así hasta fin de mes.
+  - El aviso "N actividades pendientes este mes" de la lista cuenta actividades que no completan el mes.
 - **Excel** (detalle en [PLAN.md](../planificacion/02_en_progreso/cronograma/PLAN.md)): se aceptan dos formatos.
   - **Matriz** (PGR): una fila por actividad y columnas ENE…DIC con P/R. Cada mes acepta un número o una marca
     ("X" = 1, "XX" = 2, "✓"). Cada mes se ubica en su primera
@@ -139,7 +151,8 @@ Supabase, sin espejo local: `cronogramas`, `cronograma_tareas`, `cronograma_tare
 `supabase_migration_cronograma_programas_v1.sql` (**aplicado el 2026-12-07** por Mati en el SQL Editor;
 verificado: 7 tablas con RLS, 15 políticas, 8 triggers) y `supabase_migration_cronograma_programas_v2.sql` (grupos
 y subtareas; **aplicado el 2026-12-07** por Mati en el SQL Editor; verificado: columnas, check, trigger del padre,
-política de cumplimientos e historial). Evidencias en el bucket `evidencias`, carpeta `cronograma/<programa>/<actividad>/`.
+política de cumplimientos e historial). `..._v3.sql` (frecuencia): aplicada (verificado 2026-12-11: columna y
+historial). `..._v4.sql` (`dias_semana`): **aplicada el 2026-12-11** por Mati (verificado: columna, check e historial). Evidencias en el bucket `evidencias`, carpeta `cronograma/<programa>/<actividad>/`.
 
 Las tablas del sistema anterior (`cronograma_clientes_empresas`, plantillas, planes…) siguen en la base sin uso.
 
@@ -148,17 +161,22 @@ Las tablas del sistema anterior (`cronograma_clientes_empresas`, plantillas, pla
 1. **Programas de trabajo** (lista): resumen, avisos (días que quedan del mes, clientes con atrasos), búsqueda,
    filtro por estado, vista (vigentes y por comenzar / terminados / todos) y tarjeta por programa con su período
    y %. Admin: "Nuevo programa" (cliente + período propuesto).
-2. **Detalle**: pestañas **Mes** (pendientes, cumplidas y atrasadas; las subtareas del mes van juntas en la tarjeta
+2. **Detalle**: pestañas **Mes** (pendientes, cumplidas y atrasadas; una diaria o semanal pasa a cumplidas cuando
+   está hecha hoy o esta semana, y vuelve a pendientes al día o semana siguiente; las subtareas del mes van juntas en la tarjeta
    de su grupo, "x de y subtareas cumplidas"), **Período** (como el Excel, todos los meses del período; cada grupo
    como encabezado con sus subtareas debajo) e **Info** (cliente, período, actividades por tipo, documento, carga de Excel, quién modificó y
    "Modificar programa" e "Historial de cambios").
-3. **Ficha de actividad** (hoja inferior): mes, estado con círculos por vez planificada, registros con miniatura,
-   botón **"Realizar en <módulo>"** o "Realizar: subir evidencia" y, para admin, **"Modificar"**. Una subtarea
+3. **Ficha de actividad** (hoja inferior): mes, estado con círculos por vez planificada (S1…S4 en una semanal;
+   en una diaria, los días del mes: verde = registrado, borde rojo = correspondía y pasó sin registro), registros con miniatura,
+   botón **"Realizar en <módulo>"** o "Realizar: subir evidencia" y, para admin, **"Modificar"**. El **detalle** va en
+   su propia sección: "Dónde aplica" si trae áreas (áreas como fichas, hasta 6 + "+N más"; peligros como lista,
+   hasta 3 + "y N más"; "Ver todo"), si no "Detalle" (otros campos como etiqueta: valor; texto libre tal cual).
+   Se arma separando el texto que deja la carga del Excel (`seccionesDetalle`); la base guarda el mismo texto. Una subtarea
    muestra "Parte de: <grupo>" (vuelve al grupo). La ficha de un **grupo** muestra su avance por mes y sus
    subtareas (al tocar una se abre su ficha); admin: "Agregar subtarea" y "Modificar".
 4. **Registrar evidencia**: cámara (no en web), galería o archivo + comentario.
 5. **Actividad** (crear/modificar, admin): nombre, tipo, dónde se registra (tarjetas), "¿Cada cuánto se hace?"
-   (frecuencia o "Elegir meses", con las veces por mes) y **Más opciones** (N°, fecha programada, responsable, dirigido a,
+   (frecuencia o "Elegir meses", con las veces por mes; si es Diaria, "¿Qué días corresponde?") y **Más opciones** (N°, fecha programada, responsable, dirigido a,
    evidencia esperada, detalle, grupo). Un grupo solo tiene nombre y datos generales.
 6. **Cargar Excel** (admin): elegir el `.xlsx`, la hoja, **cómo cargar** (solo si el Excel junta o repite
    medidas: las 3 formas con lo que deja cada una, por qué y la recomendada), revisar (tipo, destino, frecuencia y

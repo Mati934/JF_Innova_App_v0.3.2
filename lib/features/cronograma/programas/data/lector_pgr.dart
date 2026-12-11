@@ -1218,7 +1218,11 @@ typedef _Accion = (FilaPgr fila, ParteFila? parte);
 
 List<_Accion> _acciones(HojaPgr h) => [
   for (final f in h.filas)
-    if (f.partes.isEmpty) (f, null) else ...[for (final pt in f.partes) (f, pt)],
+    if (f.partes.isEmpty)
+      (f, null)
+    else ...[
+      for (final pt in f.partes) (f, pt),
+    ],
 ];
 
 String _clave(String nombre) =>
@@ -1339,7 +1343,9 @@ HojaPgr cargarComo(HojaPgr h, ModoCarga modo) {
     final lista = apariciones[k]!;
     final (f0, p0) = lista.first;
     final base = p0 == null ? f0 : f0.paraParte(p0);
-    final todas = [for (final (f, pt) in lista) pt == null ? f : f.paraParte(pt)];
+    final todas = [
+      for (final (f, pt) in lista) pt == null ? f : f.paraParte(pt),
+    ];
     final frecuencias = {for (final t in todas) ?t.frecuencia};
     final frecuencia = masFrecuente(todas.map((t) => t.frecuencia));
     if (frecuencias.length > 1) {

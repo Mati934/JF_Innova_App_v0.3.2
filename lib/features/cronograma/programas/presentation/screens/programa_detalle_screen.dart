@@ -366,7 +366,7 @@ class _Cabecera extends StatelessWidget {
                       child: Text(
                         p.mesActual < 0
                             ? 'Comienza en ${nombreMes(p.claveInicio).toLowerCase()}'
-                            : '${p.realHasta(p.mesActual)} de ${p.planHasta(p.mesActual)} a la fecha · ${p.periodo}',
+                            : '${cifra(p.realHasta(p.mesActual))} de ${p.planHasta(p.mesActual)} a la fecha · ${p.periodo}',
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(fontSize: 12, color: tintaSuave),
                       ),
@@ -415,7 +415,7 @@ class _PestanaMesState extends State<_PestanaMes> {
     final realMes = p.realMes(_mes);
     // Las subtareas del mes van juntas en la tarjeta de su grupo.
     final items = itemsDelMes(p, tareas);
-    bool cumplida(TareaPrograma t) => t.realEn(_mes) >= t.plan[_mes];
+    bool cumplida(TareaPrograma t) => t.hechaAhora(_mes, mesActual);
     final pendientes = items.where((it) => !it.$2.every(cumplida)).toList();
     final cumplidas = items.where((it) => it.$2.every(cumplida)).toList();
     Widget tarjeta((TareaPrograma?, List<TareaPrograma>) it) {
@@ -594,34 +594,14 @@ class TarjetaTarea extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = tarea;
-    final plan = t.plan[mes];
-    final real = t.realEn(mes);
-    final estado = EstadoMes.de(plan, real, mes, mesActual);
-    final (etiqueta, color, icono) = switch (estado) {
-      EstadoMes.cumplido => (
-        'Cumplida',
-        EstadoCumplimiento.alDia.color,
-        Icons.check_circle_rounded,
-      ),
-      EstadoMes.atrasado || EstadoMes.parcial => (
-        'Atrasada · ${mesCorto(t.clave(mes))}',
-        EstadoCumplimiento.atrasado.color,
-        Icons.error_rounded,
-      ),
-      EstadoMes.futuro => ('Por venir', tintaTenue, Icons.schedule_rounded),
-      _ => (
-        'Pendiente',
-        const Color(0xFF2E6DB4),
-        Icons.radio_button_unchecked_rounded,
-      ),
-    };
+    final (etiqueta, color, icono) = estadoEnMes(t, mes, mesActual);
     final detalle = [
       t.tipo.etiqueta,
       if (t.frecuencia != null) t.frecuencia!.etiqueta,
       t.expuestos,
       if (t.fechaProgramada != null) fechaCorta(t.fechaProgramada!),
     ].where((s) => s.isNotEmpty).join(' · ');
-    final cumplida = estado == EstadoMes.cumplido;
+    final cumplida = t.hechaAhora(mes, mesActual);
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: Pulsable(
@@ -693,7 +673,7 @@ class TarjetaTarea extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 8),
-              _Ranuras(plan: plan, real: real),
+              RanurasTarea(tarea: t, mes: mes, mesActual: mesActual),
             ],
           ),
         ),
@@ -733,7 +713,12 @@ List<(TareaPrograma?, List<TareaPrograma>)> itemsDelMes(
 
 /// Etiqueta, color e ícono del estado de una actividad en un mes.
 (String, Color, IconData) estadoEnMes(TareaPrograma t, int mes, int mesActual) {
+  final ahora = _estadoAhora(t, mes, mesActual);
+  if (ahora != null) return ahora;
   final estado = EstadoMes.de(t.plan[mes], t.realEn(mes), mes, mesActual);
+  final dias = t.esDiaria && t.plan[mes] > 0
+      ? ' (${t.diasContadosEn(mes)} de ${t.diasExigiblesEn(mes)} días)'
+      : '';
   return switch (estado) {
     EstadoMes.cumplido => (
       'Cumplida',
@@ -741,7 +726,7 @@ List<(TareaPrograma?, List<TareaPrograma>)> itemsDelMes(
       Icons.check_circle_rounded,
     ),
     EstadoMes.atrasado || EstadoMes.parcial => (
-      'Atrasada · ${mesCorto(t.clave(mes))}',
+      'Atrasada · ${mesCorto(t.clave(mes))}$dias',
       EstadoCumplimiento.atrasado.color,
       Icons.error_rounded,
     ),
@@ -757,6 +742,88 @@ List<(TareaPrograma?, List<TareaPrograma>)> itemsDelMes(
       Icons.radio_button_unchecked_rounded,
     ),
   };
+}
+
+/// En el mes en curso una diaria se ve por día ("Hecha hoy · 14 de 22 días")
+/// y una semanal o quincenal por tramo ("Pendiente esta semana · 2 de 4
+/// semanas"). Null en los demás casos.
+(String, Color, IconData)? _estadoAhora(
+  TareaPrograma t,
+  int mes,
+  int mesActual,
+) {
+  final hoy = DateTime.now();
+  final n = t.plan[mes];
+  if (mes != mesActual || n == 0 || t.clave(mes) != claveDe(hoy)) return null;
+  final verde = EstadoCumplimiento.alDia.color;
+  const azul = Color(0xFF2E6DB4);
+  if (t.esDiaria) {
+    final cuenta = '${t.diasContadosEn(mes)} de ${t.diasExigiblesEn(mes)} días';
+    if (t.hechaHoy(mes)) {
+      return ('Hecha hoy · $cuenta', verde, Icons.check_circle_rounded);
+    }
+    if (t.realEn(mes) >= n) {
+      return ('Cumplida · $cuenta', verde, Icons.check_circle_rounded);
+    }
+    if (!t.dias.incluye(hoy)) {
+      return ('Hoy no corresponde · $cuenta', tintaTenue, Icons.event_busy);
+    }
+    return (
+      'Pendiente hoy · $cuenta',
+      azul,
+      Icons.radio_button_unchecked_rounded,
+    );
+  }
+  if (t.porTramos && n == t.frecuencia!.vecesMes) {
+    final semana = t.frecuencia == Frecuencia.semanal;
+    final cuenta =
+        '${cifra(t.realEn(mes).clamp(0, n))} de $n ${semana ? 'semanas' : 'quincenas'}';
+    final tramo = semana ? 'esta semana' : 'esta quincena';
+    if (t.hechaAhora(mes, mesActual, hoy: hoy)) {
+      return ('Hecha $tramo · $cuenta', verde, Icons.check_circle_rounded);
+    }
+    return (
+      'Pendiente $tramo · $cuenta',
+      azul,
+      Icons.radio_button_unchecked_rounded,
+    );
+  }
+  return null;
+}
+
+/// Ranuras de una actividad en un mes. Una diaria, en el mes en curso, muestra
+/// solo la de hoy (0/1, mañana vuelve a 0/1); en otros meses, "días hechos /
+/// días que corresponden".
+class RanurasTarea extends StatelessWidget {
+  final TareaPrograma tarea;
+  final int mes;
+  final int mesActual;
+  const RanurasTarea({
+    super.key,
+    required this.tarea,
+    required this.mes,
+    required this.mesActual,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final t = tarea;
+    if (t.esDiaria && t.plan[mes] > 0) {
+      final hoy = DateTime.now();
+      if (mes == mesActual && t.clave(mes) == claveDe(hoy)) {
+        return _Ranuras(plan: 1, real: t.hechaHoy(mes) ? 1 : 0);
+      }
+      return Text(
+        '${t.diasContadosEn(mes)}/${t.diasExigiblesEn(mes)}',
+        style: const TextStyle(
+          fontSize: 15,
+          fontWeight: FontWeight.w800,
+          color: tinta,
+        ),
+      );
+    }
+    return _Ranuras(plan: t.plan[mes], real: t.realEn(mes));
+  }
 }
 
 /// Tarjeta de un grupo en un mes: el tema y sus subtareas de ese mes.
@@ -777,7 +844,7 @@ class TarjetaGrupo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final hechas = subtareas.where((t) => t.realEn(mes) >= t.plan[mes]).length;
+    final hechas = subtareas.where((t) => t.hechaAhora(mes, mesActual)).length;
     final todas = hechas == subtareas.length;
     final atrasada = subtareas.any((t) {
       final e = EstadoMes.de(t.plan[mes], t.realEn(mes), mes, mesActual);
@@ -926,7 +993,7 @@ class FilaSubtarea extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = tarea;
     final (etiqueta, color, icono) = estadoEnMes(t, mes, mesActual);
-    final cumplida = t.plan[mes] > 0 && t.realEn(mes) >= t.plan[mes];
+    final cumplida = t.plan[mes] > 0 && t.hechaAhora(mes, mesActual);
     return Pulsable(
       color: color,
       escala: 0.98,
@@ -971,7 +1038,7 @@ class FilaSubtarea extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 8),
-            _Ranuras(plan: t.plan[mes], real: t.realEn(mes)),
+            RanurasTarea(tarea: t, mes: mes, mesActual: mesActual),
           ],
         ),
       ),
@@ -1004,12 +1071,12 @@ class IconoGrupo extends StatelessWidget {
 /// Círculos: uno por vez planificada, llenos los realizados.
 class _Ranuras extends StatelessWidget {
   final int plan;
-  final int real;
+  final num real;
   const _Ranuras({required this.plan, required this.real});
 
   @override
   Widget build(BuildContext context) {
-    final hechas = real > plan ? plan : real;
+    final hechas = real > plan ? plan : real.floor();
     if (plan > 4) {
       return Text(
         '$hechas/$plan',
@@ -1191,7 +1258,7 @@ class _PestanaPeriodo extends StatelessWidget {
                 ),
                 const SizedBox(width: 8),
                 Text(
-                  '${t.realHasta(t.nMeses - 1)}/${t.totalPlan}',
+                  '${cifra(t.realHasta(t.nMeses - 1))}/${t.totalPlan}',
                   style: const TextStyle(
                     fontWeight: FontWeight.w800,
                     fontSize: 12.5,
@@ -1276,7 +1343,7 @@ class _CabeceraGrupo extends StatelessWidget {
               Text(
                 n == 0
                     ? 'Sin subtareas'
-                    : '${real.fold(0, (a, b) => a + b)}/${plan.fold(0, (a, b) => a + b)}',
+                    : '${cifra(real.fold<num>(0, (a, b) => a + b))}/${plan.fold(0, (a, b) => a + b)}',
                 style: const TextStyle(
                   fontWeight: FontWeight.w800,
                   fontSize: 12.5,

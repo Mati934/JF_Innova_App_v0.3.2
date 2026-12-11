@@ -636,6 +636,11 @@ class ProgramasRepository {
     if (frecuencia != null || antes?.frecuencia != null) {
       datos['frecuencia'] = frecuencia?.valor;
     }
+    // Días de una diaria (migración v4): solo si se eligió o ya tenía.
+    final dias = frecuencia == Frecuencia.diaria ? t.diasSemana : null;
+    if (dias != null || antes?.diasSemana != null) {
+      datos['dias_semana'] = dias?.valor;
+    }
     String id;
     if (t.id == null) {
       final r = await _db

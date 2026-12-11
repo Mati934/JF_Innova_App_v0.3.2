@@ -54,10 +54,10 @@ enum TipoActividad {
 /// etiqueta: las metas por mes se generan desde ella ([generarPlan]) y se
 /// guardan igual que siempre. Null en la actividad = meses puestos a mano.
 ///
-/// Diaria cuenta **1 registro al mes** (la revisión de los registros diarios
-/// del mes, ej. los checklists de pre-uso), no uno por día: con 22 metas al
-/// mes una sola actividad diaria se comería el % de todo el programa, que es
-/// Σ realizado ÷ Σ planificado.
+/// Diaria guarda **1 meta al mes** y se cumple en proporción a los días hechos
+/// ([TareaPrograma.realEn]): con 22 metas al mes una sola actividad diaria se
+/// comería el % de todo el programa, que es Σ realizado ÷ Σ planificado.
+/// Semanal y Quincenal cuentan 1 registro por tramo del mes ([tramoDelMes]).
 enum Frecuencia {
   diaria('DIARIA', 'Diaria', 1, 1),
   semanal('SEMANAL', 'Semanal', 1, 4),
@@ -93,10 +93,12 @@ enum Frecuencia {
   /// Qué se pide registrar, en palabras.
   String get explicacion => switch (this) {
     diaria =>
-      'Se hace todos los días, pero en el programa se registra 1 vez al mes: '
-          'la revisión de los registros diarios del mes (ej. checklists de pre-uso).',
-    semanal => 'Se registra 4 veces al mes (una por semana).',
-    quincenal => 'Se registra 2 veces al mes (una cada 15 días).',
+      'Se registra cada día que corresponde. En el % del programa pesa como '
+          '1 vez al mes, cumplida según los días hechos (ej. 18 de 22 días = 0,8).',
+    semanal =>
+      'Se registra 1 vez por semana: días 1–7, 8–14, 15–21 y 22 a fin de mes. '
+          'Dos registros en la misma semana no cubren otra.',
+    quincenal => 'Se registra 1 vez por quincena: días 1–15 y 16 a fin de mes.',
     mensual => 'Se registra 1 vez al mes.',
     unica => 'Se registra 1 sola vez, en el mes de su fecha o en el primero.',
     _ => 'Se registra 1 vez cada $cadaMeses meses, desde el mes de inicio.',
@@ -114,6 +116,49 @@ enum Frecuencia {
             ? (i == d ? vecesMes : 0)
             : ((i - d) % cadaMeses == 0 ? vecesMes : 0),
     ];
+  }
+}
+
+/// Tramo del mes (0..[tramos]-1) del día [dia]: semanas 1–7, 8–14, 15–21 y
+/// 22–fin; quincenas 1–15 y 16–fin. Tramos de al menos 7 días: una actividad
+/// fija de cada lunes (o cada viernes) cae siempre en todos.
+int tramoDelMes(int dia, int tramos) {
+  if (tramos <= 1) return 0;
+  final largo = tramos == 2 ? 15 : 7;
+  final t = (dia - 1) ~/ largo;
+  return t >= tramos ? tramos - 1 : t;
+}
+
+/// Días de la semana que cuentan en una actividad diaria
+/// (`cronograma_tareas.dias_semana`, migración v4). Null en la base = L a V.
+enum DiasSemana {
+  lunesViernes(5, 'Lunes a viernes'),
+  lunesSabado(6, 'Lunes a sábado'),
+  todos(7, 'Todos los días');
+
+  final int valor;
+  final String etiqueta;
+  const DiasSemana(this.valor, this.etiqueta);
+
+  static DiasSemana de(int? v) => switch (v) {
+    6 => lunesSabado,
+    7 => todos,
+    _ => lunesViernes,
+  };
+
+  /// Si [d] es un día que corresponde (lunes = 1 … domingo = 7).
+  bool incluye(DateTime d) => d.weekday <= valor;
+
+  /// Días que corresponden en el mes de clave [clave].
+  int enMes(int clave) {
+    final anio = anioDe(clave);
+    final mes = clave % 12 + 1;
+    final dias = DateTime(anio, mes + 1, 0).day;
+    var n = 0;
+    for (var d = 1; d <= dias; d++) {
+      if (incluye(DateTime(anio, mes, d))) n++;
+    }
+    return n;
   }
 }
 
@@ -339,6 +384,15 @@ List<String>? variasAcciones(String texto) {
 int claveMes(int anio, int mes) => anio * 12 + mes - 1;
 int claveDe(DateTime d) => claveMes(d.year, d.month);
 int anioDe(int clave) => clave ~/ 12;
+
+/// Cifra para mostrar: entera si lo es, si no con un decimal ("12,6").
+String cifra(num v) {
+  final r = (v * 10).round() / 10;
+  return r == r.roundToDouble()
+      ? r.toInt().toString()
+      : r.toStringAsFixed(1).replaceAll('.', ',');
+}
+
 int mesDe(int clave) => clave % 12 + 1;
 
 /// "Septiembre 2026".
@@ -470,6 +524,9 @@ class TareaPrograma {
 
   /// Cada cuánto se hace (null = meses puestos a mano).
   Frecuencia? frecuencia;
+
+  /// Días que cuentan si es diaria (null = sin elegir: lunes a viernes).
+  DiasSemana? diasSemana;
   TipoCierre tipoCierre;
   String? moduloKey;
   int orden;
@@ -506,6 +563,7 @@ class TareaPrograma {
     this.fechaProgramada,
     this.detalle = '',
     this.frecuencia,
+    this.diasSemana,
     this.tipoCierre = TipoCierre.evidencia,
     this.moduloKey,
     this.orden = 0,
@@ -524,15 +582,101 @@ class TareaPrograma {
   int get nMeses => plan.length;
   int clave(int i) => claveInicio + i;
 
-  /// Veces realizadas en el mes [i] del programa.
-  int realEn(int i) =>
-      cumplimientos.where((c) => c.clave == claveInicio + i).length;
-  int _realTope(int i) {
+  bool get esDiaria => frecuencia == Frecuencia.diaria;
+
+  /// Semanal o quincenal: cuenta 1 registro por tramo del mes.
+  bool get porTramos =>
+      frecuencia == Frecuencia.semanal || frecuencia == Frecuencia.quincenal;
+
+  DiasSemana get dias => diasSemana ?? DiasSemana.lunesViernes;
+
+  List<Cumplimiento> _de(int i) =>
+      cumplimientos.where((c) => c.clave == claveInicio + i).toList();
+
+  /// Registros del mes [i], sin importar cómo cuentan.
+  int registrosEn(int i) => _de(i).length;
+
+  /// Días distintos con registro en el mes [i] (lo importado del Excel no
+  /// trae día). Un registro en un día que no corresponde igual suma.
+  Set<int> diasHechosEn(int i) => {
+    for (final c in _de(i))
+      if (c.tipo != TipoCumplimiento.importado) c.realizadoAt.day,
+  };
+
+  /// Días hechos que se muestran ("14 de 22 días"): sin pasar del total,
+  /// aunque se haya registrado algún día que no correspondía.
+  int diasContadosEn(int i) {
+    final h = diasHechosEn(i).length, e = diasExigiblesEn(i);
+    return h > e ? e : h;
+  }
+
+  /// Días que corresponden en el mes [i] (según [dias]).
+  int diasExigiblesEn(int i) => dias.enMes(claveInicio + i);
+
+  /// Tramos (semanas o quincenas) del mes [i] con registro.
+  Set<int> tramosHechosEn(int i) => {
+    for (final c in _de(i))
+      if (c.tipo != TipoCumplimiento.importado)
+        tramoDelMes(c.realizadoAt.day, frecuencia!.vecesMes),
+  };
+
+  /// Lo realizado en el mes [i], en metas:
+  /// - Diaria: su meta × días hechos ÷ días que corresponden (fracción; lo
+  ///   importado del Excel cubre el mes, porque el Excel marca por mes).
+  /// - Semanal / Quincenal (con sus 4 o 2 metas): tramos con registro + lo
+  ///   importado.
+  /// - Lo demás: cantidad de registros.
+  num realEn(int i) {
+    final regs = _de(i);
+    final p = plan[i];
+    if (esDiaria && p > 0) {
+      if (regs.any((c) => c.tipo == TipoCumplimiento.importado)) return p;
+      final exig = diasExigiblesEn(i);
+      if (exig == 0) return p;
+      final hechos = diasHechosEn(i).length;
+      return hechos >= exig ? p : p * hechos / exig;
+    }
+    if (porTramos && p == frecuencia!.vecesMes) {
+      final imp = regs
+          .where((c) => c.tipo == TipoCumplimiento.importado)
+          .length;
+      return tramosHechosEn(i).length + imp;
+    }
+    return regs.length;
+  }
+
+  num _realTope(int i) {
     final r = realEn(i);
     return r > plan[i] ? plan[i] : r;
   }
 
-  List<int> get real => [for (var i = 0; i < nMeses; i++) realEn(i)];
+  List<num> get real => [for (var i = 0; i < nMeses; i++) realEn(i)];
+
+  /// Si en el mes [i] no queda nada por hacer **ahora**. En el mes en curso
+  /// una diaria mira solo hoy (hecha, o hoy no corresponde) y una semanal o
+  /// quincenal solo su tramo actual: así mañana (o la semana que viene)
+  /// vuelve a pendientes. En otros meses, el mes completo.
+  bool hechaAhora(int i, int mesActual, {DateTime? hoy}) {
+    final p = plan[i];
+    if (p == 0) return true;
+    final h = hoy ?? DateTime.now();
+    if (i == mesActual && claveDe(h) == claveInicio + i) {
+      if (esDiaria) {
+        return hechaHoy(i, hoy: h) || !dias.incluye(h) || realEn(i) >= p;
+      }
+      if (porTramos && p == frecuencia!.vecesMes) {
+        return realEn(i) >= p ||
+            tramosHechosEn(i).contains(tramoDelMes(h.day, p));
+      }
+    }
+    return realEn(i) >= p;
+  }
+
+  /// Diaria: si tiene registro hoy (solo en el mes de hoy).
+  bool hechaHoy(int i, {DateTime? hoy}) {
+    final h = hoy ?? DateTime.now();
+    return claveDe(h) == claveInicio + i && diasHechosEn(i).contains(h.day);
+  }
 
   int get totalPlan => plan.fold(0, (a, b) => a + b);
 
@@ -544,8 +688,8 @@ class TareaPrograma {
     return t;
   }
 
-  int realHasta(int i) {
-    var t = 0;
+  num realHasta(int i) {
+    num t = 0;
     for (var k = 0; k <= i && k < nMeses; k++) {
       t += _realTope(k);
     }
@@ -579,6 +723,7 @@ class TareaPrograma {
     fechaProgramada: fechaProgramada,
     detalle: detalle,
     frecuencia: frecuencia,
+    diasSemana: diasSemana,
     tipoCierre: tipoCierre,
     moduloKey: moduloKey,
     orden: orden,
@@ -627,6 +772,9 @@ class TareaPrograma {
       ),
       detalle: m['detalle'] as String? ?? '',
       frecuencia: Frecuencia.de(m['frecuencia'] as String?),
+      diasSemana: m['dias_semana'] == null
+          ? null
+          : DiasSemana.de((m['dias_semana'] as num).toInt()),
       tipoCierre: TipoCierre.de(m['tipo_cierre'] as String?),
       moduloKey: m['modulo_key'] as String?,
       orden: (m['orden'] as num?)?.toInt() ?? 0,
@@ -812,17 +960,18 @@ class Programa {
 
   int planMes(int i) =>
       i < 0 || i >= nMeses ? 0 : tareas.fold(0, (s, t) => s + t.plan[i]);
-  int realMes(int i) =>
-      i < 0 || i >= nMeses ? 0 : tareas.fold(0, (s, t) => s + t._realTope(i));
+  num realMes(int i) => i < 0 || i >= nMeses
+      ? 0
+      : tareas.fold<num>(0, (s, t) => s + t._realTope(i));
   int planHasta(int i) => tareas.fold(0, (s, t) => s + t.planHasta(i));
-  int realHasta(int i) => tareas.fold(0, (s, t) => s + t.realHasta(i));
+  num realHasta(int i) => tareas.fold<num>(0, (s, t) => s + t.realHasta(i));
 
   /// Planificado y realizado del mes con clave [c] (0 fuera del período).
   int planClave(int c) => planMes(c - claveInicio);
-  int realClave(int c) => realMes(c - claveInicio);
+  num realClave(int c) => realMes(c - claveInicio);
 
   List<int> get planPorMes => [for (var i = 0; i < nMeses; i++) planMes(i)];
-  List<int> get realPorMes => [for (var i = 0; i < nMeses; i++) realMes(i)];
+  List<num> get realPorMes => [for (var i = 0; i < nMeses; i++) realMes(i)];
 
   /// Cumplimiento a la fecha: realizado ÷ planificado hasta el mes actual
   /// (incluido). Null si todavía no vence nada. Forma "total"; la del Excel
@@ -846,13 +995,13 @@ class Programa {
 
   /// Planificado y realizado por mes de un grupo: suma de sus subtareas (lo
   /// realizado de más en una subtarea no compensa a otra).
-  (List<int> plan, List<int> real) avanceGrupo(String? grupoId) {
+  (List<int> plan, List<num> real) avanceGrupo(String? grupoId) {
     final subs = subtareasDe(grupoId);
     return (
       [for (var i = 0; i < nMeses; i++) subs.fold(0, (s, t) => s + t.plan[i])],
       [
         for (var i = 0; i < nMeses; i++)
-          subs.fold(0, (s, t) => s + t._realTope(i)),
+          subs.fold<num>(0, (s, t) => s + t._realTope(i)),
       ],
     );
   }
@@ -991,6 +1140,7 @@ const _camposCambio = <String, String>{
   'detalle': 'detalle',
   'tarea_padre_id': 'grupo',
   'frecuencia': 'frecuencia',
+  'dias_semana': 'días que corresponden',
 };
 
 String _valorCambio(String campo, dynamic v) {
@@ -1011,6 +1161,8 @@ String _valorCambio(String campo, dynamic v) {
       return destinosPrograma[s] ?? s;
     case 'frecuencia':
       return Frecuencia.de(s)?.etiqueta ?? s;
+    case 'dias_semana':
+      return DiasSemana.de(int.tryParse(s)).etiqueta;
     case 'visibilidad':
       return s == 'RESTRINGIDA' ? 'Restringido' : 'Todas';
     default:
@@ -1076,4 +1228,58 @@ String describirCambio(String accion, Map<String, dynamic> d) {
     default:
       return accion;
   }
+}
+
+/// Una parte del detalle de una actividad: "Áreas (3): a, b, c" →
+/// etiqueta "Áreas" y valores [a, b, c]. Etiqueta vacía = texto libre.
+class SeccionDetalle {
+  final String etiqueta;
+  final List<String> valores;
+  const SeccionDetalle(this.etiqueta, this.valores);
+
+  bool get esArea => _sinTildes(etiqueta).startsWith('AREA');
+  bool get esPeligro =>
+      RegExp(r'^(PELIGRO|RIESGO)').hasMatch(_sinTildes(etiqueta));
+}
+
+/// Separa el detalle que arma la carga del Excel ("Área: X · Peligros: a; b ·
+/// Línea: L1") en secciones, para mostrarlo ordenado. Las áreas vienen
+/// separadas por ", " y los peligros por "; " (ver `lector_pgr.dart`). Un
+/// detalle escrito a mano sin "Etiqueta:" queda como texto libre.
+List<SeccionDetalle> seccionesDetalle(String detalle) {
+  // Etiqueta: sin dígitos, hasta 5 palabras y ": " con espacio después, para
+  // no confundir "a las 10:30" o "http://..." con una etiqueta.
+  final etiquetado = RegExp(
+    r'^([^:\d\n]{1,40}?)(?:\s*\(\d+\))?\s*:\s+(.+)$',
+    dotAll: true,
+  );
+  final secciones = <SeccionDetalle>[];
+  for (final parte in detalle.split(' · ')) {
+    final t = parte.trim();
+    if (t.isEmpty) continue;
+    final m = etiquetado.firstMatch(t);
+    if (m == null || m.group(1)!.trim().split(RegExp(r'\s+')).length > 5) {
+      secciones.add(SeccionDetalle('', [t]));
+      continue;
+    }
+    var etiqueta = m.group(1)!.trim();
+    // Encabezados del Excel en mayúsculas ("TIPO DE ACCIDENTE") → "Tipo de accidente".
+    if (etiqueta == etiqueta.toUpperCase()) {
+      etiqueta = etiqueta[0] + etiqueta.substring(1).toLowerCase();
+    }
+    final valor = m.group(2)!.trim();
+    final s = SeccionDetalle(etiqueta, const []);
+    final valores = s.esArea
+        ? valor.split(', ')
+        : s.esPeligro
+        ? valor.split('; ')
+        : [valor];
+    secciones.add(
+      SeccionDetalle(etiqueta, [
+        for (final v in valores)
+          if (v.trim().isNotEmpty) v.trim(),
+      ]),
+    );
+  }
+  return secciones;
 }
