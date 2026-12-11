@@ -20,6 +20,9 @@
 | 6 | [Cronograma: tarjeta, vistas y carga de Excel](#6-cronograma-2026-12-07) | [cronograma/DASHBOARD.md](../02_en_progreso/cronograma/DASHBOARD.md) | Depende de las fases 1-3 |
 | 7 | [Pre zarpe y pautas de embarcación](#7-pre-zarpe-y-pautas-de-embarcación-2026-12-08) | [embarcaciones/README.md](../02_en_progreso/embarcaciones/README.md) | Listo para hacer |
 
+> **2026-12-11:** encargo por tarjeta para el Claude del dashboard (turno, buceo, embarcación con 3 pautas, pre zarpe,
+> tickets…): [ENCARGO_DASHBOARD_TARJETAS.md](ENCARGO_DASHBOARD_TARJETAS.md).
+
 ---
 
 ## 1. Criticidad: usar la registrada y no la fija
