@@ -81,7 +81,7 @@ void main() {
     Database? upgraded;
     try {
       upgraded = await DatabaseHelper.instance.database;
-      expect(await upgraded.getVersion(), 71);
+      expect(await upgraded.getVersion(), 72);
       expect((await upgraded.query('actividades_pendientes')).single, {
         ...inspection,
         'empresa_id': null,

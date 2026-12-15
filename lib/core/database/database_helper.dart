@@ -9,7 +9,7 @@ class DatabaseHelper {
   static Database? _database;
 
   static const int _dbVersion =
-      71; // Incrementa este número cada vez que hagas un cambio en la estructura de la base de datos
+      72; // Incrementa este número cada vez que hagas un cambio en la estructura de la base de datos
   static const String _dbName = 'jfinnova_v18_local.db';
 
   DatabaseHelper._init();
@@ -2054,6 +2054,13 @@ class DatabaseHelper {
       );
       debugPrint('✅ Parche v71 aplicado (pre zarpe y área de la actividad).');
     }
+    if (oldVersion < 72) {
+      // Fotos con observación (2026-12-15): criticidad elegida por el auditor.
+      await _safeAddColumn(db, 'fotos_pendientes', 'criticidad', 'TEXT');
+      debugPrint(
+        '✅ Parche v72 aplicado (criticidad de fotos con observación).',
+      );
+    }
   }
 
   /// v70: continuidad de los tickets de fotos con observación entre
@@ -2082,6 +2089,7 @@ class DatabaseHelper {
       'vinculo_tipo',
       'repite_titulo',
       'repite_ref',
+      'criticidad', // v72: descuenta del % de cumplimiento
     ]) {
       await _safeAddColumn(db, 'fotos_pendientes', col, 'TEXT');
     }

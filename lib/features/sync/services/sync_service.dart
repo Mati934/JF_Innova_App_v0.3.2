@@ -42,6 +42,10 @@ class SyncService {
   // (supabase_migration_tickets_fotos_observacion_v1.sql).
   static bool _vinculoFotosEnNube = true;
 
+  // Igual, para la criticidad de las fotos con observación
+  // (supabase_migration_fotos_observacion_criticidad_v1.sql).
+  static bool _criticidadFotosEnNube = true;
+
   // --- 1. DESCARGAR DATOS MAESTROS (Down-Sync) ---
   // Cada tabla se descarga independientemente: si una falla, las demás se guardan igual.
   Future<List<String>> descargarDatosMaestros() async {
@@ -3258,6 +3262,26 @@ class SyncService {
           await _supabase
               .from('registro_fotografico')
               .upsert(datosFoto, onConflict: 'foto_url');
+        }
+
+        // Criticidad de la foto con observación (descuenta del % de
+        // cumplimiento). Aparte, para no perder el vínculo si falta la columna.
+        if (esObservacionLibre && _criticidadFotosEnNube) {
+          try {
+            await _supabase
+                .from('registro_fotografico')
+                .update({'criticidad': row['criticidad']})
+                .eq('foto_url', publicUrl);
+          } on PostgrestException catch (e) {
+            // Sin la columna: no se reintenta en esta sesión. Otro error: la
+            // foto ya subió y su criticidad está en el teléfono y el PDF; no se
+            // vuelve a subir la foto entera por esto.
+            if (e.code == 'PGRST204' || e.code == '42703') {
+              _criticidadFotosEnNube = false;
+            } else {
+              debugPrint('⚠️ Criticidad de foto $localId sin subir: $e');
+            }
+          }
         }
 
         // 4. ACTUALIZAR LOCALMENTE

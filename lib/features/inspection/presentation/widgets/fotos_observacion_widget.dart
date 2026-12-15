@@ -4,6 +4,7 @@ import 'dart:io';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/widgets/formulario_ui.dart';
 import '../controllers/inspection_form_controller.dart';
+import '../../domain/descuento_fotos.dart';
 import '../../../ast/domain/ast_hallazgo_vinculo.dart';
 import '../../../ast/presentation/widgets/ast_vinculo_widgets.dart';
 
@@ -112,12 +113,67 @@ class FotosConObservacionWidget extends StatelessWidget {
               ),
             ],
           ),
+          if (controller.pideCriticidadFotos) ...[
+            const SizedBox(height: 8),
+            _criticidad(item, id),
+          ],
           if (vinculo != null) ...[
             const SizedBox(height: 8),
             ClipRRect(borderRadius: BorderRadius.circular(10), child: vinculo),
           ],
         ],
       ),
+    );
+  }
+
+  /// Criticidad de la foto (obligatoria para finalizar): descuenta del % de
+  /// cumplimiento (ver DescuentoFotos).
+  Widget _criticidad(Map<String, dynamic> item, String id) {
+    final actual = item['criticidad'] as String?;
+    Color color(String nivel) => switch (nivel) {
+      'Intolerable' => const Color(0xFFDE4407),
+      'Importante' => Colors.deepOrange.shade600,
+      'Moderado' => const Color(0xFFF8A408),
+      _ => Colors.green.shade700,
+    };
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          actual == null ? 'Criticidad (obligatoria)' : 'Criticidad',
+          style: TextStyle(
+            fontSize: 12.5,
+            fontWeight: FontWeight.w600,
+            color: actual == null
+                ? Colors.red.shade700
+                : Colors.blueGrey.shade700,
+          ),
+        ),
+        const SizedBox(height: 4),
+        Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          children: [
+            for (final nivel in DescuentoFotos.criticidades)
+              ChoiceChip(
+                label: Text(nivel),
+                selected: actual == nivel,
+                showCheckmark: false,
+                visualDensity: VisualDensity.compact,
+                selectedColor: color(nivel),
+                labelStyle: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                  color: actual == nivel ? Colors.white : color(nivel),
+                ),
+                side: BorderSide(color: color(nivel).withValues(alpha: 0.5)),
+                backgroundColor: Colors.white,
+                onSelected: (_) =>
+                    controller.setCriticidadFotoObservacion(id, nivel),
+              ),
+          ],
+        ),
+      ],
     );
   }
 

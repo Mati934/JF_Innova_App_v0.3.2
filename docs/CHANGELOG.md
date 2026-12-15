@@ -5,6 +5,10 @@
 > Desde esa fecha se mantiene con la skill `documentar-app`.
 > Formato: `## AAAA-MM-DD` + líneas `- [Módulo] qué cambió para el usuario`.
 
+## 2026-12-15
+
+- [Inspección] Cada foto con observación (buceo y embarcación; no en Searov) pide su **criticidad**: Tolerable, Moderado, Importante o Intolerable. Es obligatoria para finalizar y sale en el PDF junto a la foto. Resta del % de cumplimiento 0,5 / 1 / 1,5 / 2 puntos, con un máximo de 10 entre todas, y si las preguntas daban 80 % o más no lo baja de 80. El resultado de la pauta y el estado de la faena no cambian. PDF v0.2.5. Requiere `supabase_migration_fotos_observacion_criticidad_v1.sql` (aplicada 2026-12-15).
+
 ## 2026-12-11
 
 - [Programa de trabajo] Las actividades **diarias** se siguen por día: en el mes en curso la tarjeta muestra "Hoy 0/1" ("Hecha hoy", "Pendiente hoy" o "Hoy no corresponde") y cuántos días lleva ("14 de 22 días"), y al día siguiente vuelve a pendientes. La ficha muestra los días del mes marcados. En el % del programa siguen pesando como 1 vez al mes, cumplida según los días hechos (antes bastaba 1 registro en el mes). En cada actividad diaria se elige qué días corresponden: lunes a viernes (por defecto), lunes a sábado o todos los días (`supabase_migration_cronograma_programas_v4.sql`, aplicada 2026-12-11).

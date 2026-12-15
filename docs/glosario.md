@@ -112,6 +112,10 @@ Criticidad: inspecciones `Tolerable / Moderado / Intolerable` ↔ tickets
 `Bajo / Medio / Alto / Intolerable` ([decisión](decisiones/dos-escalas-criticidad.md)).
 `Importante` (enum `nivel_criticidad`, desde 2026-12-08): solo en las pautas de embarcación; peso 3, se trata
 como Moderado para el resultado (no bloquea) y equivale a Alto en tickets. Se guarda tal cual en `nc_hallazgos.criticidad`.
+Fotos con observación (desde 2026-12-15, `registro_fotografico.criticidad`, `DescuentoFotos` en `descuento_fotos.dart`):
+`Tolerable / Moderado / Importante / Intolerable`, elegida por el auditor; resta 0,5 / 1 / 1,5 / 2 puntos del % de
+cumplimiento (tope 10, sin bajar de 80). No se pide en Searov. NULL = foto anterior, no resta
+([decisión](decisiones/fotos-observacion-cumplimiento.md)).
 
 ## Términos de negocio
 

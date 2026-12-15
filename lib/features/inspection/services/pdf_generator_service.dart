@@ -720,13 +720,9 @@ class PdfGeneratorService {
   }
 
   pw.Widget _buildBuceoScoreGrid(InspectionReportData data) {
-    final double totalPesoAplicable = data.sumPesoCumple + data.sumPesoNoCumple;
-    final pctCumpleValue = totalPesoAplicable == 0
-        ? 0.0
-        : data.sumPesoCumple / totalPesoAplicable;
-    final pctCumple = totalPesoAplicable == 0
-        ? '0 %'
-        : '${(pctCumpleValue * 100).toStringAsFixed(1)} %';
+    final pct = data.porcentajeCumplimiento;
+    final pctCumpleValue = (pct ?? 0) / 100;
+    final pctCumple = pct == null ? '0 %' : '${pct.toStringAsFixed(1)} %';
     final ncNums = _itemNumbersWhere(data, (respuesta) => respuesta == 'NC');
     final naNums = _itemNumbersWhere(
       data,
@@ -2134,18 +2130,11 @@ class PdfGeneratorService {
         ? "ESTADO DEL SERVICIO"
         : "ESTADO FINAL DE FAENA";
 
-    // 🟢 MATEMÁTICAS ESTRICTAS: Porcentaje usa pesos, display usa conteos
-    double totalPesoAplicable = data.sumPesoCumple + data.sumPesoNoCumple;
-
-    String pctCumple() {
-      if (totalPesoAplicable == 0) return "0%";
-      return "${((data.sumPesoCumple / totalPesoAplicable) * 100).round()}%";
-    }
-
-    String pctNoCumple() {
-      if (totalPesoAplicable == 0) return "0%";
-      return "${((data.sumPesoNoCumple / totalPesoAplicable) * 100).round()}%";
-    }
+    // % por pesos (con el descuento de las fotos con observación); las cajas
+    // muestran conteos. No cumple = el resto, para que sumen 100.
+    final pct = data.porcentajeCumplimiento;
+    String pctCumple() => pct == null ? "0%" : "${pct.round()}%";
+    String pctNoCumple() => pct == null ? "0%" : "${100 - pct.round()}%";
 
     // Helper ajustado para recibir el texto del porcentaje directamente
     pw.Widget statBox(
@@ -2409,7 +2398,7 @@ class PdfGeneratorService {
     return widgets;
   }
 
-  static const String _pdfVersion = '0.2.4';
+  static const String _pdfVersion = '0.2.5';
 
   pw.Widget _buildFooter(pw.Context context, InspectionReportData data) {
     if (data.tipoFaena.contains('BUCEO')) {
@@ -2860,6 +2849,7 @@ class PdfGeneratorService {
     for (var item in fotosExtras) {
       final String path = item['path'] ?? '';
       final String observacion = item['observacion'] ?? 'Sin observación.';
+      final String criticidad = item['criticidad'] ?? '';
       final file = File(path);
 
       if (file.existsSync()) {
@@ -2884,7 +2874,9 @@ class PdfGeneratorService {
                     crossAxisAlignment: pw.CrossAxisAlignment.start,
                     children: [
                       pw.Text(
-                        "Observacion",
+                        criticidad.isEmpty
+                            ? "Observacion"
+                            : "Observacion  ·  Criticidad: $criticidad",
                         style: pw.TextStyle(
                           fontSize: 8,
                           fontWeight: pw.FontWeight.bold,

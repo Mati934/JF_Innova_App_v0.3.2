@@ -2,7 +2,7 @@
 
 > **Para qué es:** Ficha del módulo Inspección de Buceo y Embarcación: qué hace hoy, reglas de negocio, tablas, pantallas y pendientes.
 
-> Clave: `INSPECCION` · Estado: en producción · Última revisión: 2026-12-08
+> Clave: `INSPECCION` · Estado: en producción · Última revisión: 2026-12-15
 > Empresas con el módulo (2026-10-22): AquaChile, JF Innova, Servimaf.
 
 ## Qué hace
@@ -71,6 +71,12 @@ de informe oficial. Los "No cumple" alimentan el módulo de [Tickets](tickets.md
   tipo (también offline: caché del sync + inspecciones propias sin ticket de los últimos 45 días). Si escribe algo
   muy parecido sin vincular, aparece la anterior con "Si es la misma observación, debes vincularla" y Vincular /
   No es la misma. Ver [Tickets](tickets.md).
+- **Fotos con observación en el % de cumplimiento** (2026-12-15): cada foto con observación lleva una criticidad
+  (Tolerable, Moderado, Importante, Intolerable) que elige el auditor; es obligatoria para finalizar. Resta del %
+  0,5 / 1 / 1,5 / 2 puntos, con un máximo de 10 entre todas, y si las preguntas daban 80 % o más no lo baja de 80.
+  No cambia el resultado de la pauta ni el estado de la faena. Las fotos anteriores (sin criticidad) no restan.
+  En el formato Searov no se pide (su PDF no muestra el %).
+  Ver [decisión](../decisiones/fotos-observacion-cumplimiento.md).
 
 ## Datos
 
@@ -92,7 +98,8 @@ de informe oficial. Los "No cumple" alimentan el módulo de [Tickets](tickets.md
 
 - `lib/features/inspection/presentation/controllers/inspection_setup_controller.dart`
 - `lib/features/inspection/presentation/controllers/inspection_form_controller.dart`
-- `lib/features/inspection/services/pdf_generator_service.dart` (PDF v0.2.4)
+- `lib/features/inspection/services/pdf_generator_service.dart` (PDF v0.2.5)
+- `lib/features/inspection/domain/descuento_fotos.dart` (descuento del % por fotos con observación)
 - `lib/features/inspection/services/deferred_pdf_service.dart`
 - `lib/features/tickets/data/repositories/ticket_fotos_observacion_repository.dart` (tickets de fotos con observación)
 

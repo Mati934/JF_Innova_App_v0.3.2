@@ -59,8 +59,9 @@ void main() {
       Database? upgraded;
       try {
         upgraded = await DatabaseHelper.instance.database;
-        expect(await upgraded.getVersion(), 71);
-        // v70 agrega las columnas de vínculo (nulas) sin tocar la foto.
+        expect(await upgraded.getVersion(), 72);
+        // v70 agrega las columnas de vínculo y v72 la criticidad (nulas) sin
+        // tocar la foto.
         expect((await upgraded.query('fotos_pendientes')).single, {
           ...photo,
           'repite_ticket_id': null,
@@ -68,6 +69,7 @@ void main() {
           'vinculo_tipo': null,
           'repite_titulo': null,
           'repite_ref': null,
+          'criticidad': null,
         });
         expect(
           (await upgraded.query('formativa_fotos_eliminadas')).single,

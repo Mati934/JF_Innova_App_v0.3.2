@@ -78,7 +78,7 @@ void main() {
     Database? upgraded;
     try {
       upgraded = await DatabaseHelper.instance.database;
-      expect(await upgraded.getVersion(), 71);
+      expect(await upgraded.getVersion(), 72);
       final cols = await upgraded.rawQuery(
         'PRAGMA table_info(registros_inmersion_pendientes)',
       );

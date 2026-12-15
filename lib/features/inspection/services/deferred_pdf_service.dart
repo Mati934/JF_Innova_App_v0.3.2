@@ -354,7 +354,11 @@ class DeferredPdfService {
           fotosPorItem.putIfAbsent(itemId!, () => []).add(localPath);
         case FotoEvidenciaTipo.observacionExtra:
           final desc = foto['descripcion'] as String? ?? '';
-          fotosExtraPaths.add({'path': localPath, 'observacion': desc});
+          fotosExtraPaths.add({
+            'path': localPath,
+            'observacion': desc,
+            'criticidad': foto['criticidad']?.toString() ?? '',
+          });
       }
     }
 

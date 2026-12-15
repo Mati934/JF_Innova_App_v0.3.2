@@ -1,3 +1,5 @@
+import '../../descuento_fotos.dart';
+
 class InspectionReportData {
   /// Texto de `tipoFaena` para cada tipo de actividad. El generador PDF elige
   /// el diseño con `tipoFaena.contains('EMBARCACIÓN')`, así que el controller y
@@ -170,6 +172,16 @@ class InspectionReportData {
     this.firmaRecibePath,
     this.preguntasPorBuzo = const {},
   });
+
+  /// % de cumplimiento (0–100): pesos de las preguntas menos el descuento de
+  /// las fotos con observación. Null si ninguna pregunta aplica.
+  double? get porcentajeCumplimiento {
+    final aplica = sumPesoCumple + sumPesoNoCumple;
+    return DescuentoFotos.aplicar(
+      aplica == 0 ? null : sumPesoCumple / aplica * 100,
+      fotosExtraObservaciones.map((f) => f['criticidad']),
+    );
+  }
 }
 
 class PersonalDto {

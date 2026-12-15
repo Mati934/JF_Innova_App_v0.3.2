@@ -215,6 +215,10 @@ class InspectionFormController extends ChangeNotifier {
   /// Verificaciones críticas IV–VIII, estado final manual y fotos
   /// complementarias: solo en el formato estándar. Searov no las tiene y su
   /// estado de buceo sale solo de los hallazgos intolerables.
+  /// Fotos con observación con criticidad (descuenta del %): no en Searov,
+  /// cuyo PDF no muestra el % de cumplimiento.
+  bool get pideCriticidadFotos => formatoInspeccion != FormatoInspeccion.searov;
+
   bool get usaVerificacionesCriticas =>
       formatoInspeccion != FormatoInspeccion.searov;
 
@@ -370,6 +374,7 @@ class InspectionFormController extends ChangeNotifier {
                   'id': itemId, // Usamos el UUID real
                   'file': file,
                   'observacion': f['descripcion'] ?? '',
+                  'criticidad': f['criticidad'],
                   'repite_ticket_id': f['repite_ticket_id'],
                   'repite_foto_id': f['repite_foto_id'],
                   'vinculo_tipo': f['vinculo_tipo'],
@@ -695,6 +700,14 @@ class InspectionFormController extends ChangeNotifier {
       // Solo se avisa si cambia la sugerencia de vínculo.
       _actualizarSugerenciaFoto(fotosConObservacion[index]);
     }
+  }
+
+  void setCriticidadFotoObservacion(String id, String criticidad) {
+    final index = fotosConObservacion.indexWhere((e) => e['id'] == id);
+    if (index == -1) return;
+    fotosConObservacion[index]['criticidad'] = criticidad;
+    notifyListeners();
+    _triggerAutoSave();
   }
 
   void eliminarFotoObservacion(String id) {
@@ -1063,6 +1076,15 @@ class InspectionFormController extends ChangeNotifier {
     if (pauta != null && !pauta.hayAplicables) {
       _errorMessage =
           "Responde al menos una pregunta con Cumple o No cumple para calcular el resultado.";
+      notifyListeners();
+      return false;
+    }
+
+    // La criticidad de cada foto con observación descuenta del % (2026-12-15).
+    if (pideCriticidadFotos &&
+        fotosConObservacion.any((f) => f['criticidad'] == null)) {
+      _errorMessage =
+          "Elige la criticidad de cada foto con observación (sección Fotos con observación).";
       notifyListeners();
       return false;
     }
@@ -1455,6 +1477,7 @@ class InspectionFormController extends ChangeNotifier {
         'local_path': file.path,
         'descripcion': obs.isEmpty ? 'Fotografía anexa' : obs,
         'subido': 0,
+        'criticidad': fMap['criticidad'],
         'repite_ticket_id': fMap['repite_ticket_id'],
         'repite_foto_id': fMap['repite_foto_id'],
         'vinculo_tipo': fMap['vinculo_tipo'],
@@ -2069,6 +2092,7 @@ class InspectionFormController extends ChangeNotifier {
         fotosExtraPaths.add({
           'path': file.path,
           'observacion': fMap['observacion']?.toString().trim() ?? '',
+          'criticidad': fMap['criticidad']?.toString() ?? '',
         });
       }
     }

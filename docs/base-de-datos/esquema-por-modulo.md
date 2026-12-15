@@ -20,7 +20,7 @@
 | `verificaciones_embarcacion` | `verificaciones_embarcacion` | 1:1 con actividad de embarcación. | 70 |
 | `actividad_participantes` | `actividad_participantes` | Cuadrilla: personal y rol en la faena. `respuestas_personal` (jsonb, v63): respuestas por buzo de Inspección Searov. | 3170 |
 | `inspeccion_respuestas` | `inspeccion_respuestas_pendientes` | Respuesta por pregunta (`C/NC/N/A`), observación, criticidad registrada. | 29162 |
-| `registro_fotografico` | `fotos_pendientes` | Fotos por pregunta, generales y con observación. Fotos con observación (2026-11-29): `foto_local_id` (id del teléfono), `repite_ticket_id` o `repite_foto_id` + `vinculo_tipo` (observación pendiente que repite). Local además `repite_titulo`, `repite_ref`. | 34852 |
+| `registro_fotografico` | `fotos_pendientes` | Fotos por pregunta, generales y con observación. Fotos con observación (2026-11-29): `foto_local_id` (id del teléfono), `repite_ticket_id` o `repite_foto_id` + `vinculo_tipo` (observación pendiente que repite). Local además `repite_titulo`, `repite_ref`. `criticidad` (2026-12-15, `Tolerable`/`Moderado`/`Importante`/`Intolerable`, NULL en las anteriores): descuenta del % de cumplimiento; local desde v72, en Supabase con `supabase_migration_fotos_observacion_criticidad_v1.sql` (aplicada 2026-12-15). | 34852 |
 | — | `inspeccion_obs_abiertas` (v70) | Caché que baja el sync: tickets de fotos con observación de la empresa (abiertos y cerrados de 60 días) por tipo y embarcación, para vincular offline. `ids_locales` (JSON). | — |
 | `formulario_items` | `formulario_items` | Banco de preguntas (catálogo). Desde v63: `potencialidad` (ALTA/MEDIA) y `aplica_por_buzo`, usados por Inspección Searov. | 406 |
 
