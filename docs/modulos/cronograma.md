@@ -2,7 +2,7 @@
 
 > **Para qué es:** Ficha del módulo Programa de trabajo: qué hace hoy, reglas de negocio, tablas, pantallas y pendientes.
 
-> Claves: `CRONOGRAMA_EMPRESAS` (programas de trabajo; tarjeta "Programa de trabajo"), `CRONOGRAMA_PLANTILLAS` (admin del sistema viejo)
+> Claves: `CRONOGRAMA_EMPRESAS` (programas de trabajo; tarjeta "Programa de trabajo"), `CRONOGRAMA_PLANTILLAS` (admin del sistema viejo; tarjeta escondida desde 2026-12-17)
 > Estado: **visible también en el APK release** desde 2026-12-09 (decisión de Mati; migraciones v1, v2 y v3 aplicadas) · Última revisión: 2026-12-11
 > Empresas con el módulo (2026-12-07, `empresa_modulos.habilitado`): solo **Servimaf**. Aquachile, Hidroser, JF Innova, Laboratorio CIBA, M&S y Vaxxinnova tienen la fila pero deshabilitada. Decisión: lo usará JF Innova (falta habilitarlo).
 > Plan: carpeta [cronograma/](../planificacion/02_en_progreso/cronograma/README.md) (`PLAN.md`, 2026-12-07).

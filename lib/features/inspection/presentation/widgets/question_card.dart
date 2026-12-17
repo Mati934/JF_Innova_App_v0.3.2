@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
+import '../../data/repositories/local_nc_abiertos_repository.dart';
 import '../../domain/models/formulario_item.dart';
 
 // =============================================================================
@@ -21,6 +22,12 @@ class QuestionCard extends StatefulWidget {
   /// marcar No cumple, sin poder cambiarla.
   final bool criticidadFija;
 
+  /// Ticket abierto de esta pregunta en la misma embarcación (2026-12-17):
+  /// si ahora cumple y tiene foto, se subsana al sincronizar.
+  final NcAbierto? ticketAbierto;
+  final bool subsanarTicket;
+  final ValueChanged<bool>? onSubsanarTicketChanged;
+
   const QuestionCard({
     super.key,
     required this.item,
@@ -33,6 +40,9 @@ class QuestionCard extends StatefulWidget {
     required this.onCriticidadChanged,
     this.onTomarFotoTap,
     this.criticidadFija = false,
+    this.ticketAbierto,
+    this.subsanarTicket = true,
+    this.onSubsanarTicketChanged,
   });
 
   @override
@@ -198,11 +208,20 @@ class _QuestionCardState extends State<QuestionCard>
                       height: 1.4,
                     ),
                   ),
+                  if (widget.ticketAbierto != null) ...[
+                    const SizedBox(height: 8),
+                    _buildEtiquetaTicket(widget.ticketAbierto!),
+                  ],
                   const SizedBox(height: 16),
 
                   if (widget.fotoInicial != null) _buildPhotoPreview(),
 
                   _buildResponseOptions(),
+
+                  if (widget.ticketAbierto != null &&
+                      (_estadoSeleccionado == 'C' ||
+                          _estadoSeleccionado == 'NC'))
+                    _buildAvisoTicket(widget.ticketAbierto!),
 
                   // --- FOOTER: Comentar y Criticidad ---
                   const SizedBox(height: 12),
@@ -243,6 +262,118 @@ class _QuestionCardState extends State<QuestionCard>
   }
 
   // --- WIDGETS AUXILIARES PARA MANTENER CLEAN CODE ---
+
+  static const _meses = [
+    'ene',
+    'feb',
+    'mar',
+    'abr',
+    'may',
+    'jun',
+    'jul',
+    'ago',
+    'sep',
+    'oct',
+    'nov',
+    'dic',
+  ];
+
+  Widget _buildEtiquetaTicket(NcAbierto t) {
+    final desde = t.desde?.toLocal();
+    final texto = [
+      'Ticket abierto',
+      t.etiqueta,
+      if (desde != null) 'desde ${desde.day} ${_meses[desde.month - 1]}',
+    ].join(' · ');
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: Colors.orange.shade50,
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(color: Colors.orange.shade200),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            Icons.confirmation_number_outlined,
+            size: 15,
+            color: Colors.orange.shade800,
+          ),
+          const SizedBox(width: 6),
+          Flexible(
+            child: Text(
+              texto,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: Colors.orange.shade900,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Qué pasará con el ticket según la respuesta (sin ventanas que
+  /// interrumpan): Cumple lo subsana si hay foto; No cumple se suma a él.
+  Widget _buildAvisoTicket(NcAbierto t) {
+    final Widget contenido;
+    if (_estadoSeleccionado == 'NC') {
+      final vez = t.ocurrencias + 1;
+      contenido = Text(
+        'Se suma al ticket ${t.etiqueta} ($vez.ª vez que se detecta).',
+        style: TextStyle(fontSize: 13, color: Colors.grey.shade800),
+      );
+    } else {
+      final conFoto = widget.fotoInicial != null;
+      final subsanar = widget.subsanarTicket;
+      final String texto;
+      if (!subsanar) {
+        texto = 'El ticket ${t.etiqueta} seguirá abierto.';
+      } else if (conFoto) {
+        texto =
+            'El ticket ${t.etiqueta} quedará subsanado con esta inspección '
+            'y pasará a revisión.';
+      } else {
+        texto =
+            'Esta pregunta tiene el ticket ${t.etiqueta} abierto. Para '
+            'subsanarlo con esta inspección, agrega una foto que lo muestre. '
+            'Sin foto, el ticket sigue abierto.';
+      }
+      contenido = Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            texto,
+            style: TextStyle(fontSize: 13, color: Colors.grey.shade800),
+          ),
+          if (widget.onSubsanarTicketChanged != null)
+            SwitchListTile.adaptive(
+              contentPadding: EdgeInsets.zero,
+              dense: true,
+              title: const Text(
+                'Subsanar el ticket',
+                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+              ),
+              value: subsanar,
+              onChanged: widget.onSubsanarTicketChanged,
+            ),
+        ],
+      );
+    }
+    return Container(
+      margin: const EdgeInsets.only(top: 12),
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 6),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF8FAFC),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: Colors.blueGrey.shade100),
+      ),
+      child: contenido,
+    );
+  }
 
   Widget _buildCircularIconButton({
     required IconData icon,

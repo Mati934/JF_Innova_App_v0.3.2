@@ -132,6 +132,7 @@ class LocalInspectionRepository implements InspectionRepository {
           'estado': resp['estado'],
           'observacion': resp['observacion'],
           'criticidad_registrada': resp['criticidad_registrada'],
+          'subsana_ticket_id': resp['subsana_ticket_id'],
           'subido': 0,
         });
       }
@@ -231,6 +232,7 @@ class LocalInspectionRepository implements InspectionRepository {
         'estado': row['estado'],
         'observacion': row['observacion'],
         'criticidad': row['criticidad_registrada'],
+        'subsana_ticket_id': row['subsana_ticket_id'],
       };
     }
     return mapa;

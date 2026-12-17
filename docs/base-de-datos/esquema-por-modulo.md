@@ -19,8 +19,9 @@
 | `verificaciones_buceo` | `verificaciones_buceo` | 1:1 con actividad. Checks críticos de faena, nivel y profundidad, compresores, supervisor. | 739 |
 | `verificaciones_embarcacion` | `verificaciones_embarcacion` | 1:1 con actividad de embarcación. | 70 |
 | `actividad_participantes` | `actividad_participantes` | Cuadrilla: personal y rol en la faena. `respuestas_personal` (jsonb, v63): respuestas por buzo de Inspección Searov. | 3170 |
-| `inspeccion_respuestas` | `inspeccion_respuestas_pendientes` | Respuesta por pregunta (`C/NC/N/A`), observación, criticidad registrada. | 29162 |
+| `inspeccion_respuestas` | `inspeccion_respuestas_pendientes` | Respuesta por pregunta (`C/NC/N/A`), observación, criticidad registrada. `subsana_ticket_id` (2026-12-17): Cumple con foto que subsana ese ticket abierto; local desde v73, en Supabase con `supabase_migration_tickets_subsanar_en_inspeccion_v1.sql` (aplicada 2026-12-17). | 29162 |
 | `registro_fotografico` | `fotos_pendientes` | Fotos por pregunta, generales y con observación. Fotos con observación (2026-11-29): `foto_local_id` (id del teléfono), `repite_ticket_id` o `repite_foto_id` + `vinculo_tipo` (observación pendiente que repite). Local además `repite_titulo`, `repite_ref`. `criticidad` (2026-12-15, `Tolerable`/`Moderado`/`Importante`/`Intolerable`, NULL en las anteriores): descuenta del % de cumplimiento; local desde v72, en Supabase con `supabase_migration_fotos_observacion_criticidad_v1.sql` (aplicada 2026-12-15). | 34852 |
+| — | `inspeccion_nc_abiertos` (v73) | Caché que baja el sync: tickets de NC por pregunta no cerrados de la empresa (tipo, embarcación, `item_id`, código, desde, ocurrencias), para mostrar "Ticket abierto" y subsanar offline. | — |
 | — | `inspeccion_obs_abiertas` (v70) | Caché que baja el sync: tickets de fotos con observación de la empresa (abiertos y cerrados de 60 días) por tipo y embarcación, para vincular offline. `ids_locales` (JSON). | — |
 | `formulario_items` | `formulario_items` | Banco de preguntas (catálogo). Desde v63: `potencialidad` (ALTA/MEDIA) y `aplica_por_buzo`, usados por Inspección Searov. | 406 |
 
@@ -133,8 +134,8 @@ Desde 2026-11-24 (app v67 local). Tabla de Supabase creada por `supabase_migrati
 | `nc_hallazgos` | Hallazgo único por contexto (empresa + tipo + pregunta + embarcación, abierto). | 189 |
 | `nc_hallazgo_ocurrencias` | Cada vez que el hallazgo aparece en un informe. | 326 |
 | `tickets` | Expediente de seguimiento (origen, tipo, estado, quién lo tomó). Origen `AST`: `ast_hallazgo_id` (primer hallazgo, único) y `ast_informe_id` (AST de la última ocurrencia). | 323 |
-| `ticket_items` | Observaciones a subsanar. `AST_HALLAZGO`: `referencia_id` = `ast_hallazgos.id` (único), `categoria` = correlativo del AST. | 524 |
-| `ticket_item_subsanaciones` | Evidencias de subsanación. | 140 |
+| `ticket_items` | Observaciones a subsanar. `AST_HALLAZGO`: `referencia_id` = `ast_hallazgos.id` (único), `categoria` = correlativo del AST. `subsanado_via` (`TICKET`/`INSPECCION`), `subsanado_inspeccion_id`, `subsanado_respuesta_id` (2026-12-17). | 524 |
+| `ticket_item_subsanaciones` | Evidencias de subsanación. `via`, `inspeccion_id`, `inspeccion_respuesta_id` (2026-12-17). | 140 |
 | `ticket_historial_tomas` | Quién tomó/soltó el ticket. | 463 |
 | `ticket_notificaciones` | Notificaciones del módulo. | 128 |
 | `ticket_categorias` (local) | Categorías de ticket. | — |

@@ -2,7 +2,7 @@
 
 > **Para qué es:** Ficha del módulo Inspección de Buceo y Embarcación: qué hace hoy, reglas de negocio, tablas, pantallas y pendientes.
 
-> Clave: `INSPECCION` · Estado: en producción · Última revisión: 2026-12-15
+> Clave: `INSPECCION` · Estado: en producción · Última revisión: 2026-12-17
 > Empresas con el módulo (2026-10-22): AquaChile, JF Innova, Servimaf.
 
 ## Qué hace
@@ -66,6 +66,12 @@ de informe oficial. Los "No cumple" alimentan el módulo de [Tickets](tickets.md
   (`actividad_origen_id`) como seguimiento/consecutiva.
 - Las inspecciones finalizadas **con embarcación** generan hallazgos y tickets
   automáticos (desde el corte 2026-08-31).
+- **Subsanar tickets en la inspección** (2026-12-17): si la pregunta tiene un ticket abierto en la misma embarcación
+  y tipo, la tarjeta muestra "Ticket abierto · TCK-… · desde …" (también offline: caché `inspeccion_nc_abiertos`
+  que baja el sync). Al marcar **Cumple** avisa que para subsanarlo hace falta una foto de la pregunta; con foto y
+  "Subsanar el ticket" encendido, la respuesta guarda `subsana_ticket_id` y al sincronizar el ticket queda
+  subsanado y en revisión. La foto no es obligatoria para responder. Al marcar **No cumple** avisa que se suma al
+  mismo ticket. Ver [Tickets](tickets.md) y la [decisión](../decisiones/tickets-subsanar-en-inspeccion.md).
 - **Fotos con observación que se repiten** (2026-11-29): en cada foto con observación, "¿Es una observación
   pendiente? Vincular (N)" muestra las observaciones abiertas de inspecciones anteriores de la misma embarcación y
   tipo (también offline: caché del sync + inspecciones propias sin ticket de los últimos 45 días). Si escribe algo

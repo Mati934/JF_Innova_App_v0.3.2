@@ -5,6 +5,13 @@
 > Desde esa fecha se mantiene con la skill `documentar-app`.
 > Formato: `## AAAA-MM-DD` + líneas `- [Módulo] qué cambió para el usuario`.
 
+## 2026-12-17
+
+- [Inspección] Si una pregunta tiene un **ticket abierto** en la misma embarcación, la tarjeta lo muestra ("Ticket abierto · TCK-… · desde 12 nov"), también sin internet. Si ahora **cumple** y el auditor agrega una foto, el ticket se **subsana con esa inspección** al sincronizar y pasa a revisión del administrador (no se cierra solo). Sin foto el ticket sigue abierto; se puede apagar con "Subsanar el ticket". Si vuelve a no cumplir, se avisa que se suma al mismo ticket. Requiere `supabase_migration_tickets_subsanar_en_inspeccion_v1.sql` (aplicada 2026-12-17).
+- [Tickets] Un ítem subsanado desde una inspección se ve como "Subsanado en inspección" y el historial muestra "Subsanó en inspección (envió a revisión)". La base guarda cómo se subsanó (`subsanado_via`: `TICKET` o `INSPECCION`).
+- [Dashboard] Distingue lo subsanado en inspección: "· N en inspección" junto a las observaciones corregidas y la etapa "Subsanados en inspección" en Profesionales.
+- [Programa de trabajo] Se escondió la tarjeta vieja "Plantillas Cronograma" (`CRONOGRAMA_PLANTILLAS`), que reemplazó Programa de trabajo y confundía. La veían los superadmin.
+
 ## 2026-12-15
 
 - [Inspección] Cada foto con observación (buceo y embarcación; no en Searov) pide su **criticidad**: Tolerable, Moderado, Importante o Intolerable. Es obligatoria para finalizar y sale en el PDF junto a la foto. Resta del % de cumplimiento 0,5 / 1 / 1,5 / 2 puntos, con un máximo de 10 entre todas, y si las preguntas daban 80 % o más no lo baja de 80. El resultado de la pauta y el estado de la faena no cambian. PDF v0.2.5. Requiere `supabase_migration_fotos_observacion_criticidad_v1.sql` (aplicada 2026-12-15).

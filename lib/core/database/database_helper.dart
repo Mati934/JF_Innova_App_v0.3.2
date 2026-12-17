@@ -9,7 +9,7 @@ class DatabaseHelper {
   static Database? _database;
 
   static const int _dbVersion =
-      72; // Incrementa este número cada vez que hagas un cambio en la estructura de la base de datos
+      73; // Incrementa este número cada vez que hagas un cambio en la estructura de la base de datos
   static const String _dbName = 'jfinnova_v18_local.db';
 
   DatabaseHelper._init();
@@ -794,6 +794,7 @@ class DatabaseHelper {
     await _createTurnoCierreSchema(db);
     await _createAstTicketsSchema(db);
     await _createFotosObservacionVinculoSchema(db);
+    await _createNcAbiertosSchema(db);
 
     debugPrint("✅ Base de datos v$_dbVersion inicializada.");
   }
@@ -2061,6 +2062,55 @@ class DatabaseHelper {
         '✅ Parche v72 aplicado (criticidad de fotos con observación).',
       );
     }
+    if (oldVersion < 73) {
+      await _createNcAbiertosSchema(db);
+      debugPrint('✅ Parche v73 aplicado (subsanar tickets en la inspección).');
+    }
+  }
+
+  /// v73 (2026-12-17): subsanar tickets desde la inspección.
+  /// - `inspeccion_nc_abiertos`: caché (la baja el sync) de los tickets de NC
+  ///   por pregunta no cerrados de la empresa, para mostrar "Ticket abierto"
+  ///   en la pregunta sin internet.
+  /// - `inspeccion_respuestas_pendientes.subsana_ticket_id`: el auditor
+  ///   respondió Cumple con foto y eligió subsanar ese ticket (sube a
+  ///   `inspeccion_respuestas`).
+  Future<void> _createNcAbiertosSchema(DatabaseExecutor db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS inspeccion_nc_abiertos (
+        ticket_id TEXT PRIMARY KEY,
+        codigo_ticket TEXT,
+        estado TEXT,
+        empresa_id TEXT,
+        tipo_inspeccion TEXT,
+        embarcacion_id TEXT,
+        item_id TEXT,
+        desde TEXT,
+        ocurrencias INTEGER NOT NULL DEFAULT 1
+      )
+    ''');
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_nc_abiertos_contexto '
+      'ON inspeccion_nc_abiertos(empresa_id, tipo_inspeccion, embarcacion_id)',
+    );
+    // Por si un upgrade viejo se interrumpió antes de crear la tabla.
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS inspeccion_respuestas_pendientes (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        actividad_id TEXT,
+        item_id TEXT,
+        estado TEXT,
+        observacion TEXT,
+        criticidad_registrada TEXT,
+        subido INTEGER DEFAULT 0
+      )
+    ''');
+    await _safeAddColumn(
+      db,
+      'inspeccion_respuestas_pendientes',
+      'subsana_ticket_id',
+      'TEXT',
+    );
   }
 
   /// v70: continuidad de los tickets de fotos con observación entre
@@ -2619,6 +2669,7 @@ class DatabaseHelper {
       await _createTurnoCierreSchema(db);
       await _createAstTicketsSchema(db);
       await _createFotosObservacionVinculoSchema(db);
+      await _createNcAbiertosSchema(db);
       // onOpen no corre en transacción: la reconstrucción va atómica.
       await db.transaction(_registroInmersionActividadOpcional);
       await _safeAddColumn(
@@ -3631,6 +3682,7 @@ class DatabaseHelper {
         'actividades_pendientes',
         'ast_informes_pendientes',
         'inspeccion_obs_abiertas',
+        'inspeccion_nc_abiertos',
         'ast_hallazgos_abiertos',
         'tickets_pendientes',
       ],

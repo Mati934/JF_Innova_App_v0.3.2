@@ -64,6 +64,14 @@ class TicketItemModel {
   /// ya contiene el texto de la observación de la foto.
   final String? pregunta;
 
+  /// Cómo se subsanó (`ticket_items.subsanado_via`, 2026-12-17): `TICKET`
+  /// (en el módulo Tickets) o `INSPECCION` (una inspección verificó que
+  /// cumple; [subsanadoInspeccionId] es esa inspección).
+  final String subsanadoVia;
+  final String? subsanadoInspeccionId;
+
+  bool get subsanadoEnInspeccion => subsanadoVia == 'INSPECCION';
+
   const TicketItemModel({
     required this.id,
     required this.ticketId,
@@ -80,6 +88,8 @@ class TicketItemModel {
     this.categoria,
     this.numeroPregunta,
     this.pregunta,
+    this.subsanadoVia = 'TICKET',
+    this.subsanadoInspeccionId,
   });
 
   TicketItemModel copyWith({bool? subsanado, String? fotoSubsanacionUrl}) {
@@ -99,6 +109,8 @@ class TicketItemModel {
       categoria: categoria,
       numeroPregunta: numeroPregunta,
       pregunta: pregunta,
+      subsanadoVia: subsanadoVia,
+      subsanadoInspeccionId: subsanadoInspeccionId,
     );
   }
 
@@ -123,6 +135,8 @@ class TicketItemModel {
       categoria: map['categoria'] as String?,
       numeroPregunta: map['numero_pregunta'] as int?,
       pregunta: map['pregunta'] as String?,
+      subsanadoVia: map['subsanado_via'] as String? ?? 'TICKET',
+      subsanadoInspeccionId: map['subsanado_inspeccion_id'] as String?,
     );
   }
 

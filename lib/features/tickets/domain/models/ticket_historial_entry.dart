@@ -6,7 +6,11 @@ enum TicketHistorialAccion {
   revisadoAprobado,
   revisadoRechazado,
   reabierto,
-  nuevaOcurrencia;
+  nuevaOcurrencia,
+
+  /// Un auditor verificó en una inspección que la pregunta ya cumple y
+  /// subsanó el ticket (queda en revisión, 2026-12-17).
+  subsanadoEnInspeccion;
 
   String get value => switch (this) {
     TicketHistorialAccion.tomado => 'TOMADO',
@@ -16,6 +20,7 @@ enum TicketHistorialAccion {
     TicketHistorialAccion.revisadoRechazado => 'REVISADO_RECHAZADO',
     TicketHistorialAccion.reabierto => 'REABIERTO',
     TicketHistorialAccion.nuevaOcurrencia => 'NUEVA_OCURRENCIA',
+    TicketHistorialAccion.subsanadoEnInspeccion => 'SUBSANADO_EN_INSPECCION',
   };
 
   String get label => switch (this) {
@@ -26,6 +31,8 @@ enum TicketHistorialAccion {
     TicketHistorialAccion.revisadoRechazado => 'Rechazó el ticket',
     TicketHistorialAccion.reabierto => 'Reabrió el ticket',
     TicketHistorialAccion.nuevaOcurrencia => 'Registró nueva evidencia',
+    TicketHistorialAccion.subsanadoEnInspeccion =>
+      'Subsanó en inspección (envió a revisión)',
   };
 
   static TicketHistorialAccion fromValue(String? value) => switch (value) {
@@ -35,6 +42,7 @@ enum TicketHistorialAccion {
     'REVISADO_RECHAZADO' => TicketHistorialAccion.revisadoRechazado,
     'REABIERTO' => TicketHistorialAccion.reabierto,
     'NUEVA_OCURRENCIA' => TicketHistorialAccion.nuevaOcurrencia,
+    'SUBSANADO_EN_INSPECCION' => TicketHistorialAccion.subsanadoEnInspeccion,
     _ => TicketHistorialAccion.tomado,
   };
 }

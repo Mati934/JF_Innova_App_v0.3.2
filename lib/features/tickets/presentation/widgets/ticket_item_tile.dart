@@ -112,7 +112,9 @@ class TicketItemTile extends StatelessWidget {
                     borderRadius: BorderRadius.circular(6),
                   ),
                   child: Text(
-                    'Subsanado',
+                    item.subsanadoEnInspeccion
+                        ? 'Subsanado en inspección'
+                        : 'Subsanado',
                     style: TextStyle(
                       fontSize: 10,
                       fontWeight: FontWeight.bold,
@@ -349,7 +351,10 @@ class TicketHallazgoSubsanacion extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           Text(
-            subsanado
+            subsanado && fotoActual?.subsanadoEnInspeccion == true
+                ? 'Subsanado en terreno: una inspección verificó que cumple. '
+                      'La foto cubre todas las ocurrencias.'
+                : subsanado
                 ? 'La foto de subsanación cubre todas las ocurrencias.'
                 : fotoActual != null
                 ? 'Hay $pendientes ocurrencia(s) nueva(s) desde la última '

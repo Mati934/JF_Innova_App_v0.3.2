@@ -22,7 +22,9 @@ import '../../domain/models/participante_model.dart';
 import '../../domain/models/formulario_item.dart';
 import '../../domain/repositories/inspection_repository.dart';
 import '../../data/repositories/local_inspection_repository.dart';
+import '../../data/repositories/local_nc_abiertos_repository.dart';
 import '../../data/repositories/local_observaciones_pendientes_repository.dart';
+import '../../../tickets/domain/ticket_reglas.dart';
 import '../../../ast/domain/ast_hallazgo_vinculo.dart';
 import 'dart:async';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -340,6 +342,7 @@ class InspectionFormController extends ChangeNotifier {
         if (val['estado'] != null) respuestas[id] = val['estado'];
         if (val['observacion'] != null) observaciones[id] = val['observacion'];
         if (val['criticidad'] != null) criticidades[id] = val['criticidad'];
+        _subsanaGuardado[id] = val['subsana_ticket_id'] as String?;
       });
 
       // 4. Cargar Fotos Previas (Solo local) - CLEAN CODE APLICADO
@@ -393,6 +396,7 @@ class InspectionFormController extends ChangeNotifier {
       }
       await _recuperarFotosVerificacionesDesdePendientes();
       await _cargarObservacionesPendientes();
+      await _cargarTicketsAbiertos();
     } catch (e) {
       _errorMessage = "Error cargando: $e";
       debugPrint("❌ Error en _init: $e");
@@ -715,6 +719,60 @@ class InspectionFormController extends ChangeNotifier {
     _sugerenciasFoto.remove(id);
     notifyListeners();
     _triggerAutoSave();
+  }
+
+  // --- Tickets abiertos de NC por pregunta (subsanar en la inspección) ----
+
+  /// Ticket abierto de cada pregunta (por `item_id`) en esta embarcación y
+  /// tipo de inspección, desde la caché local (2026-12-17). Sin embarcación
+  /// no hay (como los NC).
+  Map<String, NcAbierto> ticketsAbiertos = const {};
+
+  /// Preguntas en que el auditor apagó "Subsanar el ticket".
+  final Set<String> _noSubsanar = {};
+
+  /// `subsana_ticket_id` guardado en el borrador, para recuperar el
+  /// interruptor al reabrirlo.
+  final Map<String, String?> _subsanaGuardado = {};
+
+  bool subsanarTicket(String itemId) => !_noSubsanar.contains(itemId);
+
+  void setSubsanarTicket(String itemId, bool valor) {
+    valor ? _noSubsanar.remove(itemId) : _noSubsanar.add(itemId);
+    notifyListeners();
+    _triggerAutoSave();
+  }
+
+  /// Ticket que subsanará la respuesta de [itemId] al sincronizar, o null.
+  String? ticketASubsanar(String itemId) => TicketReglas.ticketASubsanar(
+    ticketAbiertoId: ticketsAbiertos[itemId]?.ticketId,
+    respuesta: respuestas[itemId],
+    tieneFoto: fotosPorPregunta.containsKey(itemId),
+    subsanar: subsanarTicket(itemId),
+  );
+
+  Future<void> _cargarTicketsAbiertos() async {
+    final emb = embarcacionId;
+    if (emb == null || emb.isEmpty) return;
+    try {
+      ticketsAbiertos = await LocalNcAbiertosRepository().getAbiertos(
+        tipoActividad: tipoActividad,
+        embarcacionId: emb,
+        empresaId: UserSession().empresaId,
+      );
+      // Borrador: si quedó Cumple con foto pero sin ticket a subsanar, el
+      // auditor había apagado el interruptor.
+      for (final id in ticketsAbiertos.keys) {
+        if (respuestas[id] == 'C' &&
+            fotosPorPregunta.containsKey(id) &&
+            _subsanaGuardado.containsKey(id) &&
+            _subsanaGuardado[id] == null) {
+          _noSubsanar.add(id);
+        }
+      }
+    } catch (e) {
+      debugPrint('⚠️ No se pudieron cargar los tickets abiertos: $e');
+    }
   }
 
   // --- Observaciones que se repiten (tickets de fotos con observación) ----
@@ -1432,6 +1490,7 @@ class InspectionFormController extends ChangeNotifier {
         'criticidad_registrada': esPautaPonderada
             ? criticidadPorItem[key] ?? 'Tolerable'
             : criticidades[key] ?? criticidadPorItem[key] ?? 'Tolerable',
+        'subsana_ticket_id': ticketASubsanar(key),
       });
     });
 

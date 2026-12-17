@@ -24,6 +24,29 @@ class TicketReglas {
     return items.isEmpty || items.every((i) => i.subsanado);
   }
 
+  /// Ticket que subsana una respuesta de inspección (2026-12-17), o null.
+  ///
+  /// Solo si la pregunta tiene un ticket abierto ([ticketAbiertoId]), se
+  /// respondió Cumple (`C`), tiene foto (sin foto el ticket sigue igual) y el
+  /// auditor no apagó "Subsanar el ticket".
+  static String? ticketASubsanar({
+    required String? ticketAbiertoId,
+    required String? respuesta,
+    required bool tieneFoto,
+    required bool subsanar,
+  }) {
+    if (ticketAbiertoId == null || ticketAbiertoId.isEmpty) return null;
+    if (respuesta != 'C' || !tieneFoto || !subsanar) return null;
+    return ticketAbiertoId;
+  }
+
+  /// true si un ticket aún se puede subsanar desde una inspección: no
+  /// eliminado, no cerrado y no esperando ya la revisión del admin.
+  static bool puedeSubsanarDesdeInspeccion(TicketModel ticket) =>
+      !ticket.eliminado &&
+      ticket.estado != TicketEstado.cerrado &&
+      ticket.estado != TicketEstado.finalizadoPendienteRevision;
+
   /// true si [usuarioId] puede eliminar (borrado lógico) el ticket: el propio
   /// autor del ticket, o cualquier usuario admin.
   static bool puedeEliminar({

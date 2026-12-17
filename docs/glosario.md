@@ -1,6 +1,6 @@
 # Glosario y traductor de códigos
 
-> Última revisión: 2026-12-08. Traduce entre lo que ve el usuario, lo que dice el
+> Última revisión: 2026-12-17. Traduce entre lo que ve el usuario, lo que dice el
 > código y lo que guarda la base. Columna "Fuente de verdad" = dónde se valida
 > realmente el valor; si dos lugares no coinciden, manda esa.
 
@@ -34,7 +34,7 @@
 | `HISTORY` | Historial | [ficha](modulos/historial.md) |
 | `ADMIN` | Admin Maestros | [ficha](modulos/administracion.md) |
 | `EMAIL_OUTBOX` / `EMAIL_ADMIN` / `EMAIL_TEST` | Bandeja correos / Admin Correos / Correo prueba | [ficha](modulos/correo.md) |
-| `CRONOGRAMA_EMPRESAS` / `CRONOGRAMA_PLANTILLAS` | Programa de trabajo (ex Cronograma; PGR) / Plantillas Cronograma | [ficha](modulos/cronograma.md) |
+| `CRONOGRAMA_EMPRESAS` / `CRONOGRAMA_PLANTILLAS` | Programa de trabajo (ex Cronograma; PGR) / Plantillas Cronograma (tarjeta escondida desde 2026-12-17, sistema viejo) | [ficha](modulos/cronograma.md) |
 | `RENDICIONES` | Rendiciones – Gastos (sin implementar) | [ficha](modulos/rendiciones.md) |
 
 Ojo: "Registro de Actividad**es**" (vehículos) y "Registro de Actividad" (formativas) son módulos distintos.
@@ -76,6 +76,8 @@ Las etiquetas visibles salen de `lib/features/visits/domain/visit_checklist_labe
 | Turno | `ACTIVO`, `CERRADO` | Turno activo / Mis turnos ("vencido" se calcula, no se guarda) | Check en `turnos.estado` + `TurnoEstado` en código |
 | Origen del registro de inmersiones | `AVISO_FINALIZAR`, `TARJETA_INICIO` | — (aviso al finalizar la inspección / tarjeta de Inicio) | Check en `registros_inmersion.origen` + `RegistroInmersionOrigen` |
 | Tipo de foto de inmersión | `PROFUNDIMETRO`, `DISPOSITIVO`, `BUZO_GENERAL`, `GENERAL` | Profundímetro, Dispositivo, Foto del buzo, Galería general | Check en `registro_inmersion_fotos.tipo` + `RegistroInmersionFotoTipo` |
+| Vía de subsanación | `TICKET`, `INSPECCION` (2026-12-17) | "Subsanado" / "Subsanado en inspección" | `ticket_items.subsanado_via` y `ticket_item_subsanaciones.via` (checks), `supabase_migration_tickets_subsanar_en_inspeccion_v1.sql` (aplicada 2026-12-17); `TicketItemModel.subsanadoVia` |
+| Acción del historial de ticket | `TOMADO`, `SOLTADO`, `FINALIZADO`, `REVISADO_APROBADO`, `REVISADO_RECHAZADO`, `REABIERTO`, `NUEVA_OCURRENCIA`, `SUBSANADO_EN_INSPECCION` (2026-12-17) | "Subsanó en inspección (envió a revisión)" | Check `ticket_historial_tomas_accion_check` + `TicketHistorialAccion`; dashboard `TICKET_ACCION_LABELS` |
 | Tipo de ticket | `REVISION_OBSERVACIONES`, `SOLICITUD` | Revisión de observaciones, Solicitud | Check `tickets_tipo_ticket_check` |
 | Cierre de actividad del cronograma | `EVIDENCIA`, `MODULO` | Evidencia / Con un módulo de la app | Check en `cronograma_tareas.tipo_cierre` + `TipoCierre` |
 | Frecuencia de una actividad del programa | `DIARIA`, `SEMANAL`, `QUINCENAL`, `MENSUAL`, `BIMESTRAL`, `TRIMESTRAL`, `CUATRIMESTRAL`, `SEMESTRAL`, `ANUAL`, `UNICA` (NULL = meses a mano) | Diaria / Semanal / … / Anual / Una vez (columna FRECUENCIA del Excel; "Elegir meses" si es NULL). Diaria = 1 meta al mes, cumplida en proporción a los días hechos; Semanal/Quincenal = 1 por tramo del mes | Check `cronograma_tareas_frecuencia_chk` (v3, aplicada) + `Frecuencia` |

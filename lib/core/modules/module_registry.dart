@@ -22,7 +22,6 @@ import '../../features/email/presentation/screens/email_setup_screen.dart';
 import '../../features/email/presentation/screens/email_outbox_screen.dart';
 import '../../features/email/presentation/screens/email_admin_screen.dart';
 import '../../features/cronograma/programas/presentation/screens/programas_screen.dart';
-import '../../features/cronograma/presentation/screens/cronograma_templates_admin_screen.dart';
 import '../../features/formative_activities/presentation/screens/formative_activity_module_screen.dart';
 
 const Color kMerieuxColor = Color(0xFF1B3B6F);
@@ -243,15 +242,9 @@ class ModuleRegistry {
       color: Colors.teal.shade700,
       screenBuilder: (_) => const ProgramasScreen(),
     ),
-    ModuleDefinition(
-      moduleKey: 'CRONOGRAMA_PLANTILLAS',
-      title: 'Plantillas Cronograma',
-      subtitle: 'Administración de plantillas',
-      icon: Icons.event_note,
-      color: Colors.amber.shade700,
-      requiresAdmin: true,
-      screenBuilder: (_) => const CronogramaTemplatesAdminScreen(),
-    ),
+    // CRONOGRAMA_PLANTILLAS (sistema viejo de plantillas) escondido 2026-12-17:
+    // lo reemplazó Programa de trabajo y confundía. Código viejo sin uso en
+    // lib/features/cronograma/presentation/ y data/.
     ModuleDefinition(
       moduleKey: 'RENDICIONES',
       title: 'Rendiciones',

@@ -12,6 +12,7 @@ import '../../../features/inspection/services/deferred_pdf_service.dart';
 import '../../../features/email/services/email_pending_service.dart';
 import '../../../features/ast/data/repositories/local_ast_repository.dart';
 import '../../../features/ast/services/ast_evidence_sync_plan.dart';
+import '../../../features/inspection/data/repositories/local_nc_abiertos_repository.dart';
 import '../../../features/inspection/data/repositories/local_observaciones_pendientes_repository.dart';
 import '../../../features/tickets/data/repositories/ticket_ast_repository.dart';
 import '../../../features/tickets/data/repositories/ticket_fotos_observacion_repository.dart';
@@ -932,6 +933,14 @@ class SyncService {
       );
     } catch (e) {
       debugPrint('⚠️ No se pudo bajar la caché de fotos con observación: $e');
+    }
+    // Caché de tickets de NC por pregunta abiertos (subsanar en la
+    // inspección sin internet, 2026-12-17).
+    try {
+      final filas = await TicketRepository().filasCacheNcAbiertos(empresaId);
+      await LocalNcAbiertosRepository().guardarCache(empresaId, filas);
+    } catch (e) {
+      debugPrint('⚠️ No se pudo bajar la caché de tickets NC abiertos: $e');
     }
   }
 
@@ -2044,6 +2053,11 @@ class SyncService {
         'estado': row['estado'],
         'observacion': row['observacion'],
         'criticidad_registrada': row['criticidad_registrada'],
+        // 2026-12-17: Cumple con foto que subsana el ticket abierto. Siempre se
+        // envía (también null), para que apagar "Subsanar el ticket" en un
+        // borrador ya subido lo borre en la nube. Requiere
+        // supabase_migration_tickets_subsanar_en_inspeccion_v1.sql.
+        'subsana_ticket_id': row['subsana_ticket_id'],
       });
     }
 

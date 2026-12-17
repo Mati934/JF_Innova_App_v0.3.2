@@ -681,6 +681,22 @@ class TicketRepository {
     // Sin embarcación tampoco se procesan las fotos (no hay contexto para la
     // continuidad): la inspección queda pendiente entera, como los NC.
     if (resultado.omitidaPorFaltaEmbarcacion) return resultado;
+    // Preguntas que ahora cumplen y el auditor eligió subsanar su ticket
+    // (2026-12-17). Secundario como las fotos: un error de la base se omite
+    // (ej. migración aún no aplicada); uno de red sube y el sync reintenta
+    // (idempotente: un ticket ya en revisión no se vuelve a tocar).
+    try {
+      await _subsanarTicketsDesdeInspeccion(
+        inspeccionId: inspeccionId,
+        empresaId: empresaId,
+        usuarioId: generadoPorId,
+      );
+    } on PostgrestException catch (e) {
+      debugPrint(
+        '⚠️ No se pudieron subsanar tickets desde la inspección '
+        '$inspeccionId (se omite): $e',
+      );
+    }
     try {
       return await _agregarTicketFotosConObservacion(
         resultado: resultado,
@@ -1572,6 +1588,7 @@ class TicketRepository {
       'foto_subsanacion_url': subsanado ? fotoUrl : null,
       'subsanado_por_id': subsanado ? usuarioId : null,
       'subsanado_at': subsanado ? DateTime.now().toIso8601String() : null,
+      ..._viaTicket,
     };
 
     final rows = await _client
@@ -1638,6 +1655,7 @@ class TicketRepository {
           'foto_subsanacion_url': fotoUrl,
           'subsanado_por_id': subsanado ? usuarioId : null,
           'subsanado_at': subsanado ? DateTime.now().toIso8601String() : null,
+          ..._viaTicket,
         })
         .eq('ticket_id', ticket.id)
         .select('id');
@@ -1663,6 +1681,207 @@ class TicketRepository {
         '⚠️ [TicketRepository] Error guardando bitácora de subsanación: $e',
       );
     }
+  }
+
+  /// Subsanar o deshacer en el módulo Tickets deja la vía en `TICKET` (borra
+  /// la inspección si antes se había subsanado en terreno).
+  static const Map<String, dynamic> _viaTicket = {
+    'subsanado_via': 'TICKET',
+    'subsanado_inspeccion_id': null,
+    'subsanado_respuesta_id': null,
+  };
+
+  /// Subsana los tickets que las respuestas "Cumple" de [inspeccionId]
+  /// marcaron con `subsana_ticket_id` (2026-12-17). Por cada una: el ticket
+  /// debe seguir abierto, ser del mismo hallazgo (pregunta y embarcación) y la
+  /// respuesta debe tener foto. Marca todos sus ítems como subsanados en
+  /// inspección y lo envía a revisión del admin (no lo cierra).
+  Future<int> _subsanarTicketsDesdeInspeccion({
+    required String inspeccionId,
+    required String empresaId,
+    required String usuarioId,
+  }) async {
+    final respuestas = await _client
+        .from('inspeccion_respuestas')
+        .select('id, item_id, subsana_ticket_id')
+        .eq('actividad_id', inspeccionId)
+        .eq('estado', 'C')
+        .not('subsana_ticket_id', 'is', null);
+    if ((respuestas as List).isEmpty) return 0;
+
+    final actividad = await _client
+        .from('actividades')
+        .select('numero_informe, embarcacion_id')
+        .eq('id', inspeccionId)
+        .maybeSingle();
+    final numeroInforme = actividad?['numero_informe']?.toString();
+    final embarcacionId = actividad?['embarcacion_id'] as String?;
+
+    final fotos = await _client
+        .from('registro_fotografico')
+        .select('foto_url, inspeccion_respuesta_id')
+        .eq('actividad_id', inspeccionId)
+        .not('inspeccion_respuesta_id', 'is', null);
+    final fotoPorRespuesta = <String, String>{
+      for (final f in (fotos as List))
+        if ((f['foto_url'] as String?)?.isNotEmpty == true)
+          f['inspeccion_respuesta_id'] as String: f['foto_url'] as String,
+    };
+
+    var subsanados = 0;
+    for (final r in respuestas) {
+      final respuestaId = r['id'] as String;
+      final ticketId = r['subsana_ticket_id'] as String;
+      final fotoUrl = fotoPorRespuesta[respuestaId];
+      if (fotoUrl == null) {
+        debugPrint('🎫 Subsanar $ticketId: la respuesta no tiene foto.');
+        continue;
+      }
+      final ticket = await getTicketById(ticketId);
+      if (ticket == null ||
+          !TicketReglas.puedeSubsanarDesdeInspeccion(ticket) ||
+          ticket.empresaId != empresaId ||
+          ticket.hallazgoId == null ||
+          ticket.embarcacionId != embarcacionId) {
+        debugPrint('🎫 Subsanar $ticketId: ya no corresponde, se omite.');
+        continue;
+      }
+      final hallazgo = await _client
+          .from('nc_hallazgos')
+          .select('item_id')
+          .eq('id', ticket.hallazgoId!)
+          .maybeSingle();
+      if (hallazgo?['item_id'] != r['item_id']) continue;
+
+      final ahora = DateTime.now().toIso8601String();
+      final items = await _client
+          .from('ticket_items')
+          .update({
+            'subsanado': true,
+            'foto_subsanacion_url': fotoUrl,
+            'subsanado_por_id': usuarioId,
+            'subsanado_at': ahora,
+            'subsanado_via': 'INSPECCION',
+            'subsanado_inspeccion_id': inspeccionId,
+            'subsanado_respuesta_id': respuestaId,
+          })
+          .eq('ticket_id', ticketId)
+          .select('id');
+      try {
+        final bitacora = [
+          for (final i in (items as List))
+            {
+              'id': _uuid.v4(),
+              'ticket_id': ticketId,
+              'ticket_item_id': i['id'] as String,
+              'hallazgo_id': ticket.hallazgoId,
+              'accion': 'SUBSANADO',
+              'usuario_id': usuarioId,
+              'foto_subsanacion_url': fotoUrl,
+              'via': 'INSPECCION',
+              'inspeccion_id': inspeccionId,
+              'inspeccion_respuesta_id': respuestaId,
+            },
+        ];
+        if (bitacora.isNotEmpty) {
+          await _client.from('ticket_item_subsanaciones').insert(bitacora);
+        }
+      } catch (e) {
+        debugPrint('⚠️ Bitácora de subsanación en inspección falló: $e');
+      }
+
+      // Después de los ítems (si algo falla antes, el ticket no queda en
+      // revisión sin ítems subsanados). Condicionado al estado leído: si otro
+      // lo cambió entre medio, los ítems quedan subsanados y el ticket sigue
+      // su curso normal.
+      final rows = await _client
+          .from('tickets')
+          .update({
+            'estado': TicketEstado.finalizadoPendienteRevision.value,
+            // Si un técnico lo tenía tomado sigue como responsable (un
+            // rechazo le llega a él); si estaba libre, queda el auditor.
+            if (ticket.tomadoPorId == null) 'tomado_por_id': usuarioId,
+          })
+          .eq('id', ticketId)
+          .eq('estado', ticket.estado.value)
+          .select('id');
+      if ((rows as List).isEmpty) continue;
+
+      final ref = numeroInforme == null
+          ? 'la inspección'
+          : 'el informe N° $numeroInforme';
+      await _registrarHistorial(
+        ticketId: ticketId,
+        usuarioId: usuarioId,
+        accion: TicketHistorialAccion.subsanadoEnInspeccion,
+        comentario: 'Verificado en terreno en $ref: cumple.',
+      );
+      final destinatarios = <String>{
+        ticket.generadoPorId,
+        if (ticket.tomadoPorId != null) ticket.tomadoPorId!,
+      }..remove(usuarioId);
+      for (final id in destinatarios) {
+        await _crearNotificacion(
+          ticketId: ticketId,
+          usuarioDestinoId: id,
+          tipo: TicketNotificacionTipo.tomado,
+          mensaje: 'El ticket se subsanó en terreno ($ref) y pasó a revisión.',
+        );
+      }
+      subsanados++;
+    }
+    return subsanados;
+  }
+
+  /// Filas de la caché local `inspeccion_nc_abiertos` de [empresaId]: tickets
+  /// de NC por pregunta (con hallazgo) no cerrados, con la pregunta y la
+  /// embarcación del hallazgo (2026-12-17).
+  Future<List<Map<String, dynamic>>> filasCacheNcAbiertos(
+    String empresaId,
+  ) async {
+    final rows = await _client
+        .from('tickets')
+        .select(
+          'id, codigo_ticket, estado, embarcacion_id, created_at, '
+          'nc_hallazgos!inner(item_id, tipo_actividad, embarcacion_id, '
+          'fecha_primera_deteccion), ticket_items(count)',
+        )
+        .eq('empresa_id', empresaId)
+        .eq('eliminado', false)
+        // En revisión tampoco: ya no se puede subsanar desde la inspección.
+        .inFilter('estado', [
+          TicketEstado.abierto.value,
+          TicketEstado.tomado.value,
+          TicketEstado.parcial.value,
+        ])
+        .not('hallazgo_id', 'is', null);
+    return [
+      for (final r in (rows as List).cast<Map<String, dynamic>>())
+        if (r['nc_hallazgos'] is Map)
+          _filaNcAbierto(empresaId, r, r['nc_hallazgos'] as Map),
+    ];
+  }
+
+  static Map<String, dynamic> _filaNcAbierto(
+    String empresaId,
+    Map<String, dynamic> r,
+    Map h,
+  ) {
+    final conteo = r['ticket_items'];
+    final ocurrencias = conteo is List && conteo.isNotEmpty
+        ? (conteo.first['count'] as num?)?.toInt() ?? 1
+        : 1;
+    return {
+      'ticket_id': r['id'],
+      'codigo_ticket': r['codigo_ticket'],
+      'estado': r['estado'],
+      'empresa_id': empresaId,
+      'tipo_inspeccion': h['tipo_actividad'],
+      'embarcacion_id': h['embarcacion_id'] ?? r['embarcacion_id'],
+      'item_id': h['item_id'],
+      'desde': (h['fecha_primera_deteccion'] ?? r['created_at'])?.toString(),
+      'ocurrencias': ocurrencias,
+    };
   }
 
   /// Finaliza el ticket que [usuarioId] tiene tomado y lo envía a revisión

@@ -395,6 +395,10 @@ class _InspectionFormScreenState extends State<InspectionFormScreen> {
                           _controller.setCriticidad(item.id, val),
                       onTomarFotoTap: () => _tomarFoto(item.id),
                       criticidadFija: _controller.esPautaPonderada,
+                      ticketAbierto: _controller.ticketsAbiertos[item.id],
+                      subsanarTicket: _controller.subsanarTicket(item.id),
+                      onSubsanarTicketChanged: (v) =>
+                          _controller.setSubsanarTicket(item.id, v),
                     ),
                   ),
                 ],

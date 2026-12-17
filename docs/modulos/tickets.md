@@ -2,7 +2,7 @@
 
 > **Para qué es:** Ficha del módulo Tickets: qué hace hoy, reglas de negocio, tablas, pantallas y pendientes.
 
-> Clave: `TICKETS` · Estado: en producción · Solo online · Última revisión: 2026-12-08
+> Clave: `TICKETS` · Estado: en producción · Solo online · Última revisión: 2026-12-17
 > Empresas con el módulo (2026-10-22): AquaChile, JF Innova, Servimaf.
 > Detalle: [ACTUALIZACION_TICKETS_2026-09-03.md](../planificacion/01_realizados/ACTUALIZACION_TICKETS_2026-09-03.md).
 
@@ -60,6 +60,17 @@ stateDiagram-v2
 - Si la inspección tiene 100% de cumplimiento, se pide confirmación antes de
   generar un ticket manual.
 - Cada ítem requiere **foto de subsanación**.
+- **Subsanado en inspección** (2026-12-17): si una nueva inspección (misma empresa, tipo, embarcación y pregunta)
+  responde Cumple con foto y el auditor deja "Subsanar el ticket" encendido, el sync marca todos los ítems del
+  ticket como subsanados (`subsanado_via = 'INSPECCION'`, con la inspección y la respuesta; la foto es la de la
+  pregunta), deja el ticket en `FINALIZADO_PENDIENTE_REVISION` (si nadie lo tenía tomado, `tomado_por_id` = auditor; si
+  lo tenía un técnico, sigue él) y anota
+  `SUBSANADO_EN_INSPECCION` ("Verificado en terreno en el informe N° X: cumple."). El admin aprueba o rechaza como
+  siempre. No toca tickets cerrados, eliminados o que ya esperan revisión (estos tampoco bajan a la caché).
+  Limitación: si la foto de la pregunta no alcanzó a subir cuando el sync procesa la inspección, ese ticket no se
+  subsana (el sync no lo reintenta). Notifica al autor y a quien lo tenía
+  tomado. Subsanar o deshacer desde el módulo Tickets vuelve la vía a `TICKET`. Solo NC por pregunta (no fotos con
+  observación ni AST). [Decisión](../decisiones/tickets-subsanar-en-inspeccion.md).
 - Solo quien tomó el ticket puede finalizarlo, con el botón **Finalizar** y un
   **comentario de cierre obligatorio** (qué se hizo). Desde 2026-11-23 ya no se
   finaliza solo al subsanar el último ítem. El comentario queda en
@@ -100,6 +111,10 @@ finalizar, aprobar/rechazar). `TicketGenerarScreen` (desde una inspección) y
 - `lib/features/sync/services/sync_service.dart` (`_generarTicketsAutomaticosFinalizados`, `_generarTicketsAst`)
 
 ## Pendientes
+
+- `supabase_migration_tickets_subsanar_en_inspeccion_v1.sql` **aplicada el 2026-12-17** (verificado: 7 columnas, check del
+  historial; 867 ítems y 248 subsanaciones quedaron `TICKET`). El dashboard debe publicarse **antes** que la app:
+  ver [encargo](../planificacion/03_por_realizar/ENCARGO_DASHBOARD_SUBSANADO_EN_INSPECCION.md).
 
 - ¿El comentario de cierre debe ser obligatorio? Se hizo obligatorio; pendiente de confirmar con quien lo pidió.
 
