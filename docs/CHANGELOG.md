@@ -7,6 +7,7 @@
 
 ## 2026-12-17
 
+- [App] Versión 0.8.2+69 subida a Firebase App Distribution (ahora-si-solo-yo, solo prueba de Mati).
 - [Inspección] Si una pregunta tiene un **ticket abierto** en la misma embarcación, la tarjeta lo muestra ("Ticket abierto · TCK-… · desde 12 nov"), también sin internet. Si ahora **cumple** y el auditor agrega una foto, el ticket se **subsana con esa inspección** al sincronizar y pasa a revisión del administrador (no se cierra solo). Sin foto el ticket sigue abierto; se puede apagar con "Subsanar el ticket". Si vuelve a no cumplir, se avisa que se suma al mismo ticket. Requiere `supabase_migration_tickets_subsanar_en_inspeccion_v1.sql` (aplicada 2026-12-17).
 - [Tickets] Un ítem subsanado desde una inspección se ve como "Subsanado en inspección" y el historial muestra "Subsanó en inspección (envió a revisión)". La base guarda cómo se subsanó (`subsanado_via`: `TICKET` o `INSPECCION`).
 - [Dashboard] Distingue lo subsanado en inspección: "· N en inspección" junto a las observaciones corregidas y la etapa "Subsanados en inspección" en Profesionales.
