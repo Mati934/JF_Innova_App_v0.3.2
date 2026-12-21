@@ -21,13 +21,13 @@
 |---|---|---|---|
 | 0 | [Reglas para todo: criticidad correcta y origen de cada dato](#0-reglas-para-todo-criticidad-correcta-y-origen-de-cada-dato) | **Primero** | **Hecho 2026-12-11** (dashboard sin commit aún; RPC aplicada) |
 | 1 | [Turno (en turno ahora + datos para los informes)](#1-turno) | Alta | **Hecho 2026-12-11** (dashboard sin commit aún; sin cambios en la base) |
-| 2 | [Inspecciones de buceo (tarjeta sola)](#2-inspecciones-de-buceo-tarjeta-sola) | Alta | Pendiente |
-| 3 | [Inspecciones de embarcación (3 pautas)](#3-inspecciones-de-embarcación-3-pautas) | Alta | Pendiente |
-| 4 | [Pre zarpe](#4-pre-zarpe) | Media | Pendiente |
-| 5 | [Tickets](#5-tickets) | Media | Pendiente |
-| 6 | [Transversal: criticidad Importante, NO APLICA y puerto_abierto](#6-transversal-criticidad-importante-no-aplica-y-puerto_abierto) | Junto con 2-3 | Pendiente |
-| 7 | [Informes: agregar todo, trimestral y anual, guardar plantillas, ocultar lo antiguo](#7-informes-agregar-todo-anual-y-ocultar-el-reporte-antiguo) | Alta | Pendiente |
-| 8 | [Registro de inmersiones](#8-registro-de-inmersiones) | Baja | Pendiente |
+| 2 | [Inspecciones de buceo (tarjeta sola)](#2-inspecciones-de-buceo-tarjeta-sola) | Alta | **Hecho 2026-12-11** (dashboard sin commit aún; sin cambios en la base) |
+| 3 | [Inspecciones de embarcación (3 pautas)](#3-inspecciones-de-embarcación-3-pautas) | Alta | **Hecho 2026-12-11** (pautas por separado + general = promedio; pre zarpe aparte) |
+| 4 | [Pre zarpe](#4-pre-zarpe) | Media | **Hecho 2026-12-11** (fuera del cumplimiento general) |
+| 5 | [Tickets](#5-tickets) | Media | **Hecho 2026-12-21** (pauta de embarcación y tipo de informe en resumen, filtros y listado; commit a776cd7) |
+| 6 | [Transversal: criticidad Importante, NO APLICA y puerto_abierto](#6-transversal-criticidad-importante-no-aplica-y-puerto_abierto) | Junto con 2-3 | **Hecho 2026-12-11** |
+| 7 | [Informes: agregar todo, trimestral y anual, guardar plantillas, ocultar lo antiguo](#7-informes-agregar-todo-anual-y-ocultar-el-reporte-antiguo) | Alta | **Hecho 2026-12-21** (7.1 piezas nuevas, 7.2 trimestral y anual, 7.3 verificado; 7.4 código listo, falta aplicar la tabla `informe_plantillas` con OK de Mati; commit 1e9de88) |
+| 8 | [Registro de inmersiones](#8-registro-de-inmersiones) | Baja | **Hecho 2026-12-21** (tarjeta + detalle por registro y por buzo + pieza del informe; commit 0baa302) |
 | 9 | [Programa de trabajo (cronograma)](#9-programa-de-trabajo-cronograma--todavía-no) | **Todavía no** | En espera |
 
 ---
