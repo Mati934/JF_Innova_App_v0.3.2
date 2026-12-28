@@ -7,6 +7,7 @@
 
 ## 2026-12-28
 
+- [App] Versión 0.8.3+70 subida a Firebase App Distribution (testeo-yashin). Incluye lo de la 0.8.2, que ese grupo no había recibido.
 - [Programa de trabajo] **Crear un programa** ahora son 3 pasos (cliente, fechas, actividades), con Excel o a mano, y nada se guarda hasta el final: cancelar ya no deja un programa vacío. Con Excel, la app muestra primero las actividades dudosas y por qué, y se corrigen antes de cargar (antes había que cargar y modificar una por una). Avisa cuando el Excel no dice las fechas y el año es una suposición.
 - [Programa de trabajo] Agregar una actividad son tres preguntas (qué se hace, cada cuánto, cómo se registra); parte en Mensual y el tipo se propone solo. "Evidencia" se llama ahora "Foto o archivo" en la app; en el Excel se sigue escribiendo igual.
 - [Programa de trabajo] El programa de cada cliente ya no se ve mes a mes: la pestaña **Por hacer** muestra las atrasadas (una tarjeta por actividad, con los meses que faltan), lo que toca ahora con su plazo, lo que viene y lo hecho este mes. **Actividades** (antes "Período") lista todas con buscador y una frase de avance en vez de cuadritos por mes. El gráfico por mes pasó a Info y los meses de cada actividad se ven en su ficha, ahora con la leyenda de colores.
