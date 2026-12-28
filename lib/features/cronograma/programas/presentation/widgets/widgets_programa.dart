@@ -676,11 +676,17 @@ class SelectorPeriodo extends StatelessWidget {
                 children: [
                   const Icon(Icons.event_outlined, size: 16, color: tinta),
                   const SizedBox(width: 6),
-                  Text(
-                    fechaCorta(d),
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w700,
-                      color: tinta,
+                  // Con letra grande en el teléfono se achica en vez de cortarse.
+                  Flexible(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        fechaCorta(d),
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w700,
+                          color: tinta,
+                        ),
+                      ),
                     ),
                   ),
                 ],

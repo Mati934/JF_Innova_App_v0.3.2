@@ -111,7 +111,7 @@ class _FichaTareaState extends State<_FichaTarea> {
     if (mounted) {
       mostrarMensaje(
         context,
-        error ?? 'Evidencia registrada.',
+        error ?? 'Registro guardado.',
         error: error != null,
       );
     }
@@ -406,6 +406,8 @@ class _FichaTareaState extends State<_FichaTarea> {
           seleccionado: _mes,
           onTap: (m) => setState(() => _mes = m),
         ),
+        const SizedBox(height: 8),
+        const LeyendaMeses(),
         const SizedBox(height: 16),
         _TarjetaEstado(tarea: t, mes: _mes, mesActual: p.mesActual),
         const SizedBox(height: 18),
@@ -645,11 +647,11 @@ class _FichaTareaState extends State<_FichaTarea> {
       final m = ModuleRegistry.byKey(t.moduloKey ?? '');
       final nombre = m?.title ?? t.moduloKey ?? '—';
       if (m != null && !_ctrl.puedeAbrir(t.moduloKey)) {
-        return 'Va a $nombre, que tu empresa no tiene: se registra con evidencia';
+        return 'Va a $nombre, que tu empresa no tiene: se registra con foto o archivo';
       }
       return 'Se registra en $nombre';
     }
-    return 'Se registra con evidencia (foto o archivo) y un comentario';
+    return 'Se registra con una foto o archivo y un comentario';
   }
 
   Widget _barraAcciones(Programa p, TareaPrograma t) {
@@ -678,7 +680,7 @@ class _FichaTareaState extends State<_FichaTarea> {
           )
         : (
             Icons.add_a_photo_outlined,
-            'Realizar: subir evidencia',
+            'Realizar: subir foto o archivo',
             () => _registrarEvidencia(p, t),
           );
     final modificar = widget.esAdmin
@@ -768,7 +770,7 @@ class _FichaTareaState extends State<_FichaTarea> {
                             : () => _registrarEvidencia(p, t),
                         icon: const Icon(Icons.add_a_photo_outlined, size: 18),
                         label: const Text(
-                          'Se hizo de otra forma: registrar evidencia',
+                          'Se hizo de otra forma: subir foto o archivo',
                         ),
                       ),
                     if (t.tipoCierre == TipoCierre.modulo && modulo == null)
@@ -776,8 +778,8 @@ class _FichaTareaState extends State<_FichaTarea> {
                         padding: const EdgeInsets.only(top: 6),
                         child: Text(
                           configurado == null
-                              ? 'El módulo configurado no existe en esta versión: se registra con evidencia.'
-                              : 'Tu empresa no tiene ${configurado.title}: se registra con evidencia.',
+                              ? 'El módulo configurado no existe en esta versión: se registra con foto o archivo.'
+                              : 'Tu empresa no tiene ${configurado.title}: se registra con foto o archivo.',
                           textAlign: TextAlign.center,
                           style: const TextStyle(
                             fontSize: 12,
@@ -1004,7 +1006,7 @@ class _TarjetaRegistro extends StatelessWidget {
       ),
       TipoCumplimiento.evidencia => (
         Icons.add_a_photo_outlined,
-        'Evidencia',
+        fotoOArchivo,
         const Color(0xFF00897B),
       ),
     };
@@ -1413,7 +1415,7 @@ class _FormularioEvidenciaState extends State<_FormularioEvidencia> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               const Text(
-                'Registrar evidencia',
+                'Subir foto o archivo',
                 style: TextStyle(
                   fontSize: 19,
                   fontWeight: FontWeight.w800,
@@ -1433,9 +1435,7 @@ class _FormularioEvidenciaState extends State<_FormularioEvidencia> {
                   contentPadding: EdgeInsets.zero,
                   controlAffinity: ListTileControlAffinity.leading,
                   title: Text('Se realizó: ${widget.tarea.nombre}'),
-                  subtitle: const Text(
-                    'Adjunta una foto o el checklist como evidencia.',
-                  ),
+                  subtitle: const Text('Adjunta una foto o el checklist.'),
                 ),
                 const SizedBox(height: 8),
               ],

@@ -10,7 +10,7 @@ import '../../data/programas_repository.dart';
 import '../../domain/programa.dart';
 import '../controllers/programas_controllers.dart';
 import '../widgets/widgets_programa.dart';
-import 'cargar_excel_screen.dart';
+import 'armar_programa_screen.dart';
 import 'programa_detalle_screen.dart';
 
 enum _Orden { menorCumplimiento, nombre, inicio }
@@ -296,38 +296,24 @@ class _ProgramasScreenState extends State<ProgramasScreen> {
   }
 
   Future<void> _nuevoPrograma() async {
-    final datos = await showModalBottomSheet<_DatosNuevo>(
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      builder: (_) => _NuevoProgramaSheet(ctrl: _ctrl, existentes: _todos),
+    final id = await Navigator.of(context).push<String>(
+      MaterialPageRoute(
+        builder: (_) =>
+            ArmarProgramaScreen(repo: _ctrl.repo, existentes: _todos),
+      ),
     );
-    if (datos == null || !mounted) return;
+    if (id == null || !mounted) return;
+    // Antes de abrirlo: si eso falla, igual queda en la lista. Vacío = falló.
+    await _ctrl.cargar();
+    if (id.isEmpty || !mounted) return;
     try {
-      final id = await _ctrl.repo.crearPrograma(
-        cliente: datos.cliente,
-        clienteEmpresaId: datos.empresaId,
-        fechaInicio: datos.inicio,
-        fechaFin: datos.fin,
-      );
-      var p = await _ctrl.repo.obtener(id);
+      final p = await _ctrl.repo.obtener(id);
       if (!mounted || p == null) return;
-      await _ctrl.cargar();
-      if (!mounted) return;
-      if (datos.cargarExcel) {
-        final cargado = await Navigator.of(context).push<bool>(
-          MaterialPageRoute(
-            builder: (_) => CargarExcelScreen(programa: p!, repo: _ctrl.repo),
-          ),
-        );
-        if (!mounted) return;
-        if (cargado == true) {
-          // Programa ya con sus actividades, para el detalle y la lista.
-          p = await _ctrl.repo.obtener(id) ?? p;
-          await _ctrl.cargar();
-          if (!mounted) return;
-        }
-      }
+      final n = p.actividades.length;
+      mostrarMensaje(
+        context,
+        'Programa creado con $n ${n == 1 ? 'actividad' : 'actividades'}.',
+      );
       await _abrirPrograma(p);
     } catch (e) {
       if (mounted) mostrarMensaje(context, mensajeError(e), error: true);
@@ -336,231 +322,6 @@ class _ProgramasScreenState extends State<ProgramasScreen> {
 }
 
 // ---------------------------------------------------------------------------
-
-class _DatosNuevo {
-  final String cliente;
-  final String? empresaId;
-  final DateTime inicio, fin;
-  final bool cargarExcel;
-  const _DatosNuevo(
-    this.cliente,
-    this.empresaId,
-    this.inicio,
-    this.fin,
-    this.cargarExcel,
-  );
-}
-
-/// Paso 1 de todo programa: cliente (vinculado a una empresa del sistema si
-/// existe) y período (propuesto: hoy a un año más; si se carga un Excel con
-/// su propio período, se ofrece usarlo).
-class _NuevoProgramaSheet extends StatefulWidget {
-  final ProgramasController ctrl;
-  final List<Programa> existentes;
-  const _NuevoProgramaSheet({required this.ctrl, required this.existentes});
-
-  @override
-  State<_NuevoProgramaSheet> createState() => _NuevoProgramaSheetState();
-}
-
-class _NuevoProgramaSheetState extends State<_NuevoProgramaSheet> {
-  final _cliente = TextEditingController();
-  List<({String id, String nombre})> _empresas = [];
-  ({String id, String nombre})? _empresa;
-  late DateTime _inicio = periodoPropuesto().$1;
-  late DateTime _fin = periodoPropuesto().$2;
-
-  @override
-  void initState() {
-    super.initState();
-    widget.ctrl.repo
-        .empresas()
-        .then((e) {
-          if (mounted) setState(() => _empresas = e);
-        })
-        .catchError((_) {});
-  }
-
-  @override
-  void dispose() {
-    _cliente.dispose();
-    super.dispose();
-  }
-
-  String get _texto => _cliente.text.trim();
-
-  /// Ya hay un programa del mismo cliente que se cruza con este período.
-  bool get _duplicado => widget.existentes.any(
-    (p) =>
-        p.clienteNombre.toLowerCase() == _texto.toLowerCase() &&
-        !p.fechaFin.isBefore(_inicio) &&
-        !p.fechaInicio.isAfter(_fin),
-  );
-
-  bool get _valido =>
-      _texto.isNotEmpty && validarPeriodo(_inicio, _fin) == null;
-
-  void _alEscribir(String v) {
-    final exacta = _empresas.where(
-      (e) => e.nombre.toLowerCase() == v.trim().toLowerCase(),
-    );
-    setState(() => _empresa = exacta.isEmpty ? null : exacta.first);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final sugerencias = _texto.length < 2 || _empresa != null
-        ? const <({String id, String nombre})>[]
-        : _empresas
-              .where(
-                (e) => e.nombre.toLowerCase().contains(_texto.toLowerCase()),
-              )
-              .take(4)
-              .toList();
-    return SafeArea(
-      child: Padding(
-        padding: EdgeInsets.fromLTRB(
-          20,
-          0,
-          20,
-          16 + MediaQuery.of(context).viewInsets.bottom,
-        ),
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'Nuevo programa',
-                style: TextStyle(
-                  fontSize: 19,
-                  fontWeight: FontWeight.w800,
-                  color: tinta,
-                ),
-              ),
-              const SizedBox(height: 4),
-              const Text(
-                'Elige el cliente y el período. Después cargas sus actividades desde el Excel o a mano.',
-                style: TextStyle(color: tintaSuave),
-              ),
-              const SizedBox(height: 18),
-              TextField(
-                controller: _cliente,
-                autofocus: true,
-                textCapitalization: TextCapitalization.words,
-                decoration: InputDecoration(
-                  labelText: 'Cliente',
-                  hintText: 'Ej. Empresa Benji',
-                  prefixIcon: const Icon(Icons.business_outlined),
-                  suffixIcon: _empresa != null
-                      ? const Tooltip(
-                          message: 'Vinculado a una empresa del sistema',
-                          child: Icon(
-                            Icons.link_rounded,
-                            color: Color(0xFF2E7D4F),
-                          ),
-                        )
-                      : null,
-                ),
-                onChanged: _alEscribir,
-              ),
-              if (_empresa != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: 6, left: 4),
-                  child: Text(
-                    'Se vincula a la empresa "${_empresa!.nombre}" del sistema.',
-                    style: const TextStyle(
-                      fontSize: 12,
-                      color: Color(0xFF2E7D4F),
-                    ),
-                  ),
-                ),
-              for (final e in sugerencias)
-                ListTile(
-                  dense: true,
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 4),
-                  leading: const Icon(Icons.link_rounded, size: 18),
-                  title: Text(e.nombre),
-                  subtitle: const Text(
-                    'Empresa del sistema: tocar para vincular',
-                  ),
-                  onTap: () {
-                    _cliente.text = e.nombre;
-                    setState(() => _empresa = e);
-                  },
-                ),
-              const SizedBox(height: 18),
-              const Text(
-                'Período',
-                style: TextStyle(
-                  fontWeight: FontWeight.w600,
-                  color: tintaSuave,
-                ),
-              ),
-              const SizedBox(height: 8),
-              SelectorPeriodo(
-                inicio: _inicio,
-                fin: _fin,
-                onCambio: (a, b) => setState(() {
-                  _inicio = a;
-                  _fin = b;
-                }),
-              ),
-              if (_duplicado)
-                const Padding(
-                  padding: EdgeInsets.only(top: 10),
-                  child: Text(
-                    'Ya hay un programa de este cliente en ese período.',
-                    style: TextStyle(fontSize: 12, color: Color(0xFFB7791F)),
-                  ),
-                ),
-              const SizedBox(height: 22),
-              SizedBox(
-                width: double.infinity,
-                child: FilledButton.icon(
-                  onPressed: !_valido
-                      ? null
-                      : () => Navigator.pop(
-                          context,
-                          _DatosNuevo(
-                            _texto,
-                            _empresa?.id,
-                            _inicio,
-                            _fin,
-                            true,
-                          ),
-                        ),
-                  icon: const Icon(Icons.upload_file_outlined),
-                  label: const Text('Crear y cargar Excel'),
-                ),
-              ),
-              const SizedBox(height: 8),
-              SizedBox(
-                width: double.infinity,
-                child: OutlinedButton.icon(
-                  onPressed: !_valido
-                      ? null
-                      : () => Navigator.pop(
-                          context,
-                          _DatosNuevo(
-                            _texto,
-                            _empresa?.id,
-                            _inicio,
-                            _fin,
-                            false,
-                          ),
-                        ),
-                  icon: const Icon(Icons.edit_note_rounded),
-                  label: const Text('Crear y agregar actividades a mano'),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
 
 class _ResumenGeneral extends StatelessWidget {
   final List<Programa> programas;
@@ -778,7 +539,9 @@ class _Alertas extends StatelessWidget {
           color: EstadoCumplimiento.atrasado.color,
           icono: Icons.error_outline_rounded,
           titulo: p.clienteNombre,
-          texto: '${p.atrasadas} actividades atrasadas',
+          texto: p.atrasadas == 1
+              ? '1 actividad atrasada'
+              : '${p.atrasadas} actividades atrasadas',
           onTap: () => onAbrir(p),
         ),
     ];
@@ -872,11 +635,9 @@ class _TarjetaPrograma extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = programa;
-    final mes = p.mesVista;
     final cumplimiento = p.cumplimiento;
     final estado = EstadoCumplimiento.de(cumplimiento);
-    final planMes = p.planMes(mes);
-    final realMes = p.realMes(mes);
+    final ahora = p.porHacer.ahora.length;
     final proxima = p.proxima;
 
     return Material(
@@ -954,43 +715,32 @@ class _TarjetaPrograma extends StatelessWidget {
                   style: TextStyle(color: tintaSuave),
                 )
               else ...[
-                Row(
+                Wrap(
+                  spacing: 14,
+                  runSpacing: 6,
                   children: [
-                    Expanded(
-                      child: _MiniDato(
-                        titulo: p.mesActual < 0 || p.mesActual >= p.nMeses
-                            ? mesCorto(p.clave(mes))
-                            : 'Este mes',
-                        valor: '${cifra(realMes)} de $planMes',
-                        progreso: planMes == 0 ? null : realMes / planMes,
+                    if (p.atrasadas > 0)
+                      _Pendiente(
+                        icono: Icons.error_rounded,
+                        color: EstadoCumplimiento.atrasado.color,
+                        texto:
+                            '${p.atrasadas} ${p.atrasadas == 1 ? 'atrasada' : 'atrasadas'}',
                       ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: _MiniDato(
-                        titulo: 'Actividades',
-                        valor: '${p.actividades.length}',
+                    if (ahora > 0)
+                      _Pendiente(
+                        icono: Icons.radio_button_unchecked_rounded,
+                        color: const Color(0xFF2E6DB4),
+                        texto: p.terminado
+                            ? '$ahora sin hacer'
+                            : '$ahora por hacer ahora',
                       ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: _MiniDato(
-                        titulo: 'Atrasadas',
-                        valor: '${p.atrasadas}',
-                        color: p.atrasadas > 0
-                            ? EstadoCumplimiento.atrasado.color
-                            : EstadoCumplimiento.alDia.color,
+                    if (p.atrasadas == 0 && ahora == 0)
+                      _Pendiente(
+                        icono: Icons.check_circle_rounded,
+                        color: EstadoCumplimiento.alDia.color,
+                        texto: 'Nada pendiente',
                       ),
-                    ),
                   ],
-                ),
-                const SizedBox(height: 14),
-                TiraMeses(
-                  plan: p.planPorMes,
-                  real: p.realPorMes,
-                  mesActual: p.mesActual,
-                  claveInicio: p.claveInicio,
-                  alto: 16,
                 ),
                 if (proxima != null) ...[
                   const SizedBox(height: 10),
@@ -1025,55 +775,33 @@ class _TarjetaPrograma extends StatelessWidget {
   }
 }
 
-class _MiniDato extends StatelessWidget {
-  final String titulo;
-  final String valor;
-  final double? progreso;
-  final Color? color;
-  const _MiniDato({
-    required this.titulo,
-    required this.valor,
-    this.progreso,
-    this.color,
+/// "2 atrasadas", "3 por hacer ahora": ícono y texto, nunca solo color.
+class _Pendiente extends StatelessWidget {
+  final IconData icono;
+  final Color color;
+  final String texto;
+  const _Pendiente({
+    required this.icono,
+    required this.color,
+    required this.texto,
   });
 
   @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          titulo,
-          style: const TextStyle(
-            fontSize: 11,
-            fontWeight: FontWeight.w600,
-            color: tintaTenue,
-          ),
+  Widget build(BuildContext context) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Icon(icono, size: 16, color: color),
+      const SizedBox(width: 5),
+      Text(
+        texto,
+        style: TextStyle(
+          fontSize: 13.5,
+          fontWeight: FontWeight.w700,
+          color: color,
         ),
-        const SizedBox(height: 2),
-        Text(
-          valor,
-          style: TextStyle(
-            fontSize: 13.5,
-            fontWeight: FontWeight.w800,
-            color: color ?? tinta,
-          ),
-        ),
-        if (progreso != null) ...[
-          const SizedBox(height: 5),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(4),
-            child: LinearProgressIndicator(
-              value: progreso!.clamp(0, 1).toDouble(),
-              minHeight: 5,
-              backgroundColor: pista,
-              valueColor: const AlwaysStoppedAnimation(Color(0xFF2E6DB4)),
-            ),
-          ),
-        ],
-      ],
-    );
-  }
+      ),
+    ],
+  );
 }
 
 class _Vacio extends StatelessWidget {
@@ -1112,7 +840,7 @@ class _Vacio extends StatelessWidget {
           const SizedBox(height: 8),
           Text(
             esAdmin
-                ? 'Crea el primero: eliges el cliente y el período, y cargas sus actividades desde el Excel o a mano.'
+                ? 'Crea el primero en 3 pasos. Nada se guarda hasta el final.'
                 : 'Cuando un administrador cree un programa, aparecerá aquí con sus actividades del mes.',
             textAlign: TextAlign.center,
             style: const TextStyle(color: tintaSuave, height: 1.4),
@@ -1128,16 +856,14 @@ class _Vacio extends StatelessWidget {
           const SizedBox(height: 28),
           const _PasoGuia(
             numero: 1,
-            texto: 'Crear el programa: cliente y período.',
+            texto:
+                'Dices para qué cliente es y si tienes un Excel o lo armas a mano.',
           ),
-          const _PasoGuia(
-            numero: 2,
-            texto: 'Cargar el Excel (o agregar actividades a mano).',
-          ),
+          const _PasoGuia(numero: 2, texto: 'Confirmas qué fechas cubre.'),
           const _PasoGuia(
             numero: 3,
             texto:
-                'Cada mes, realizar las actividades: con su módulo o con evidencia y un comentario.',
+                'Revisas las actividades y lo creas. Después la app muestra qué toca hacer.',
           ),
         ],
       ),

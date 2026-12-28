@@ -3,7 +3,7 @@
 > **Para qué es:** Ficha del módulo Programa de trabajo: qué hace hoy, reglas de negocio, tablas, pantallas y pendientes.
 
 > Claves: `CRONOGRAMA_EMPRESAS` (programas de trabajo; tarjeta "Programa de trabajo"), `CRONOGRAMA_PLANTILLAS` (admin del sistema viejo; tarjeta escondida desde 2026-12-17)
-> Estado: **visible también en el APK release** desde 2026-12-09 (decisión de Mati; migraciones v1, v2 y v3 aplicadas) · Última revisión: 2026-12-11
+> Estado: **visible también en el APK release** desde 2026-12-09 (decisión de Mati; migraciones v1, v2 y v3 aplicadas) · Última revisión: 2026-12-28
 > Empresas con el módulo (2026-12-07, `empresa_modulos.habilitado`): solo **Servimaf**. Aquachile, Hidroser, JF Innova, Laboratorio CIBA, M&S y Vaxxinnova tienen la fila pero deshabilitada. Decisión: lo usará JF Innova (falta habilitarlo).
 > Plan: carpeta [cronograma/](../planificacion/02_en_progreso/cronograma/README.md) (`PLAN.md`, 2026-12-07).
 
@@ -159,12 +159,13 @@ Las tablas del sistema anterior (`cronograma_clientes_empresas`, plantillas, pla
 ## Pantallas
 
 1. **Programas de trabajo** (lista): resumen, avisos (días que quedan del mes, clientes con atrasos), búsqueda,
-   filtro por estado, vista (vigentes y por comenzar / terminados / todos) y tarjeta por programa con su período
-   y %. Admin: "Nuevo programa" (cliente + período propuesto).
-2. **Detalle**: pestañas **Mes** (pendientes, cumplidas y atrasadas; una diaria o semanal pasa a cumplidas cuando
-   está hecha hoy o esta semana, y vuelve a pendientes al día o semana siguiente; las subtareas del mes van juntas en la tarjeta
-   de su grupo, "x de y subtareas cumplidas"), **Período** (como el Excel, todos los meses del período; cada grupo
-   como encabezado con sus subtareas debajo) e **Info** (cliente, período, actividades por tipo, documento, carga de Excel, quién modificó y
+   filtro por estado, vista (vigentes y por comenzar / terminados / todos) y tarjeta por programa con su período,
+   % y lo pendiente ("2 atrasadas", "3 por hacer ahora"). "Atrasadas" cuenta actividades, no meses. Admin: "Nuevo programa" (cliente + período propuesto).
+2. **Detalle** (2026-12-28, antes "Mes" y "Período"): pestañas **Por hacer** (sin elegir mes: "Atrasadas", con los
+   meses que faltan en una sola tarjeta por actividad; "Para hacer ahora", con el plazo; "Más adelante" y "Hechas este
+   mes", plegables. Una actividad atrasada que además toca ahora sale en las dos primeras; "Realizar" abre su ficha en
+   el mes que corresponde. Regla en `Programa.porHacer`), **Actividades** (todas, con buscador si hay más de 8 y una
+   frase: "Cada 3 meses · 2 de 4 hechas · Próxima en marzo"; cada grupo como encabezado con sus subtareas) e **Info** (gráfico por mes, cliente, período, actividades por tipo, documento, carga de Excel, quién modificó y
    "Modificar programa" e "Historial de cambios").
 3. **Ficha de actividad** (hoja inferior): mes, estado con círculos por vez planificada (S1…S4 en una semanal;
    en una diaria, los días del mes: verde = registrado, borde rojo = correspondía y pasó sin registro), registros con miniatura,
@@ -175,12 +176,27 @@ Las tablas del sistema anterior (`cronograma_clientes_empresas`, plantillas, pla
    muestra "Parte de: <grupo>" (vuelve al grupo). La ficha de un **grupo** muestra su avance por mes y sus
    subtareas (al tocar una se abre su ficha); admin: "Agregar subtarea" y "Modificar".
 4. **Registrar evidencia**: cámara (no en web), galería o archivo + comentario.
-5. **Actividad** (crear/modificar, admin): nombre, tipo, dónde se registra (tarjetas), "¿Cada cuánto se hace?"
-   (frecuencia o "Elegir meses", con las veces por mes; si es Diaria, "¿Qué días corresponde?") y **Más opciones** (N°, fecha programada, responsable, dirigido a,
-   evidencia esperada, detalle, grupo). Un grupo solo tiene nombre y datos generales.
-6. **Cargar Excel** (admin): elegir el `.xlsx`, la hoja, **cómo cargar** (solo si el Excel junta o repite
-   medidas: las 3 formas con lo que deja cada una, por qué y la recomendada), revisar (tipo, destino, frecuencia y
-   meses de cada fila, grupos con sus subtareas, avisos) y cargar.
+5. **Actividad** (crear/modificar, admin): tres preguntas: "¿Qué se hace?" (el tipo se propone según el nombre),
+   "¿Cada cuánto se hace?" (frecuencia, Mensual por defecto al crear, o "Elegir meses"; si es Diaria, "¿Qué días
+   corresponde?") y "¿Cómo se registra cuando se hace?". **Más opciones**: N°, fecha programada, responsable, dirigido
+   a, qué adjuntar, detalle, grupo. Un grupo solo tiene nombre y datos generales.
+6. **Nuevo programa** (admin, 2026-12-28; `armar_programa_screen.dart`), en 3 pasos. **Nada se guarda hasta el botón
+   final**; si la carga falla, el programa recién creado se elimina (lógico) y se puede reintentar.
+   1. Cliente y cómo armarlo: "Tengo un Excel" (se elige ahí; pregunta por la hoja solo si hay más de una) o "Lo armo
+      a mano".
+   2. Fechas: las del Excel si las trae. Si no están escritas (FECHA INICIO / FECHA TÉRMINO), avisa que son una
+      suposición. También avisa si ya pasaron o si el cliente ya tiene un programa en esas fechas.
+   3. Actividades. Con Excel: primero las **dudosas** con su motivo (`dudaDe`: tipo o registro que no se reconoce,
+      módulo que la empresa no tiene, sin meses, fecha fuera del programa…) y el registro corregible ahí mismo; después
+      las que están listas, cada una con cuándo toca y cómo se registra. Se puede corregir nombre, tipo y registro, o no
+      cargarla. Las 3 formas de cargar una IPER aparecen solo si el Excel junta o repite medidas. A mano: la lista de lo
+      agregado y "Agregar otra"; no deja crear si alguna quedó sin meses.
+
+   **Cargar Excel** en un programa que ya existe usa los mismos pasos (el 1 es el archivo y, si ya tiene actividades,
+   hay que elegir "Reemplazarlas" o "Sumar estas"; reemplazar pide confirmar con la cantidad de actividades y registros).
+   Si la carga falla antes de reemplazar, se deshace lo creado y vuelven las fechas anteriores.
+
+En pantalla el cierre sin módulo se llama **"Foto o archivo"**; en el Excel se sigue escribiendo "Evidencia".
 
 ## Archivos principales
 

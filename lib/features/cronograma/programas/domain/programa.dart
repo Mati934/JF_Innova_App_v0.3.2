@@ -707,6 +707,20 @@ class TareaPrograma {
     return n;
   }
 
+  /// Meses pasados que quedaron sin completar.
+  List<int> mesesAtrasados(int mesActual) => [
+    for (var i = 0; i < nMeses; i++)
+      if (atrasadaEn(i, mesActual)) i,
+  ];
+
+  /// Primer mes después del actual que toca y no está completo.
+  int? proximoMes(int mesActual) {
+    for (var i = mesActual + 1; i < nMeses; i++) {
+      if (plan[i] > 0 && realEn(i) < plan[i]) return i;
+    }
+    return null;
+  }
+
   List<Cumplimiento> cumplimientosDe(int i) =>
       cumplimientos.where((c) => c.clave == claveInicio + i).toList()
         ..sort((a, b) => b.realizadoAt.compareTo(a.realizadoAt));
@@ -736,6 +750,42 @@ class TareaPrograma {
     metasFuera: Map.of(metasFuera),
     cumplimientos: cumplimientos,
   );
+
+  /// La misma actividad (todavía sin guardar) en otro período: con
+  /// frecuencia se generan los meses de nuevo; si no, cada mes conserva su
+  /// lugar y los que quedan fuera se pierden.
+  TareaPrograma enPeriodo(int inicio, int meses) {
+    if (inicio == claveInicio && meses == nMeses) return this;
+    final fecha = fechaProgramada == null
+        ? null
+        : claveDe(fechaProgramada!) - inicio;
+    final desde = fecha != null && fecha >= 0 && fecha < meses ? fecha : 0;
+    final movida = TareaPrograma(
+      numero: numero,
+      nombre: nombre,
+      tipo: tipo,
+      responsable: responsable,
+      expuestos: expuestos,
+      evidencia: evidencia,
+      fechaProgramada: fechaProgramada,
+      detalle: detalle,
+      frecuencia: frecuencia,
+      diasSemana: diasSemana,
+      tipoCierre: tipoCierre,
+      moduloKey: moduloKey,
+      orden: orden,
+      claveInicio: inicio,
+      nMeses: meses,
+      plan: frecuencia?.generarPlan(meses, desde: desde),
+    );
+    if (frecuencia == null) {
+      for (var i = 0; i < nMeses; i++) {
+        final k = clave(i) - inicio;
+        if (k >= 0 && k < meses) movida.plan[k] = plan[i];
+      }
+    }
+    return movida;
+  }
 
   factory TareaPrograma.fromMap(
     Map<String, dynamic> m, {
@@ -822,6 +872,69 @@ class Importacion {
   );
 }
 
+/// Cómo se llama en pantalla el cierre sin módulo (en el Excel se escribe
+/// "Evidencia").
+const fotoOArchivo = 'Foto o archivo';
+
+/// Nombre de dónde se registra una actividad (null = foto o archivo).
+String nombreRegistro(String? modulo) =>
+    modulo == null ? fotoOArchivo : destinosPrograma[modulo] ?? modulo;
+
+/// Para qué sirve cada registro, en una frase.
+String paraQueSirve(String? modulo) => switch (modulo) {
+  null => 'Subes una foto o archivo y un comentario. Sirve para todo.',
+  moduloRegistroActividad =>
+    'Charlas y capacitaciones, con asistentes y firma.',
+  'VISITA_R003' => 'Visita técnica completa, con observaciones y fotos.',
+  'VISITA_R004' => 'Revisión de extintores.',
+  'VISITA_ACTIVIDADES_VEHICULOS' => 'Revisión de vehículos livianos.',
+  'AST' => 'Análisis Seguro de Trabajo.',
+  _ => '',
+};
+
+/// Cuándo toca, en palabras: "Todos los meses", "En mar, jun, sep y dic",
+/// "Trimestral, desde mar 2027".
+String cuandoToca(List<int> plan, int claveInicio, [Frecuencia? f]) {
+  final meses = [
+    for (var i = 0; i < plan.length; i++)
+      if (plan[i] > 0) i,
+  ];
+  if (meses.isEmpty) return 'Sin meses asignados';
+  String corto(int i) => mesesCortos[(claveInicio + i) % 12].toLowerCase();
+  String conAnio(int i) => '${corto(i)} ${anioDe(claveInicio + i)}';
+  if (f == Frecuencia.unica) return 'Una vez, en ${conAnio(meses.first)}';
+  if (f != null) {
+    return f.cadaMeses > 1
+        ? '${f.etiqueta}, desde ${conAnio(meses.first)}'
+        : f.etiqueta;
+  }
+  final veces = {for (final i in meses) plan[i]};
+  final n = veces.length > 1
+      ? ' (${meses.fold(0, (s, i) => s + plan[i])} veces en total)'
+      : veces.first > 1
+      ? ' (${veces.first} veces al mes)'
+      : '';
+  if (meses.length == plan.length && meses.length > 1) {
+    return 'Todos los meses$n';
+  }
+  if (meses.length == 1) return 'En ${conAnio(meses.first)}$n';
+  if (meses.length > 6) return 'En ${meses.length} meses$n';
+  final l = [for (final i in meses) corto(i)];
+  return 'En ${l.sublist(0, l.length - 1).join(', ')} y ${l.last}$n';
+}
+
+/// Actividades según lo que hay que hacer, cada una con el mes que se abre.
+typedef PorHacer = ({
+  List<(TareaPrograma, int)> atrasadas,
+  List<(TareaPrograma, int)> ahora,
+  List<(TareaPrograma, int)> despues,
+  List<(TareaPrograma, int)> hechas,
+});
+
+/// Si [texto] contiene [busqueda], sin importar tildes ni mayúsculas.
+bool contieneTexto(String texto, String busqueda) =>
+    _sinTildes(texto).contains(_sinTildes(busqueda.trim()));
+
 class Programa {
   final String id;
   final String clienteNombre;
@@ -869,6 +982,31 @@ class Programa {
     required this.tareas,
     this.hoyFijo,
   });
+
+  /// Programa todavía sin guardar, para armar sus actividades.
+  factory Programa.borrador({
+    required String cliente,
+    required DateTime inicio,
+    required DateTime fin,
+    List<TareaPrograma>? tareas,
+  }) => Programa(
+    id: '',
+    clienteNombre: cliente,
+    clienteEmpresaId: null,
+    fechaInicio: inicio,
+    fechaFin: fin,
+    nombre: '',
+    codigo: '',
+    version: '',
+    fechaDocumento: null,
+    elaboradoPor: '',
+    origen: 'MANUAL',
+    visibilidad: 'TODAS',
+    createdBy: null,
+    createdAt: DateTime.now(),
+    updatedAt: DateTime.now(),
+    tareas: tareas ?? [],
+  );
 
   factory Programa.fromMap(Map<String, dynamic> m, {DateTime? hoy}) {
     final inicio = DateTime.parse(m['fecha_inicio'] as String);
@@ -981,7 +1119,98 @@ class Programa {
     return p == 0 ? null : realHasta(mesActual) / p;
   }
 
-  int get atrasadas => tareas.fold(0, (s, t) => s + t.atrasadas(mesActual));
+  /// Actividades con algún mes pasado sin completar (cada una cuenta 1,
+  /// aunque le falten varios meses).
+  int get atrasadas =>
+      actividades.where((t) => t.atrasadas(mesActual) > 0).length;
+
+  /// Las actividades ordenadas por lo que hay que hacer hoy. Una actividad
+  /// puede estar atrasada y además tocar ahora: son dos cosas por hacer y
+  /// sale en las dos listas. Una sin nada pendiente ni por venir no sale.
+  PorHacer get porHacer {
+    final m = mesActual;
+    final atrasadas = <(TareaPrograma, int)>[];
+    final ahora = <(TareaPrograma, int)>[];
+    final despues = <(TareaPrograma, int)>[];
+    final hechas = <(TareaPrograma, int)>[];
+    for (final t in actividades) {
+      final faltan = t.mesesAtrasados(m);
+      if (faltan.isNotEmpty) atrasadas.add((t, faltan.first));
+      if (m >= 0 && m < nMeses && t.plan[m] > 0) {
+        if (!t.hechaAhora(m, m, hoy: _hoy)) {
+          ahora.add((t, m));
+        } else if (t.esDiaria &&
+            !t.hechaHoy(m, hoy: _hoy) &&
+            t.realEn(m) < t.plan[m]) {
+          despues.add((t, m)); // Hoy no corresponde: no es "hecha".
+        } else {
+          hechas.add((t, m));
+        }
+      } else if (faltan.isEmpty) {
+        final prox = t.proximoMes(m);
+        if (prox != null) despues.add((t, prox));
+      }
+    }
+    // Por mes; a igual mes, el orden del programa (List.sort no es estable).
+    List<(TareaPrograma, int)> porMes(List<(TareaPrograma, int)> l) => [
+      for (var i = 0; i < nMeses; i++) ...l.where((x) => x.$2 == i),
+    ];
+    return (
+      atrasadas: porMes(atrasadas),
+      ahora: ahora,
+      despues: porMes(despues),
+      hechas: hechas,
+    );
+  }
+
+  /// "31 de diciembre": último día para lo que toca en el mes [i].
+  String limiteDe(int i) {
+    final c = clave(i);
+    final finMes = DateTime(anioDe(c), mesDe(c) + 1, 0);
+    final d = fechaFin.isBefore(finMes) ? fechaFin : finMes;
+    return '${d.day} de ${mesesLargos[d.month - 1].toLowerCase()}';
+  }
+
+  /// "marzo", o "marzo de 2027" si no es de este año.
+  String mesEnFrase(int i) {
+    final c = clave(i);
+    final mes = mesesLargos[c % 12].toLowerCase();
+    return anioDe(c) == _hoy.year ? mes : '$mes de ${anioDe(c)}';
+  }
+
+  /// "septiembre, octubre y diciembre"; con más de 3, "… y 2 más".
+  String mesesEnFrase(List<int> meses) {
+    final n = [for (final i in meses.take(3)) mesEnFrase(i)];
+    if (meses.length > 3) return '${n.join(', ')} y ${meses.length - 3} más';
+    if (n.length < 2) return n.join();
+    return '${n.sublist(0, n.length - 1).join(', ')} y ${n.last}';
+  }
+
+  /// Una actividad en palabras: "Cada 3 meses · 2 de 4 hechas".
+  String resumenDe(TareaPrograma t) {
+    if (t.totalPlan == 0) return 'Sin meses asignados';
+    final f = t.frecuencia;
+    final m = mesActual;
+    final String avance;
+    if (!t.esDiaria) {
+      final hechas = t.realHasta(t.nMeses - 1);
+      avance = t.totalPlan == 1
+          ? (hechas >= 1 ? 'Hecha' : 'Sin hacer')
+          : '${cifra(hechas)} de ${t.totalPlan} hechas';
+    } else if (m >= 0 && m < nMeses && t.plan[m] > 0) {
+      avance =
+          '${t.diasContadosEn(m)} de ${t.diasExigiblesEn(m)} días este mes';
+    } else {
+      avance = '';
+    }
+    return [
+      if (f != null)
+        f.cadaMeses > 1 && f.cadaMeses < 12
+            ? 'Cada ${f.cadaMeses} meses'
+            : f.etiqueta,
+      if (avance.isNotEmpty) avance,
+    ].join(' · ');
+  }
 
   /// Actividades que se realizan (sin los grupos, que solo agrupan).
   List<TareaPrograma> get actividades =>
@@ -1019,9 +1248,6 @@ class Programa {
       tareas.fold(0, (s, t) => s + t.cumplimientos.length);
 
   int get totalPlan => tareas.fold(0, (s, t) => s + t.totalPlan);
-
-  List<TareaPrograma> tareasDelMes(int i) =>
-      i < 0 || i >= nMeses ? [] : tareas.where((t) => t.plan[i] > 0).toList();
 
   (TareaPrograma, int)? get proxima {
     for (var i = mesActual + 1; i < nMeses; i++) {

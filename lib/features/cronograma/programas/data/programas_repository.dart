@@ -335,8 +335,8 @@ class ProgramasRepository {
   /// Carga las actividades de una hoja del Excel. Si [periodo] viene, primero
   /// cambia el período del programa a ese. Si [reemplazar], las actividades
   /// anteriores se eliminan (borrado lógico) recién al final, cuando las
-  /// nuevas ya quedaron guardadas. Si algo falla a mitad, lo creado por esta
-  /// carga se elimina (lógico); el período queda cambiado.
+  /// nuevas ya quedaron guardadas. Si algo falla antes de eso, lo creado por
+  /// esta carga se elimina (lógico) y el período vuelve al anterior.
   Future<void> importarExcel({
     required Programa programa,
     required String archivo,
@@ -515,6 +515,33 @@ class ProgramasRepository {
               defaultToNull: false,
             );
       }
+
+      // Datos del documento: solo los que trae el Excel, sin borrar los demás.
+      await _db
+          .from('cronogramas')
+          .update({
+            if (hoja.nombreSinAnio.isNotEmpty) 'nombre': hoja.nombreSinAnio,
+            if (hoja.codigo.trim().isNotEmpty) 'codigo': hoja.codigo.trim(),
+            if (hoja.version.trim().isNotEmpty) 'version': hoja.version.trim(),
+            if (hoja.elaboradoPor.trim().isNotEmpty)
+              'elaborado_por': hoja.elaboradoPor.trim(),
+            if (hoja.fecha != null) 'fecha_documento': fechaIso(hoja.fecha!),
+            'origen': 'EXCEL',
+          })
+          .eq('id', programa.id);
+
+      await _db.from('cronograma_importaciones').insert({
+        'id': importacionId,
+        'cronograma_id': programa.id,
+        'archivo_nombre': archivo,
+        'hoja': hoja.hoja,
+        'filas_ok': hoja.filas.length,
+        'filas_omitidas': hoja.omitidas,
+        'con_realizado': conRealizado,
+        'reemplazo': reemplazar,
+        'avisos': [...hoja.avisos, ...avisos],
+        'usuario_id': _uid,
+      });
     } catch (_) {
       // Deshacer: las actividades creadas y lo realizado importado dejan de contar.
       try {
@@ -545,21 +572,19 @@ class ProgramasRepository {
             })
             .eq('importacion_id', importacionId);
       } catch (_) {}
+      if (periodo != null) {
+        try {
+          await _db
+              .from('cronogramas')
+              .update({
+                'fecha_inicio': fechaIso(programa.fechaInicio),
+                'fecha_fin': fechaIso(programa.fechaFin),
+              })
+              .eq('id', programa.id);
+        } catch (_) {}
+      }
       rethrow;
     }
-
-    await _db.from('cronograma_importaciones').insert({
-      'id': importacionId,
-      'cronograma_id': programa.id,
-      'archivo_nombre': archivo,
-      'hoja': hoja.hoja,
-      'filas_ok': hoja.filas.length,
-      'filas_omitidas': hoja.omitidas,
-      'con_realizado': conRealizado,
-      'reemplazo': reemplazar,
-      'avisos': [...hoja.avisos, ...avisos],
-      'usuario_id': _uid,
-    });
 
     if (reemplazar) {
       await _db
@@ -584,20 +609,6 @@ class ProgramasRepository {
           .eq('eliminado', false)
           .isFilter('importacion_id', null);
     }
-
-    // Datos del documento: solo los que trae el Excel, sin borrar los demás.
-    await _db
-        .from('cronogramas')
-        .update({
-          if (hoja.nombreSinAnio.isNotEmpty) 'nombre': hoja.nombreSinAnio,
-          if (hoja.codigo.trim().isNotEmpty) 'codigo': hoja.codigo.trim(),
-          if (hoja.version.trim().isNotEmpty) 'version': hoja.version.trim(),
-          if (hoja.elaboradoPor.trim().isNotEmpty)
-            'elaborado_por': hoja.elaboradoPor.trim(),
-          if (hoja.fecha != null) 'fecha_documento': fechaIso(hoja.fecha!),
-          'origen': 'EXCEL',
-        })
-        .eq('id', programa.id);
   }
 
   /// Crea o actualiza una actividad y reescribe sus metas de los meses del

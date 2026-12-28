@@ -47,7 +47,30 @@ class ParteFila {
     this.detalle,
     this.responsable,
     this.evidencia,
+    this.revisada = false,
   });
+
+  /// Alguien la revisó en la vista previa: ya no se muestra como dudosa.
+  final bool revisada;
+
+  /// La parte corregida en la vista previa. [destino] es un registro (nombre
+  /// del campo) para poder pasar null = foto o archivo.
+  ParteFila corregida({
+    String? nombre,
+    TipoActividad? tipo,
+    (String?,)? destino,
+  }) => ParteFila(
+    nombre: nombre ?? this.nombre,
+    tipo: tipo ?? this.tipo,
+    destino: destino == null ? this.destino : destino.$1,
+    destinoDelExcel: true,
+    frecuencia: frecuencia,
+    expuestos: expuestos,
+    detalle: detalle,
+    responsable: responsable,
+    evidencia: evidencia,
+    revisada: true,
+  );
 }
 
 /// Tipo y destino de una parte. [textoTipo] y [textoDestino] son su pedazo de
@@ -161,7 +184,48 @@ class FilaPgr {
     this.frecuenciaDesconocida = '',
     this.mesesMarcados = false,
     this.area = '',
+    this.revisada = false,
   });
+
+  /// Alguien la revisó en la vista previa: ya no se muestra como dudosa.
+  final bool revisada;
+
+  /// La fila corregida en la vista previa ([destino]: ver [ParteFila]).
+  FilaPgr corregida({
+    String? nombre,
+    TipoActividad? tipo,
+    (String?,)? destino,
+    List<ParteFila>? partes,
+  }) {
+    // Cambiar solo las partes no da por revisada la fila.
+    final soloPartes = partes != null;
+    return FilaPgr(
+      fila: fila,
+      numero: numero,
+      nombre: nombre ?? this.nombre,
+      tipo: tipo ?? this.tipo,
+      tipoDesconocido: soloPartes ? tipoDesconocido : '',
+      destino: destino == null ? this.destino : destino.$1,
+      destinoDelExcel: soloPartes ? destinoDelExcel : true,
+      destinoDesconocido: soloPartes ? destinoDesconocido : '',
+      responsable: responsable,
+      expuestos: expuestos,
+      evidencia: evidencia,
+      detalle: detalle,
+      plan: plan,
+      real: real,
+      fechaProgramada: fechaProgramada,
+      fechaRealizada: fechaRealizada,
+      mesTexto: mesTexto,
+      partes: partes ?? this.partes,
+      peligro: peligro,
+      frecuencia: frecuencia,
+      frecuenciaDesconocida: frecuenciaDesconocida,
+      mesesMarcados: mesesMarcados,
+      area: area,
+      revisada: soloPartes ? revisada : true,
+    );
+  }
 
   /// Formato MATRIZ con algún mes marcado: mandan los meses, no la frecuencia.
   final bool mesesMarcados;
@@ -183,8 +247,9 @@ class FilaPgr {
             '${partes.length == 2 ? 'acción' : 'acciones'})';
 
   /// La fila como una de sus partes (subtarea): su nombre, tipo, destino y
-  /// frecuencia; los meses y lo realizado, los de la fila.
-  FilaPgr paraParte(ParteFila pt) => FilaPgr(
+  /// frecuencia; los meses y lo realizado, los de la fila. [suelta]: ya no va
+  /// en un grupo, así que conserva el detalle de la fila.
+  FilaPgr paraParte(ParteFila pt, {bool suelta = false}) => FilaPgr(
     fila: fila,
     numero: numero,
     nombre: pt.nombre,
@@ -196,7 +261,7 @@ class FilaPgr {
     responsable: pt.responsable ?? responsable,
     expuestos: pt.expuestos ?? expuestos,
     evidencia: pt.evidencia ?? evidencia,
-    detalle: pt.detalle ?? '',
+    detalle: pt.detalle ?? (suelta ? detalle : ''),
     plan: plan,
     real: real,
     fechaProgramada: fechaProgramada,
@@ -205,6 +270,7 @@ class FilaPgr {
     frecuencia: mesesMarcados ? null : (pt.frecuencia ?? frecuencia),
     mesesMarcados: mesesMarcados,
     area: area,
+    revisada: pt.revisada,
   );
 
   int get totalPlan => plan.fold(0, (a, b) => a + b);
@@ -281,15 +347,18 @@ class HojaPgr {
     return t[0].toUpperCase() + t.substring(1).toLowerCase();
   }
 
+  /// El período está escrito en el Excel (FECHA INICIO y FECHA TÉRMINO); si
+  /// no, [periodo] es una suposición que hay que confirmar.
+  bool get periodoEscrito =>
+      fechaInicio != null &&
+      fechaFin != null &&
+      validarPeriodo(fechaInicio!, fechaFin!) == null;
+
   /// Período que propone el Excel: el del encabezado; si no, el de las fechas
   /// programadas (formato FILAS); si no, el año del título o de la fecha del
   /// documento (formato MATRIZ, año calendario). Null si no hay pistas.
   (DateTime, DateTime)? get periodo {
-    if (fechaInicio != null &&
-        fechaFin != null &&
-        validarPeriodo(fechaInicio!, fechaFin!) == null) {
-      return (fechaInicio!, fechaFin!);
-    }
+    if (periodoEscrito) return (fechaInicio!, fechaFin!);
     if (formato == FormatoHoja.filas) {
       final fechas = filas
           .map((f) => f.fechaProgramada)
@@ -1053,19 +1122,11 @@ FilaUbicada ubicarFila(FilaPgr f, int claveInicio, int nMeses) {
   return FilaUbicada(metas, real);
 }
 
-/// Avisos de la carga en el período [inicio]..[fin]. [habilitados] = módulos
-/// de la empresa del usuario (null = no se sabe; no avisa).
-List<String> validarCarga(
-  HojaPgr h,
-  DateTime inicio,
-  DateTime fin, {
-  Set<String>? habilitados,
-  Set<int> sinSeparar = const {},
-}) {
+/// Avisos de la carga completa (no de una fila) en el período.
+List<String> avisosGenerales(HojaPgr h, DateTime inicio, DateTime fin) {
   final avisos = <String>[];
   final a = claveDe(inicio), b = claveDe(fin);
   final n = b - a + 1;
-  String quien(FilaPgr f) => 'Fila ${f.fila} "${f.nombre}"';
 
   if (h.formato == FormatoHoja.matriz && n < 12) {
     final presentes = {for (var i = 0; i < n; i++) (a + i) % 12};
@@ -1086,6 +1147,92 @@ List<String> validarCarga(
       'primera aparición entre ${nombreMes(a)} y ${nombreMes(b)}.',
     );
   }
+
+  final porMes = <int, int>{};
+  if (h.formato == FormatoHoja.filas) {
+    for (final f in h.filas) {
+      final fp = f.fechaProgramada;
+      if (fp != null) porMes[claveDe(fp)] = (porMes[claveDe(fp)] ?? 0) + 1;
+    }
+    for (final e in porMes.entries) {
+      if (e.value >= 3) {
+        avisos.add(
+          '${nombreMes(e.key)} tiene ${e.value} actividades programadas.',
+        );
+      }
+    }
+  }
+  return avisos;
+}
+
+/// Por qué conviene mirar una actividad antes de cargarla, o null si está
+/// clara. Si hay varios motivos van todos, uno por línea: al darla por
+/// revisada ya no se vuelve a preguntar. [f] es una fila o una subtarea
+/// ([FilaPgr.paraParte]).
+String? dudaDe(
+  FilaPgr f,
+  DateTime inicio,
+  DateTime fin, {
+  Set<String>? habilitados,
+}) {
+  if (f.revisada) return null;
+  final a = claveDe(inicio);
+  final fp = f.fechaProgramada;
+  final fr = f.fechaRealizada;
+  final destino = f.destino;
+  final motivos = <String>[];
+  if (f.destinoDesconocido.isNotEmpty) {
+    motivos.add(
+      'El Excel dice "${f.destinoDesconocido}" y la app no tiene ese registro.',
+    );
+  } else if (destino != null &&
+      habilitados != null &&
+      !habilitados.contains(destino)) {
+    motivos.add('Tu empresa no tiene ${nombreRegistro(destino)}.');
+  }
+  if (f.tipoDesconocido.isNotEmpty) {
+    motivos.add('No conocemos el tipo "${f.tipoDesconocido}".');
+  } else if (f.tipo == TipoActividad.otro && !f.destinoDelExcel) {
+    motivos.add('No supimos qué tipo de actividad es.');
+  }
+  if (ubicarFila(f, a, claveDe(fin) - a + 1).metas.isEmpty) {
+    motivos.add(
+      'No tiene meses: la app no la va a pedir hasta que se los pongas.',
+    );
+  }
+  if (fp != null && (fp.isBefore(inicio) || fp.isAfter(fin))) {
+    motivos.add(
+      'Su fecha, ${fechaCorta(fp)}, está fuera de las fechas del programa.',
+    );
+  }
+  if (fp != null && f.mesTexto != null && f.mesTexto != claveDe(fp)) {
+    motivos.add(
+      'Dice ${nombreMes(f.mesTexto!)}, pero su fecha es ${fechaCorta(fp)}. '
+      'Se usa la fecha.',
+    );
+  }
+  if (f.frecuenciaDesconocida.isNotEmpty) {
+    motivos.add('No conocemos la frecuencia "${f.frecuenciaDesconocida}".');
+  }
+  if (fr != null && fr.isBefore(inicio)) {
+    motivos.add(
+      'Figura hecha el ${fechaCorta(fr)}, antes de que empiece el programa.',
+    );
+  }
+  return motivos.isEmpty ? null : motivos.join('\n');
+}
+
+/// Avisos de la carga en el período [inicio]..[fin]. [habilitados] = módulos
+/// de la empresa del usuario (null = no se sabe; no avisa).
+List<String> validarCarga(
+  HojaPgr h,
+  DateTime inicio,
+  DateTime fin, {
+  Set<String>? habilitados,
+  Set<int> sinSeparar = const {},
+}) {
+  final avisos = avisosGenerales(h, inicio, fin);
+  String quien(FilaPgr f) => 'Fila ${f.fila} "${f.nombre}"';
 
   for (final f in h.filas) {
     final fp = f.fechaProgramada;
@@ -1169,20 +1316,6 @@ List<String> validarCarga(
     }
   }
 
-  final porMes = <int, int>{};
-  if (h.formato == FormatoHoja.filas) {
-    for (final f in h.filas) {
-      final fp = f.fechaProgramada;
-      if (fp != null) porMes[claveDe(fp)] = (porMes[claveDe(fp)] ?? 0) + 1;
-    }
-    for (final e in porMes.entries) {
-      if (e.value >= 3) {
-        avisos.add(
-          '${nombreMes(e.key)} tiene ${e.value} actividades programadas.',
-        );
-      }
-    }
-  }
   return avisos;
 }
 

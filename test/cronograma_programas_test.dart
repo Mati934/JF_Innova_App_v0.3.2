@@ -283,7 +283,7 @@ void main() {
       expect(p.cumplimiento, closeTo(2 / 14, 1e-9));
       expect(t1.realEn(0), 3);
       // Período cerrado: t1 marzo a diciembre sin hacer + t2 marzo.
-      expect(p.atrasadas, 10 + 1);
+      expect(p.atrasadas, 2); // actividades, no meses
     });
 
     test('programa que todavía no empieza: nada vence', () {
@@ -293,7 +293,6 @@ void main() {
       expect(p.mesVista, 0);
       expect(p.cumplimiento, isNull);
       expect(p.atrasadas, 0);
-      expect(p.tareasDelMes(-1), isEmpty);
     });
   });
 
@@ -402,6 +401,99 @@ void main() {
     });
   });
 
+  group('por hacer', () {
+    List<String?> ids(List<(TareaPrograma, int)> l) => [
+      for (final (t, _) in l) t.id,
+    ];
+
+    test('atrasada una sola vez aunque falten varios meses', () {
+      final p = _programa(2026, hoy: DateTime(2026, 6, 15));
+      final x = p.porHacer;
+      // t1 mensual: faltan enero a mayo y además toca junio. t2: marzo.
+      expect(ids(x.atrasadas), ['t1', 't2']);
+      expect(x.atrasadas.map((e) => e.$2), [0, 2]); // abre el primero
+      expect(ids(x.ahora), ['t1']);
+      expect(x.despues, isEmpty);
+      expect(x.hechas, isEmpty);
+      final t1 = p.tareas.first;
+      expect(
+        p.mesesEnFrase(t1.mesesAtrasados(p.mesActual)),
+        'enero, febrero, marzo y 2 más',
+      );
+      expect(p.limiteDe(5), '30 de junio');
+      expect(p.resumenDe(t1), '0 de 12 hechas');
+    });
+
+    test('hecha este mes y lo que viene', () {
+      final p = _programa(2026, hoy: DateTime(2026, 1, 15));
+      p.tareas.first.cumplimientos.add(_cumpl('t1', claveMes(2026, 1)));
+      final x = p.porHacer;
+      expect(x.atrasadas, isEmpty);
+      expect(x.ahora, isEmpty);
+      expect(ids(x.hechas), ['t1']);
+      expect(ids(x.despues), ['t2']);
+      expect(p.mesEnFrase(x.despues.single.$2), 'marzo');
+    });
+
+    test('programa por comenzar: todo es más adelante', () {
+      final p = _programa(2027, hoy: DateTime(2026, 12, 7));
+      final x = p.porHacer;
+      expect(x.atrasadas, isEmpty);
+      expect(x.ahora, isEmpty);
+      expect(ids(x.despues), ['t1', 't2']);
+      expect(p.mesEnFrase(0), 'enero de 2027');
+    });
+
+    test('diaria: el día que no corresponde no queda como hecha', () {
+      Programa en(DateTime hoy) => Programa.fromMap(
+        _mapa(
+          inicio: '2026-06-01',
+          fin: '2026-06-20',
+          tareas: [
+            {
+              'id': 'd1',
+              'cronograma_id': 'p1',
+              'nombre': 'Chequeo diario',
+              'tipo_actividad': 'CHEQUEO',
+              'tipo_cierre': 'EVIDENCIA',
+              'frecuencia': 'DIARIA',
+              'orden': 0,
+              'cronograma_tarea_metas': [
+                {'anio': 2026, 'mes': 6, 'veces': 1},
+              ],
+            },
+          ],
+        ),
+        hoy: hoy,
+      );
+      final sabado = en(DateTime(2026, 6, 13)).porHacer;
+      expect(sabado.hechas, isEmpty);
+      expect(ids(sabado.despues), ['d1']);
+      final lunes = en(DateTime(2026, 6, 15));
+      expect(ids(lunes.porHacer.ahora), ['d1']);
+      expect(lunes.limiteDe(0), '20 de junio'); // el programa termina antes
+    });
+
+    test('las subtareas salen sueltas y el grupo no', () {
+      final p = Programa.fromMap(
+        _mapa(
+          inicio: '2025-01-01',
+          fin: '2025-12-31',
+          tareas: _tareasConGrupo(2025),
+        ),
+        hoy: DateTime(2025, 3, 10),
+      );
+      expect(ids(p.porHacer.ahora), ['s1', 's2', 't9']);
+      expect(ids(p.porHacer.atrasadas), ['t9']);
+    });
+
+    test('el buscador ignora tildes y mayúsculas', () {
+      expect(contieneTexto('Inspección de EPP', 'inspeccion'), isTrue);
+      expect(contieneTexto('Inspección de EPP', ' '), isTrue);
+      expect(contieneTexto('Inspección de EPP', 'charla'), isFalse);
+    });
+  });
+
   group('grupos', () {
     test('el grupo no suma: cuentan sus subtareas', () {
       final p = Programa.fromMap(
@@ -420,7 +512,6 @@ void main() {
       expect(p.grupoDe(p.tareas[1])?.id, 'g1');
       expect(p.grupoDe(p.tareas[3]), isNull);
       // Marzo: 2 subtareas + la mensual. El grupo no aparece en el mes.
-      expect(p.tareasDelMes(2).map((t) => t.id), ['s1', 's2', 't9']);
       expect(p.planMes(2), 3);
       p.tareas[1].cumplimientos.addAll([
         _cumpl('s1', claveMes(2025, 3)),
@@ -466,12 +557,12 @@ void main() {
       await tester.tap(find.text('Empresa Benji').last);
       await tester.pumpAndSettle();
 
-      // Pestaña Mes: aparece la actividad mensual.
+      // Pestaña Por hacer: aparece la actividad mensual.
       expect(find.textContaining('Inducción hombre nuevo'), findsWidgets);
       await tester.tap(find.textContaining('Inducción hombre nuevo').first);
       await tester.pumpAndSettle();
       expect(find.textContaining('Realizar en'), findsOneWidget);
-      expect(find.textContaining('registrar evidencia'), findsOneWidget);
+      expect(find.textContaining('Se hizo de otra forma'), findsOneWidget);
       await tester.tapAt(const Offset(10, 10));
       await tester.pumpAndSettle();
 
@@ -480,9 +571,14 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Jorge Fuenzalida'), findsOneWidget);
       expect(find.text('PGR-001'), findsOneWidget);
-      expect(find.text('Mati'), findsOneWidget);
       expect(find.text('No vinculada'), findsOneWidget);
       expect(find.text('Meses'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.text('Mati'),
+        300,
+        scrollable: find.byType(Scrollable).last,
+      );
+      expect(find.text('Mati'), findsOneWidget);
     });
 
     testWidgets('grupo: tarjeta con sus subtareas y su ficha', (tester) async {
@@ -498,8 +594,8 @@ void main() {
       await tester.tap(find.text('Empresa Benji').last);
       await tester.pumpAndSettle();
 
-      // Pestaña Período: el grupo como encabezado y sus subtareas debajo.
-      await tester.tap(find.text('Período'));
+      // Pestaña Actividades: el grupo como encabezado y sus subtareas debajo.
+      await tester.tap(find.text('Actividades'));
       await tester.pumpAndSettle();
       expect(find.text('3. Riesgo eléctrico'), findsOneWidget);
       expect(find.text('Charla riesgos eléctricos'), findsOneWidget);
@@ -511,11 +607,45 @@ void main() {
       await tester.tap(find.text('Inspección de herramientas eléctricas').last);
       await tester.pumpAndSettle();
       expect(find.text('Parte de: Riesgo eléctrico'), findsOneWidget);
-      expect(find.textContaining('subir evidencia'), findsOneWidget);
+      expect(find.textContaining('subir foto o archivo'), findsOneWidget);
       // Volver al grupo desde la subtarea.
       await tester.tap(find.text('Parte de: Riesgo eléctrico'));
       await tester.pumpAndSettle();
       expect(find.textContaining('Grupo de 2 subtareas'), findsOneWidget);
+    });
+
+    testWidgets('semanal hecha esta semana no figura como completa', (
+      tester,
+    ) async {
+      final hoy = DateTime.now();
+      final p = Programa.fromMap(
+        _mapa(
+          inicio: fechaIso(DateTime(hoy.year, hoy.month)),
+          fin: fechaIso(DateTime(hoy.year, hoy.month + 1, 0)),
+          tareas: [
+            {
+              'id': 'w1',
+              'cronograma_id': 'p1',
+              'nombre': 'Orden y aseo',
+              'tipo_actividad': 'INSPECCION',
+              'tipo_cierre': 'EVIDENCIA',
+              'frecuencia': 'SEMANAL',
+              'orden': 0,
+              'cronograma_tarea_metas': [
+                {'anio': hoy.year, 'mes': hoy.month, 'veces': 4},
+              ],
+            },
+          ],
+        ),
+      );
+      p.tareas.single.cumplimientos.add(_cumpl('w1', claveDe(hoy)));
+      await abrir(tester, [p]);
+      await tester.tap(find.text('Empresa Benji').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Actividades'));
+      await tester.pumpAndSettle();
+      expect(find.text('Completa'), findsNothing);
+      expect(find.text('Hecha esta semana · 1 de 4 semanas'), findsOneWidget);
     });
 
     testWidgets('programa que todavía no empieza no se cae', (tester) async {
