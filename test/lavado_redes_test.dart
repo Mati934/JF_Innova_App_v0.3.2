@@ -201,6 +201,9 @@ void main() {
 
       final h = (await repo.getHistorialPendiente('u1')).single;
       expect((h['detalle'] as Map)['total_m2'], 1600);
+      expect((h['detalle'] as Map)['grupos'], [
+        {'tipo': 'PECERA', 'metodo': 'Disco', 'n': 1},
+      ]);
 
       // Una finalizada no se borra desde borradores.
       await repo.eliminarBorrador('f1');
@@ -316,6 +319,7 @@ void main() {
         fontRegular: fuente('Regular'),
         fontBold: fuente('Bold'),
         logo: null,
+        empresa: 'Empresa de ejemplo',
       ));
       if (salida != null) File('$salida/$nombre.pdf').writeAsBytesSync(bytes);
       return RegExp(
@@ -356,7 +360,28 @@ void main() {
     expect(await hojas(mixta, '08'), 1);
     expect(await hojas(con(15), '15'), 1);
     expect(await hojas(con(24), '24'), 1);
-    expect(await hojas(con(60), '60'), greaterThan(1)); // no falla
+    // El código es opcional, y la vista previa se abre a medio llenar.
+    final sinCodigo = con(8);
+    sinCodigo.redes[3].codigo = '';
+    expect(await hojas(sinCodigo, 'sin_codigo'), 1);
+    final unaSinCodigo = con(1)..redes.single.codigo = ' ';
+    expect(await hojas(unaSinCodigo, 'una_sin_codigo'), 1);
+    final aMedias = con(2)
+      ..centro = ''
+      ..operarios = []
+      ..firmaServicioNombre = ''
+      ..firmaCentroNombre = ''
+      ..firmaServicio = null
+      ..firmaCentro = null;
+    aMedias.redes.last
+      ..cambiarTipo(TipoRed.otra)
+      ..jaula = ''
+      ..codigo = '';
+    expect(await hojas(aMedias, 'a_medias'), 1);
+    // Muchas redes o un texto largo pasan a varias hojas sin fallar.
+    expect(await hojas(con(200), '200'), greaterThan(1));
+    final larga = con(2)..observaciones = 'Corriente fuerte. ' * 600;
+    expect(await hojas(larga, 'larga'), greaterThan(1));
   });
 
   testWidgets('formulario: una red nueva solo pide jaula y código', (t) async {
@@ -436,6 +461,11 @@ void main() {
                   'peceras': 6,
                   'loberas': 8,
                   'otras': 1,
+                  'grupos': [
+                    {'tipo': 'PECERA', 'metodo': 'Disco', 'n': 6},
+                    {'tipo': 'LOBERA', 'metodo': 'Lanza', 'n': 8},
+                    {'tipo': 'OTRA', 'metodo': 'Disco', 'n': 1},
+                  ],
                 },
               },
             ),
@@ -444,6 +474,13 @@ void main() {
       ),
     );
     expect(find.text('12.800 m²'), findsOneWidget);
+    expect(
+      find.text(
+        '6 peceras con disco\n8 loberas con lanza\n1 otra red con disco',
+      ),
+      findsOneWidget,
+    );
+    expect(find.textContaining('Servimaf'), findsNothing);
     expect(find.text('Compartir'), findsOneWidget);
     expect(t.takeException(), isNull);
   });

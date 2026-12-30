@@ -36,7 +36,6 @@ class HistoryCard extends StatelessWidget {
           : '${formatoNumero(detalle['total_m2'] as num?)} m²',
       detalle: detalle == null ? null : textoRedes(detalle),
       persona: item['inspector_nombre']?.toString(),
-      empresa: showEmpresa ? item['empresa_nombre']?.toString() : null,
       pdfUrl: item['pdf_url']?.toString(),
       pendiente: item['subido'] != 1,
     );

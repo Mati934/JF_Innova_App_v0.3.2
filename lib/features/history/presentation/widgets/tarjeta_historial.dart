@@ -19,7 +19,6 @@ class TarjetaHistorial extends StatefulWidget {
   final String? cifra;
   final String? detalle;
   final String? persona;
-  final String? empresa;
   final String? pdfUrl;
   final bool pendiente;
 
@@ -34,7 +33,6 @@ class TarjetaHistorial extends StatefulWidget {
     this.cifra,
     this.detalle,
     this.persona,
-    this.empresa,
     this.pdfUrl,
     this.pendiente = false,
   });
@@ -67,17 +65,22 @@ class _TarjetaHistorialState extends State<TarjetaHistorial> {
     final w = widget;
     final gris = TextStyle(fontSize: 13, color: Colors.grey.shade700);
     final conPdf = !w.pendiente && (w.pdfUrl ?? '').isNotEmpty;
-    final personas = [
-      w.persona,
-      w.empresa,
-    ].whereType<String>().where((t) => t.trim().isNotEmpty).join(' · ');
+    final persona = w.persona?.trim() ?? '';
+    final linea = Divider(height: 1, color: Colors.grey.shade300);
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: Colors.grey.shade200),
+        border: Border.all(color: Colors.grey.shade300),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x0D000000),
+            blurRadius: 8,
+            offset: Offset(0, 2),
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -125,10 +128,10 @@ class _TarjetaHistorialState extends State<TarjetaHistorial> {
                         height: 1.2,
                       ),
                     ),
-                    if (personas.isNotEmpty) ...[
+                    if (persona.isNotEmpty) ...[
                       const SizedBox(height: 3),
                       Text(
-                        personas,
+                        persona,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: gris,
@@ -152,11 +155,13 @@ class _TarjetaHistorialState extends State<TarjetaHistorial> {
             ],
           ),
           if ((w.detalle ?? '').isNotEmpty) ...[
-            const SizedBox(height: 3),
-            Text(w.detalle!, style: gris),
+            const SizedBox(height: 10),
+            linea,
+            const SizedBox(height: 10),
+            Text(w.detalle!, style: gris.copyWith(height: 1.45)),
           ],
           const SizedBox(height: 10),
-          Divider(height: 1, color: Colors.grey.shade200),
+          linea,
           if (conPdf)
             Row(
               children: [

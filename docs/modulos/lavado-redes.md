@@ -8,7 +8,7 @@
 ## Qué hace
 
 Ficha diaria del lavado de redes de un centro: quiénes trabajaron, qué redes se lavaron y cuántos m², con firma del
-servicio y del centro. Reemplaza una planilla en papel que se mandaba por foto. Al finalizar crea un PDF de una hoja,
+servicio y del centro. Reemplaza una planilla en papel que se mandaba por foto. Al finalizar crea un PDF (casi siempre de una hoja),
 listo para compartir. Requisitos y plan: [carpeta del piloto](../planificacion/02_en_progreso/lavado_redes/README.md).
 
 ## Reglas de negocio
@@ -28,7 +28,7 @@ listo para compartir. Requisitos y plan: [carpeta del piloto](../planificacion/0
   es opcional. Avisa, sin impedir, si la jornada dura menos de 30 minutos, la salida es antes del ingreso o se repite una red.
 - **Borradores**: solo en el teléfono y en Inicio; se guardan solos. Una ficha sin nada escrito no deja borrador.
 - Finalizada no se puede modificar. Al finalizar intenta subir de inmediato; sin conexión, el número y el PDF salen al sincronizar.
-- Número `LR-NNNN` por empresa (contador `LAVADO_REDES`), asignado por Supabase. El N° de talonario es opcional y aparte.
+- Número `LR-NNNN` por empresa (contador `LAVADO_REDES`), asignado por Supabase. El **N° de planilla** es el impreso en su papel ("Planilla de Trabajo Diario N°"); es opcional y se guarda en `numero_talonario`.
 - En el Historial, la persona es quien firmó por el servicio: la cuenta puede ser compartida.
 - Sin tickets, correo ni fotos.
 
@@ -42,7 +42,11 @@ Detalle en [esquema por módulo](../base-de-datos/esquema-por-modulo.md#lavado-d
 ## Pantallas
 
 - `LavadoRedesFormScreen`: jornada, personal, redes, observaciones y firmas; barra fija con el total de m² y "Finalizar".
-- Historial: usa la tarjeta nueva `TarjetaHistorial` (centro, m², redes, ver y compartir).
+- PDF (v0.2.0): un bloque por trabajo (tipo de red + lavado + medidas) con sus jaulas y códigos, total, personal y firmas al
+  final. La hoja mide lo que ocupa el contenido, hasta una A4; si no cabe se aprieta y después pasa a varias hojas.
+- Historial: usa la tarjeta nueva `TarjetaHistorial` (centro, m², cuántas redes de cada tipo y con qué se
+  lavaron, ver y compartir). No muestra la empresa. El desglose por lavado viene en `detalle.grupos` 
+  (`supabase_migration_lavado_redes_v2_historial.sql`, ejecutada el 2026-12-30).
 
 ## Archivos principales
 

@@ -378,7 +378,21 @@ class FichaLavado {
     'peceras': redes.where((r) => r.tipo == TipoRed.pecera).length,
     'loberas': redes.where((r) => r.tipo == TipoRed.lobera).length,
     'otras': redes.where((r) => r.tipo == TipoRed.otra).length,
+    'grupos': _gruposHistorial,
   };
+
+  /// Cuántas redes hay de cada tipo y lavado, en el orden de la ficha.
+  List<Map<String, dynamic>> get _gruposHistorial {
+    final out = <String, Map<String, dynamic>>{};
+    for (final r in redes) {
+      final g = out.putIfAbsent(
+        '${r.tipo}|${r.nombreMetodo}',
+        () => {'tipo': r.tipo, 'metodo': r.nombreMetodo, 'n': 0},
+      );
+      g['n'] = (g['n'] as int) + 1;
+    }
+    return out.values.toList();
+  }
 
   /// Nadie ha escrito nada: al salir no queda como borrador.
   bool get estaVacia =>
@@ -482,11 +496,34 @@ class FichaLavado {
   );
 }
 
-/// "2 peceras · 1 lobera", para el Historial.
+/// Para el Historial, una línea por tipo y lavado: "2 peceras con disco". Si el
+/// registro no trae `grupos`, solo los tipos: "2 peceras · 1 lobera".
 String textoRedes(Map<String, dynamic> detalle) {
   int n(String k) => (detalle[k] as num?)?.toInt() ?? 0;
   String parte(int c, String uno, String varios) =>
       '$c ${c == 1 ? uno : varios}';
+  final grupos = detalle['grupos'];
+  if (grupos is List && grupos.isNotEmpty) {
+    return [
+      for (final g in grupos.whereType<Map>())
+        [
+          switch (g['tipo']) {
+            TipoRed.pecera => parte(
+              (g['n'] as num).toInt(),
+              'pecera',
+              'peceras',
+            ),
+            TipoRed.lobera => parte(
+              (g['n'] as num).toInt(),
+              'lobera',
+              'loberas',
+            ),
+            _ => parte((g['n'] as num).toInt(), 'otra red', 'otras redes'),
+          },
+          'con ${g['metodo'].toString().toLowerCase()}',
+        ].join(' '),
+    ].join('\n');
+  }
   return [
     if (n('peceras') > 0) parte(n('peceras'), 'pecera', 'peceras'),
     if (n('loberas') > 0) parte(n('loberas'), 'lobera', 'loberas'),

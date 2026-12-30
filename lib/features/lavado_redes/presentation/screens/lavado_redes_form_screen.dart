@@ -417,7 +417,7 @@ class _LavadoRedesFormScreenState extends State<LavadoRedesFormScreen>
         ],
         const SizedBox(height: 12),
         CampoTexto(
-          etiqueta: 'N° de talonario',
+          etiqueta: 'N° de planilla',
           icono: Icons.tag,
           opcional: true,
           valorInicial: f.numeroTalonario,

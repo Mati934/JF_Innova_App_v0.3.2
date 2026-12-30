@@ -103,6 +103,7 @@ Ficha: [lavado-redes](../modulos/lavado-redes.md).
 RLS: cada cuenta escribe lo suyo; el admin lee lo de sus empresas. Trigger `trg_lavado_redes_numero` (LR-NNNN al quedar
 `Finalizado`, no gasta números en reintentos). Rama `Lavado de redes` en `historial_unificado`, que desde esta migración tiene
 la columna general `detalle` (jsonb; NULL en los demás módulos) y `historial_autorizado` la devuelve.
+`supabase_migration_lavado_redes_v2_historial.sql` (**ejecutada el 2026-12-30**) le agrega `grupos`: redes por tipo y lavado.
 
 ## Turno
 
