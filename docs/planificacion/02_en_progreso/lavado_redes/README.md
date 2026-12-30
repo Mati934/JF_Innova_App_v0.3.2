@@ -4,7 +4,7 @@
 > el flujo y lo que falta preguntar.
 
 Estado (2026-12-28): **levantando requisitos**. Nada programado, sin plazo ni precio comprometidos.
-Ya llegaron dos fichas llenas. Próximo paso: las respuestas de [PREGUNTAS.md](PREGUNTAS.md), parte A.
+Vicente ya respondió las preguntas principales y hay una maqueta. Próximo paso: que la pruebe y corrija.
 
 ## Contexto
 
@@ -22,6 +22,7 @@ Ya llegaron dos fichas llenas. Próximo paso: las respuestas de [PREGUNTAS.md](P
 | [FICHA.md](FICHA.md) | Los campos de la ficha en papel, uno por uno, y sus dudas. |
 | [FLUJO.md](FLUJO.md) | Cómo trabajan hoy y borrador de cómo sería con la app. |
 | [PREGUNTAS.md](PREGUNTAS.md) | Lo que falta saber, por prioridad. |
+| [maqueta/](maqueta/lavado-de-redes.html) | Ejemplo navegable del flujo. No es la app: no guarda nada. |
 | [ficha/](ficha/) | Fotos de fichas. Las llenas se llaman `privada_*` y **no se suben** (repo público; traen RUT y firmas): están solo en el PC de Mati. |
 
 ## Evaluación técnica preliminar
@@ -32,10 +33,11 @@ Ya llegaron dos fichas llenas. Próximo paso: las respuestas de [PREGUNTAS.md](P
 - Patrón más parecido para el detalle: [Registro de inmersiones](../../../modulos/registro-inmersiones.md) (encabezado,
   varias personas, varias filas por persona, borrador sin señal, PDF y número por empresa). No tiene firmas; para eso,
   el patrón de Registro de Visita.
-- Confirmado con las dos fichas llenas (2026-12-28). Falta la parte A de las preguntas antes de diseñar tablas.
+- Confirmado con las dos fichas llenas (2026-12-28). Diseñar tablas después de que Vicente pruebe la maqueta.
 
 ## Decisiones tomadas
 
 | Fecha | Decisión | Origen |
 |---|---|---|
 | 2026-12-28 | Crear esta carpeta para reunir requisitos, ficha y flujo. | Mati |
+| 2026-12-28 | No calcar la ficha: estandarizar el flujo y que la ficha se arme sola. | Mati |

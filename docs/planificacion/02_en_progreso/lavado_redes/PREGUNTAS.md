@@ -2,29 +2,17 @@
 
 > **Para qué es:** Lo que falta saber antes de diseñar. Anotar la respuesta y la fecha al lado de cada una.
 
-## A. Primero (definen el módulo)
+## Abiertas
 
-1. ¿Los metros de cada red los miden, los calculan o ya vienen fijos por tipo de red? ¿Siempre son m²?
-2. ¿El código (ej. "PR 246 STA") identifica a la red? ¿Existe una lista de redes con jaula y código?
-3. ¿"A 10 metros" es la profundidad del lavado? ¿Cambia de un trabajo a otro?
-4. ¿Cuándo usan la segunda hora de ingreso y egreso?
-5. ¿Quién recibe la foto por WhatsApp y qué hace con ella (archiva, Excel, cobro)?
-
-## B. Sobre la ficha
-
-1. Además de lavado de malla y lavado lobero, ¿qué otras faenas anotan? ¿Y métodos además de discos?
-2. En "Puerto" ponen "Normal": ¿qué otros valores usan (cerrado, con restricción)? ¿Se llena ficha si no se trabajó?
-3. ¿Usan varios talonarios a la vez? ¿El número debe seguir alguno o puede partir de cero?
-4. ¿Se llena durante el día o al final? ¿Una por centro si van a dos centros?
-5. ¿El supervisor del centro firma ahí mismo? ¿Se queda con copia? ¿Le sirve firmar en el celular?
-6. ¿El PDF debe verse igual a la ficha o puede mejorarse? ¿Necesitan fotos del antes y después?
-
-## C. Uso y piloto
-
-1. ¿Hay señal donde la llenan? ¿Android o iPhone?
-2. ¿Cuántas personas la llenarían, en cuántos centros?
-3. ¿Qué relación tienen Manaris y Sociedad Comercial ACMV SpA? ¿A nombre de quién va el informe?
-4. ¿Cuánto dura el piloto y qué tendría que pasar para que lo consideren exitoso?
+1. ¿El "valor" del disco y de la lanza es un precio por m²? ¿Debe aparecer en la ficha o solo el total por método?
+2. ¿El ancho de la lobera cambia en cada jaula? ¿Qué partes lavan además de lateral y tapa? ¿El "cielo lobero" se
+   calcula igual?
+3. ¿La pecera mide 40 m de ancho en todos los centros?
+4. ¿El centro acepta firmar en el celular?
+5. ¿Cuántos operarios y centros entrarían al piloto? ¿Android o iPhone?
+6. ¿La encargada de la mandante o el centro necesitan entrar a ver las fichas, o les basta el PDF?
+7. ¿Qué relación tienen Manaris y Sociedad Comercial ACMV SpA? ¿A nombre de quién va el informe?
+8. ¿Cuánto dura el piloto y qué tendría que pasar para que lo consideren exitoso?
 
 ## Respondidas
 
@@ -33,3 +21,13 @@
 | 2026-12-28 | ¿Ficha por red, por jaula o por día? | Una por día; el detalle de las mallas va en Observaciones. |
 | 2026-12-28 | ¿Qué anotan en Observaciones? | Trabajo, profundidad, método, jaula y código de cada red, y total de metros (fichas llenas). |
 | 2026-12-28 | ¿Qué va en Faena y Puerto? | Faena = tipo de trabajo. Puerto = estado ("Normal"). |
+| 2026-12-28 | ¿Cada red tiene código? | Sí; cambia con el cambio de redes, cada 6 meses. |
+| 2026-12-28 | ¿Los metros son fijos? | Pecera: 40 m × 4 paredes, varía la profundidad. Lobera: una pared por jaula, variable. Todo en m². |
+| 2026-12-28 | ¿Hay más faenas o métodos? | Solo lavado de pecera y de lobera. Disco o lanza, cada uno con su valor. |
+| 2026-12-28 | ¿"A 10 metros"? | Es la profundidad y puede cambiar. |
+| 2026-12-28 | ¿Puerto? | Estado del puerto; no les importa para los m². |
+| 2026-12-28 | ¿Segunda hora de ingreso y egreso? | No hace falta: una de ingreso y una de salida. |
+| 2026-12-28 | ¿Quién la llena? | Una persona, la misma que firma. |
+| 2026-12-28 | ¿A quién se envía? | Grupo de WhatsApp: encargada de la mandante, jefe de servicio, operario y centro. |
+| 2026-12-28 | ¿Hay internet? | Sí. |
+| 2026-12-28 | ¿Varios talonarios? | Sí, uno por operario, porque trabajan en varios lugares. |

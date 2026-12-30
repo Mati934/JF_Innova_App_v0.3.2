@@ -25,7 +25,7 @@ Detalle en [FICHA.md](FICHA.md).
 ## Suposiciones (confirmar, no construir sobre esto)
 
 - "Automatizar" = llenarla en el celular y que salga un PDF, no que la máquina de lavado entregue los datos.
-- Se llena en el centro, posiblemente sin señal.
+- Se llena en el centro. Hay internet, pero igual debe funcionar sin señal.
 - No incluye boletas ni facturas (Mati preguntó por una boleta; Vicente describió una ficha de trabajo).
 
 ## Alcance propuesto para el piloto (borrador de Claude, sin aprobar)

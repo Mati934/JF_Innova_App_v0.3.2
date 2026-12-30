@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Lavado de redes · ejemplo</title>
+<style>
+:root{--c:#00697a;--cs:#e3f1f3;--ink:#1d2b33;--mu:#5c6b73;--ln:#dde3e7;--ok:#2e7d32}
+*{box-sizing:border-box;margin:0}
+html{background:#dfe5e8}
+body{font:16px/1.4 Roboto,"Segoe UI",system-ui,sans-serif;color:var(--ink);background:#f4f6f8;max-width:440px;margin:auto;min-height:100vh}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid #f9a825;outline-offset:2px}
+header{position:sticky;top:0;z-index:2;background:var(--c);color:#fff;padding:12px 16px;display:flex;align-items:center;gap:8px;min-height:60px}
+header button{background:none;border:0;color:#fff;width:44px;height:44px;margin:-6px 0 -6px -12px;font-size:26px}
+header h1{font-size:19px;font-weight:700}
+.ej{margin-left:auto;font-size:13px;background:#ffffff2e;padding:3px 9px;border-radius:8px}
+main{padding:14px 14px 32px;display:grid;gap:14px}
+section{background:#fff;border:1px solid var(--ln);border-radius:16px;padding:16px;display:grid;gap:14px}
+h2{font-size:16px;font-weight:800;color:var(--c)}
+.mu{color:var(--mu);font-size:14px}
+.f{display:grid;gap:6px}.f>span{font-size:14px;color:var(--mu);font-weight:600}
+input:not([type=checkbox]){width:100%;height:52px;border:1px solid var(--ln);border-radius:14px;padding:0 14px;background:#fff}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px}
+.seg.w{grid-auto-flow:row;grid-template-columns:repeat(4,1fr)}
+.seg button{min-height:50px;border:1px solid var(--ln);border-radius:14px;background:#fff;font-weight:600}
+.seg button[aria-pressed=true]{background:var(--c);border-color:var(--c);color:#fff}
+.main{height:54px;border:0;border-radius:14px;background:var(--c);color:#fff;font-weight:700;width:100%}
+.main.ok{background:var(--ok)}.main:disabled{background:#b9c4c9;cursor:default}
+.sec{height:52px;border:1.5px solid var(--c);border-radius:14px;background:#fff;color:var(--c);font-weight:700;width:100%}
+.chk{display:flex;align-items:center;gap:12px;min-height:44px}.chk input{width:22px;height:22px;accent-color:var(--c)}
+.step{display:grid;grid-template-columns:56px 1fr 56px;gap:8px;align-items:center;text-align:center}
+.step button{height:52px;border-radius:14px;border:1px solid var(--ln);background:#fff;font-size:24px}
+.step b{font-size:22px}
+.calc{background:var(--cs);border-radius:14px;padding:14px}.calc b{font-size:30px;display:block;line-height:1.15}
+.tot{background:var(--c);color:#fff;border-color:var(--c);gap:4px}.tot b{font-size:40px;line-height:1.1}
+.red{background:#f8f9fb;border:1px solid #e6eaed;border-radius:14px;padding:12px 6px 12px 14px;display:flex;align-items:center;gap:8px}
+.red>div{flex:1;min-width:0;overflow-wrap:anywhere}.red>strong{white-space:nowrap}
+.red>button{border:0;background:none;width:44px;height:44px;color:var(--mu);font-size:18px}
+canvas{width:100%;height:130px;border:1.5px dashed #aab6bc;border-radius:14px;touch-action:none;background:#fff;display:block}
+.lk{border:0;background:none;color:var(--c);font-weight:700;min-height:44px;justify-self:start;padding:0}
+.pdf{border-radius:4px;box-shadow:0 2px 10px #0002;gap:12px;font-size:13px}
+.pdf h2{color:var(--ink);font-size:17px}.row{display:flex;justify-content:space-between;gap:12px}
+table{width:100%;border-collapse:collapse;font-size:12.5px}th,td{text-align:left;padding:6px 4px;border-bottom:1px solid var(--ln);overflow-wrap:anywhere}
+th{color:var(--mu)}td:last-child,th:last-child{text-align:right;white-space:nowrap}
+.fi{display:grid;grid-template-columns:1fr 1fr;gap:14px;text-align:center}.fi img{width:100%;height:56px;object-fit:contain;border-bottom:1px solid var(--ink)}
+.av{background:#e8f3e9;color:#1b5e20;border-radius:14px;padding:14px;font-weight:700}
+</style></head><body><div id="app"></div>
+<script>
+const CENTROS=['Jorge','Centro 2'],JAULAS=['101','102','111','113','114'];
+const EQUIPO=['Operario Uno','Operario Dos','Operario Tres'];
+// Código recordado por jaula y tipo de red: al cambiar la red (cada 6 meses) se corrige una vez.
+const codigos={'101Pecera':'PR 246 STA','102Pecera':'PR 250 STA','111Lobera':'PSRL 149 EP','113Lobera':'PSRL 143 EP'};
+const hora=()=>new Date().toTimeString().slice(0,5), fecha=()=>new Date().toLocaleDateString('es-CL');
+const n=x=>Math.round(x).toLocaleString('es-CL'), esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let s,r,pant;
+const nuevo=()=>{s={centro:'Jorge',equipo:[EQUIPO[0]],redes:[],ini:'',fin:'',sup:'',firmas:{}};pant='inicio'};
+const m2=x=>x.ancho*(x.tipo=='Pecera'?4:1)*x.prof;
+const total=f=>s.redes.filter(f||(()=>1)).reduce((a,x)=>a+m2(x),0);
+const seg=(k,ops,v,w)=>`<div class="seg ${w||''}">${ops.map(o=>`<button data-k="${k}" data-v="${o}" aria-pressed="${o==v}">${o}</button>`).join('')}</div>`;
+const top_=(t,a)=>`<header>${a?`<button data-ir="${a}" aria-label="Volver">‹</button>`:''}<h1>${t}</h1><span class="ej">Ejemplo</span></header>`;
+const V={
+inicio:()=>top_('Lavado de redes')+`<main>
+<section><h2>¿Dónde trabajan hoy?</h2>${seg('centro',CENTROS,s.centro)}</section>
+<section><h2>¿Quiénes trabajan?</h2>${EQUIPO.map(e=>`<label class="chk"><input type="checkbox" value="${e}" ${s.equipo.includes(e)?'checked':''}>${e}</label>`).join('')}</section>
+<button class="main" data-ir="jornada" data-a="iniciar" ${s.equipo.length?'':'disabled'}>Iniciar jornada</button>
+<p class="mu">La fecha y la hora de ingreso se ponen solas.</p></main>`,
+jornada:()=>top_('Jornada en '+s.centro)+`<main>
+<section class="tot"><span>Lavado hoy</span><b>${n(total())} m²</b><span>${s.redes.length} ${s.redes.length==1?'red':'redes'} · ingreso ${s.ini}</span></section>
+<section><h2>Redes lavadas</h2>${s.redes.map((x,i)=>`<div class="red"><div><b>Jaula ${x.jaula} · ${x.tipo}</b><div class="mu">${x.parte?x.parte+' · ':''}${x.metodo} · ${x.prof} m<br>${esc(x.cod||'Sin código')}</div></div><strong>${n(m2(x))} m²</strong><button data-q="${i}" aria-label="Quitar red de la jaula ${x.jaula}">✕</button></div>`).join('')||'<p class="mu">Todavía no hay redes. Agrega la primera cuando terminen de lavarla.</p>'}
+<button class="${s.redes.length?'sec':'main'}" data-a="agregar">Agregar red</button></section>
+${s.redes.length?'<button class="main" data-ir="cierre" data-a="cerrar">Terminar jornada</button>':''}</main>`,
+red:()=>top_('Agregar red','jornada')+`<main>
+<section><h2>Red</h2>${seg('tipo',['Pecera','Lobera'],r.tipo)}<div class="f"><span>Jaula</span>${seg('jaula',JAULAS,r.jaula,'w')}</div>
+${r.tipo=='Lobera'?`<div class="f"><span>Parte</span>${seg('parte',['Lateral','Tapa frontal'],r.parte)}</div>`:''}
+<label class="f"><span>Código de la red</span><input id="cod" value="${esc(r.cod)}" placeholder="Ej. PR 246 STA" autocomplete="off"></label>
+<p class="mu">La app recuerda el código de cada jaula. Si cambiaron la red, corrígelo aquí una vez.</p></section>
+<section><h2>Lavado</h2>${seg('metodo',['Disco','Lanza'],r.metodo)}
+<div class="f"><span>Profundidad</span><div class="step"><button data-p="-1" aria-label="Menos profundidad">−</button><b>${r.prof} m</b><button data-p="1" aria-label="Más profundidad">+</button></div></div>
+${r.tipo=='Lobera'?`<label class="f"><span>Ancho de la pared (m)</span><input id="ancho" type="number" inputmode="decimal" min="1" value="${r.ancho||''}"></label>`:''}
+<div class="calc" id="calc"></div></section>
+<button class="main" data-a="guardar" id="g">Guardar red</button></main>`,
+cierre:()=>top_('Terminar jornada','jornada')+`<main>
+<section class="tot"><span>Total del día</span><b>${n(total())} m²</b><span>${['Disco','Lanza'].map(m=>[m,total(x=>x.metodo==m)]).filter(x=>x[1]).map(x=>x[0]+' '+n(x[1])+' m²').join(' · ')}</span><span>${s.ini} a ${s.fin}</span></section>
+<section><h2>Firma del servicio</h2><p class="mu">${s.equipo[0]}</p><canvas data-f="serv" aria-label="Firma del servicio"></canvas><button class="lk" data-b="serv">Borrar firma</button></section>
+<section><h2>Firma del centro</h2><label class="f"><span>Nombre del supervisor del centro</span><input id="sup" value="${esc(s.sup)}" autocomplete="off"></label><canvas data-f="cen" aria-label="Firma del centro"></canvas><button class="lk" data-b="cen">Borrar firma</button></section>
+<button class="main ok" data-ir="pdf" id="fin">Finalizar y crear PDF</button><p class="mu" id="falta"></p></main>`,
+pdf:()=>top_('Ficha lista')+`<main><p class="av">Ficha LR-0001 creada. Queda guardada en el Historial.</p>
+<section class="pdf"><div class="row"><h2>Planilla de trabajo diario</h2><b>LR-0001</b></div>
+<div class="row"><span>Fecha: <b>${fecha()}</b></span><span>Centro: <b>${s.centro}</b></span></div>
+<div class="row"><span>Ingreso: <b>${s.ini}</b></span><span>Salida: <b>${s.fin}</b></span></div>
+<span>Operarios: <b>${s.equipo.join(', ')}</b></span>
+<table><tr><th>Jaula</th><th>Red</th><th>Código</th><th>Lavado</th><th>m²</th></tr>${s.redes.map(x=>`<tr><td>${x.jaula}</td><td>${x.tipo}${x.parte?' '+x.parte.toLowerCase():''}</td><td>${esc(x.cod||'—')}</td><td>${x.metodo}, ${x.prof} m</td><td>${n(m2(x))}</td></tr>`).join('')}
+${['Disco','Lanza'].map(m=>[m,total(x=>x.metodo==m)]).filter(x=>x[1]).map(x=>`<tr><td colspan="4">Total ${x[0].toLowerCase()}</td><td>${n(x[1])}</td></tr>`).join('')}<tr><td colspan="4"><b>Total</b></td><td><b>${n(total())}</b></td></tr></table>
+<div class="fi"><div><img src="${s.firmas.serv}" alt="Firma del servicio">${s.equipo[0]}<br><span class="mu">Servicio</span></div><div><img src="${s.firmas.cen}" alt="Firma del centro">${esc(s.sup)}<br><span class="mu">Centro</span></div></div></section>
+<button class="main" data-a="wsp">Compartir por WhatsApp</button><p class="mu" id="msg" role="status"></p>
+<button class="sec" data-a="otra">Probar de nuevo</button></main>`};
+const $=q=>document.querySelector(q);
+function calc(){const v=m2(r),p=r.tipo=='Pecera';$('#calc').innerHTML=`<b>${n(v)} m²</b><span class="mu">${r.ancho||0} m de ancho × ${p?'4 paredes':'1 pared'} × ${r.prof} m</span>`;$('#g').disabled=!(v>0&&r.jaula)}
+function falta(){const f=[!s.firmas.serv&&'la firma del servicio',!s.sup.trim()&&'el nombre del supervisor del centro',!s.firmas.cen&&'la firma del centro'].filter(Boolean);$('#fin').disabled=f.length>0;$('#falta').textContent=f.length?'Falta '+f.join(', ')+'.':''}
+function ver(arriba){$('#app').innerHTML=V[pant]();if(arriba)scrollTo(0,0);if(pant=='red')calc();if(pant=='cierre'){document.querySelectorAll('canvas').forEach(firma);falta()}}
+function firma(c){const d=devicePixelRatio||1,k=c.dataset.f,x=c.getContext('2d');c.width=c.clientWidth*d;c.height=c.clientHeight*d;x.scale(d,d);x.lineWidth=2.4;x.lineCap='round';x.strokeStyle='#123';
+ if(s.firmas[k]){const i=new Image;i.onload=()=>x.drawImage(i,0,0,c.clientWidth,c.clientHeight);i.src=s.firmas[k]}
+ let on=0,mov=0;c.onpointerdown=e=>{on=1;mov=0;c.setPointerCapture(e.pointerId);x.beginPath();x.moveTo(e.offsetX,e.offsetY)};
+ c.onpointermove=e=>{if(on){mov=1;x.lineTo(e.offsetX,e.offsetY);x.stroke()}};
+ c.onpointerup=c.onpointercancel=()=>{if(on&&mov){s.firmas[k]=c.toDataURL();falta()}on=0}}
+const cod=()=>{r.cod=codigos[r.jaula+r.tipo]||''};
+document.onclick=e=>{const b=e.target.closest('button');if(!b||b.disabled)return;const d=b.dataset;
+ if(d.k){if(d.k=='centro')s.centro=d.v;else{r[d.k]=d.v;if(d.k=='tipo'){r.parte=d.v=='Lobera'?'Lateral':'';r.ancho=40}if(d.k=='tipo'||d.k=='jaula')cod()}return ver()}
+ if(d.p){r.prof=Math.max(1,r.prof+ +d.p);return ver()}
+ if(d.q){s.redes.splice(+d.q,1);return ver()}
+ if(d.b){delete s.firmas[d.b];return ver()}
+ if(d.a=='iniciar')s.ini=hora();if(d.a=='cerrar')s.fin=hora();
+ if(d.a=='agregar'){const u=s.redes.at(-1);r={tipo:u?.tipo||'Pecera',parte:u?.parte||'',jaula:'',metodo:u?.metodo||'Disco',prof:u?.prof||10,ancho:u?.ancho||40,cod:''};pant='red';return ver(1)}
+ if(d.a=='guardar'){if(r.cod)codigos[r.jaula+r.tipo]=r.cod;s.redes.push(r);pant='jornada';return ver(1)}
+ if(d.a=='wsp'){$('#msg').textContent='En la app real, aquí se abre WhatsApp con el PDF para elegir el grupo.';return}
+ if(d.a=='otra'){nuevo();return ver(1)}
+ if(d.ir){pant=d.ir;ver(1)}};
+document.oninput=e=>{const t=e.target;if(t.id=='cod')r.cod=t.value;if(t.id=='ancho'){r.ancho=Math.max(0,+t.value||0);calc()}if(t.id=='sup'){s.sup=t.value;falta()}
+ if(t.type=='checkbox'){s.equipo=[...document.querySelectorAll('.chk input:checked')].map(x=>x.value);$('.main').disabled=!s.equipo.length}};
+nuevo();ver();
+</script></body></html>

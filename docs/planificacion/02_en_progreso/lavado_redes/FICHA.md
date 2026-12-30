@@ -53,8 +53,8 @@ Detalle por red (los códigos son lectura de letra manuscrita, por confirmar):
 ## Qué se deduce
 
 - **Metros por red:** en la 003070, 400 + 400 = 800 y el total es 1600; calza si las dos tapas también son de 400 m².
-  En la 003630 calzarían 1600 por malla. Podría haber un valor fijo por tipo de red (sin confirmar).
-- **"A 10 metros"** parece la profundidad del lavado (sin confirmar).
-- **Los números no siguen la fecha:** 003070 es del 19/12 y 003630 del 20/12. Probablemente hay varios talonarios en uso.
+  En la 003630 calzarían 1600 por malla. Confirmado: ver el cálculo en [FLUJO.md](FLUJO.md).
+- **"A 10 metros"** es la profundidad del lavado (confirmado).
+- **Los números no siguen la fecha:** 003070 es del 19/12 y 003630 del 20/12. Cada operario tiene su propio talonario (confirmado).
 - **El supervisor del servicio también es operario** en las dos fichas.
 - El firmante del centro es distinto en cada ficha.

@@ -4,27 +4,33 @@
 
 ## Hoy
 
-1. El equipo llega al centro y anota la hora de ingreso (?).
-2. Lava las redes de una o más jaulas (?).
-3. Al final de la jornada, alguien (?) llena una sola ficha a mano y detalla las mallas en Observaciones.
-4. Firman el supervisor del servicio y el del centro.
-5. Le sacan una foto y la mandan por WhatsApp a (?).
-6. Quien la recibe hace (?): la archiva, la pasa a Excel, cobra con ella.
+1. Cada operario tiene su talonario y su lugar de trabajo.
+2. Lavan redes peceras o loberas de una o más jaulas, con disco o con lanza.
+3. El operario llena una ficha por día, detalla las redes en Observaciones y la firma. También firma el centro.
+4. Manda la foto a un grupo de WhatsApp donde están la encargada de la empresa mandante, el jefe de servicio
+   (Vicente), el operario y el centro de cultivo.
 
-## Con la app (borrador)
+## Con la app
 
-1. **Nueva planilla.** Fecha de hoy y el usuario como supervisor del servicio, ya puestos. Se elige centro, faena y
-   estado del puerto.
-2. **Equipo.** Se marcan los operarios; quedan guardados para la próxima vez. El supervisor puede ser operario.
-3. **Horas.** Un ingreso y un egreso; "+ agregar otro tramo" solo si se usa.
-4. **Redes lavadas.** Una fila por red: jaula, parte (malla, lateral lobera, tapa…), código, método, profundidad y m².
-   "Duplicar fila" para no reescribir. El total se suma solo.
-5. **Observaciones.** Texto libre, solo para lo que no cabe arriba. Fotos opcionales si las piden.
-6. **Firmas.** Supervisor del servicio y supervisor del centro (nombre + firma en pantalla).
-7. **Finalizar.** Al haber conexión se sincroniza, recibe su número y se genera el PDF, que se comparte por WhatsApp.
+Idea de Mati (2026-12-28): **no calcar la ficha**, sino estandarizar el flujo. La persona registra su trabajo y la
+ficha se arma sola. Maqueta: [maqueta/lavado-de-redes.html](maqueta/lavado-de-redes.html).
 
-Hasta finalizar queda como borrador en el teléfono, también sin señal.
+1. **Iniciar jornada.** Centro y operarios. Fecha y hora de ingreso se ponen solas.
+2. **Agregar red**, a medida que lavan o todas al final: tipo, jaula, método y profundidad. La app sugiere el código y
+   calcula los m².
+3. **Terminar jornada.** Resumen con total y subtotal por método, hora de salida automática y dos firmas.
+4. **Compartir.** PDF con número, al mismo grupo de WhatsApp, y queda en el Historial.
 
-**Punto a resolver:** en la app el número lo asigna Supabase y el PDF solo sale con número real. Si en el centro no
-hay señal, no podrían mandar el PDF hasta tener conexión. La foto por WhatsApp hoy también necesita señal, así que
-puede no ser problema, pero hay que preguntarlo.
+## Cálculo de m²
+
+| Red | Fórmula | A 10 m | Comprobado con |
+|---|---|---|---|
+| Pecera | 40 m de ancho × 4 paredes × profundidad | 1600 m² | Ficha 003630: 2 mallas = 3200 |
+| Lobera | ancho × 1 pared × profundidad | 400 m² si el ancho es 40 | Ficha 003070: 4 redes = 1600 |
+
+El ancho de la lobera es editable: Vicente dice que es variable. Se guardan ancho, paredes, profundidad y resultado.
+
+## Código de la red
+
+Cada red tiene su código y cambia con el cambio de redes, cada 6 meses. La app recuerda el último código por jaula y
+tipo de red, y se corrige cuando cambia. Cada ficha guarda el código que tenía ese día.
