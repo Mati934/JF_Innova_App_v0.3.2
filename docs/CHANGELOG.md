@@ -7,6 +7,7 @@
 
 ## 2026-12-30
 
+- [App] Versión 0.8.4+71 subida a Firebase App Distribution (ahora-si-solo-yo, solo prueba de Mati) y a App Store Connect por Codemagic.
 - [Lavado de redes] Módulo nuevo, por ahora solo en Servimaf y JF Innova para probar: ficha diaria con personal, redes lavadas, m² calculados y firmas del servicio y del centro. Cada red nueva sale igual a la anterior y solo pide jaula y código. La hora de ingreso se pone sola al abrir y la de salida al finalizar. Al terminar crea un PDF de una hoja (LR-NNNN) para compartir. Funciona sin señal.
 - [Historial] Lavado de redes estrena una tarjeta más simple, con los m² en grande y botones para ver y compartir el PDF. Los demás módulos siguen igual.
 - [Historial] La tarjeta de Lavado de redes dice cuántas redes de cada tipo se lavaron y con qué ("2 peceras con disco"), separa mejor sus partes y ya no muestra la empresa.
