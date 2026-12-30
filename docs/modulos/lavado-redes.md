@@ -3,7 +3,7 @@
 > **Para qué es:** Ficha del módulo Lavado de redes: qué hace hoy, reglas de negocio, tablas, pantallas y pendientes.
 
 > Clave: `LAVADO_REDES` · Estado: en desarrollo (migración ejecutada 2026-12-30; falta probar en teléfono y publicar) · Última revisión: 2026-12-30
-> Empresas con el módulo (2026-12-30): Servimaf, solo para probar.
+> Empresas con el módulo (2026-12-30): Servimaf y JF Innova, para probar.
 
 ## Qué hace
 
