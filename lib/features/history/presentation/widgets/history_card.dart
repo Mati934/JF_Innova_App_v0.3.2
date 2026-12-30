@@ -4,6 +4,9 @@ import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'package:jf_innova_app/core/theme/app_theme.dart';
+
+import '../../../lavado_redes/domain/lavado_redes_models.dart';
+import 'tarjeta_historial.dart';
 // NOTA: la generación de tickets desde inspecciones de buceo/embarcación es
 // 100% automática (ver sync_service.dart _generarTicketsAutomaticosFinalizados),
 // por eso esta tarjeta ya no ofrece un botón manual "Generar ticket".
@@ -18,10 +21,32 @@ class HistoryCard extends StatelessWidget {
 
   const HistoryCard({super.key, required this.item, this.showEmpresa = false});
 
+  Widget _lavadoRedes() {
+    final d = item['detalle'];
+    final detalle = d is Map ? Map<String, dynamic>.from(d) : null;
+    return TarjetaHistorial(
+      tipo: 'Lavado de redes',
+      icono: Icons.grid_on_rounded,
+      color: kLavadoRedesColor,
+      titulo: item['ubicacion']?.toString() ?? 'Sin centro',
+      fecha: DateTime.tryParse(item['fecha_realizacion']?.toString() ?? ''),
+      folio: item['numero_reporte']?.toString(),
+      cifra: detalle == null
+          ? null
+          : '${formatoNumero(detalle['total_m2'] as num?)} m²',
+      detalle: detalle == null ? null : textoRedes(detalle),
+      persona: item['inspector_nombre']?.toString(),
+      empresa: showEmpresa ? item['empresa_nombre']?.toString() : null,
+      pdfUrl: item['pdf_url']?.toString(),
+      pendiente: item['subido'] != 1,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final modulo = item['modulo']?.toString() ?? 'Registro';
     final tipoRegistro = item['tipo_registro']?.toString() ?? '';
+    if (tipoRegistro == kLavadoRedesModulo) return _lavadoRedes();
     final esInspeccion = modulo == 'Inspección';
 
     final folio = item['numero_reporte']?.toString();

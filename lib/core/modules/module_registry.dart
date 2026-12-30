@@ -9,6 +9,8 @@ import '../../features/extintores/presentation/screens/extintor_form_screen.dart
 import '../../features/prosesso/presentation/screens/prosesso_form_screen.dart';
 import '../../features/hidroser/presentation/screens/hidroser_module_screen.dart';
 import '../../features/ast/presentation/screens/ast_module_screen.dart';
+import '../../features/lavado_redes/domain/lavado_redes_models.dart';
+import '../../features/lavado_redes/presentation/screens/lavado_redes_form_screen.dart';
 import '../../features/registro_inmersiones/presentation/screens/registro_inmersion_module_screen.dart';
 import '../../features/turno/presentation/screens/turno_module_screen.dart';
 import '../../features/buceo_equipment/presentation/screens/buceo_equipment_module_screen.dart';
@@ -156,6 +158,14 @@ class ModuleRegistry {
       icon: Icons.scuba_diving,
       color: const Color(0xFF00507A),
       screenBuilder: (_) => const RegistroInmersionModuleScreen(),
+    ),
+    ModuleDefinition(
+      moduleKey: kLavadoRedesModulo,
+      title: 'Lavado de redes',
+      subtitle: 'Ficha de trabajo diario',
+      icon: Icons.grid_on_rounded,
+      color: kLavadoRedesColor,
+      screenBuilder: (_) => const LavadoRedesFormScreen(),
     ),
     ModuleDefinition(
       moduleKey: 'TURNO',

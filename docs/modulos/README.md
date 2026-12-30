@@ -23,6 +23,7 @@ archivos principales y pendientes. **Antes de trabajar en un módulo, leer su fi
 | [AST](ast.md) | `AST` | En producción |
 | [Equipamiento de Buceo](equipamiento-buceo.md) | `BUCEO_EQUIPAMIENTO` | Implementado, bajo uso |
 | [Registro de inmersiones](registro-inmersiones.md) | `REGISTRO_INMERSIONES` | En desarrollo (migración ejecutada 2026-11-18; falta prueba y publicar) |
+| [Lavado de redes](lavado-redes.md) | `LAVADO_REDES` | En desarrollo, solo en Servimaf (migración ejecutada 2026-12-30; falta prueba y publicar) |
 | [Turno](turno.md) | `TURNO` | En desarrollo (migración ejecutada 2026-11-24; falta prueba y publicar) |
 | [Actividades Formativas](actividades-formativas.md) | `ACTIVIDADES_FORMATIVAS` | En producción, en ajustes |
 | [Checklists Configurables](checklists-configurables.md) | nodos por empresa | Piloto |

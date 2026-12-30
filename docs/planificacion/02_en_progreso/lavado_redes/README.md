@@ -3,8 +3,8 @@
 > **Para qué es:** Carpeta única del posible módulo de lavado de redes: contexto, lo pedido, la ficha en papel,
 > el flujo y lo que falta preguntar.
 
-Estado (2026-12-28): **levantando requisitos**. Nada programado, sin plazo ni precio comprometidos.
-Vicente ya respondió las preguntas principales y hay una maqueta. Próximo paso: que la pruebe y corrija.
+Estado (2026-12-30): **módulo programado**, habilitado solo en Servimaf. Falta probarlo en teléfono (Mati y su tío) antes de
+responderle a Vicente. Qué hace hoy: [ficha del módulo](../../../modulos/lavado-redes.md). Sin plazo ni precio comprometidos.
 
 ## Contexto
 
@@ -18,6 +18,7 @@ Vicente ya respondió las preguntas principales y hay una maqueta. Próximo paso
 
 | Archivo | Qué tiene |
 |---|---|
+| [PLAN.md](PLAN.md) | **El módulo en la app**: pantalla, reglas, datos, Historial y qué falta decidir. |
 | [REQUISITOS.md](REQUISITOS.md) | Lo pedido, con su origen, y lo que solo suponemos. |
 | [FICHA.md](FICHA.md) | Los campos de la ficha en papel, uno por uno, y sus dudas. |
 | [FLUJO.md](FLUJO.md) | Cómo trabajan hoy y borrador de cómo sería con la app. |
@@ -33,7 +34,7 @@ Vicente ya respondió las preguntas principales y hay una maqueta. Próximo paso
 - Patrón más parecido para el detalle: [Registro de inmersiones](../../../modulos/registro-inmersiones.md) (encabezado,
   varias personas, varias filas por persona, borrador sin señal, PDF y número por empresa). No tiene firmas; para eso,
   el patrón de Registro de Visita.
-- Confirmado con las dos fichas llenas (2026-12-28). Diseñar tablas después de que Vicente pruebe la maqueta.
+- Confirmado con las dos fichas llenas (2026-12-28). Tablas propuestas en el plan.
 
 ## Decisiones tomadas
 
@@ -41,3 +42,6 @@ Vicente ya respondió las preguntas principales y hay una maqueta. Próximo paso
 |---|---|---|
 | 2026-12-28 | Crear esta carpeta para reunir requisitos, ficha y flujo. | Mati |
 | 2026-12-28 | No calcar la ficha: estandarizar el flujo y que la ficha se arme sola. | Mati |
+| 2026-12-30 | Se descarta la maqueta como piloto: se hace como módulo de la app, en un solo formulario y sin "Iniciar jornada". | Mati |
+| 2026-12-30 | Plan aprobado. Red nueva igual a la anterior (solo jaula y código); ingreso = hora de abrir el módulo, con un selector más simple; tarjeta nueva en el Historial; PDF de una hoja con las firmas al pie y "Generado por Servimaf". | Mati |
+| 2026-12-30 | Cuenta compartida para el piloto. Empresa y usuario se crean al final; primero se prueba en Servimaf. Corregir fichas finalizadas queda fuera. | Mati |

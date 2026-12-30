@@ -2,7 +2,7 @@
 
 > **Para qué es:** Ficha del módulo Historial: qué hace hoy, reglas de negocio, tablas, pantallas y pendientes.
 
-> Clave: `HISTORY` · Estado: en producción · Solo online · Última revisión: 2026-12-08
+> Clave: `HISTORY` · Estado: en producción · Solo online · Última revisión: 2026-12-30
 > Empresas con el módulo (2026-10-22): todas menos Hidroser.
 
 ## Qué hace
@@ -42,6 +42,8 @@ pendiente de confirmar). Catálogos de filtros: `centros`, `usuarios`, `embarcac
 ## Pantallas
 
 `HistoryScreen` con `HistoryCard` y filtros (`CustomFilterSheet`).
+Desde 2026-12-30 Lavado de redes usa `TarjetaHistorial` (lugar y cifra principal arriba, ver y compartir el PDF). No tiene
+nada propio del módulo: es el diseño al que se pueden pasar las demás. Su cifra viene de la columna `detalle` de la RPC.
 
 ## Archivos principales
 

@@ -192,6 +192,7 @@ class _PendingTile extends StatelessWidget {
     if (up.contains('EXTINTOR')) return Icons.fire_extinguisher;
     if (up.contains('VISITA')) return Icons.assignment_outlined;
     if (up.contains('HIDROSER')) return Icons.engineering;
+    if (up.contains('LAVADO')) return Icons.grid_on_rounded;
     if (up.contains('BUCEO')) return Icons.scuba_diving;
     if (up.contains('AST')) return Icons.health_and_safety;
     if (up.contains('MERIEUX')) return Icons.assignment;
@@ -200,9 +201,12 @@ class _PendingTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final modulo = item['modulo']?.toString() ?? 'MODULO';
+    final clave = item['modulo']?.toString() ?? 'MODULO';
+    final modulo = clave == 'LAVADO_REDES' ? 'Lavado de redes' : clave;
     final estado = item['estado_final']?.toString() ?? 'Pendiente';
-    final tipo = item['tipo_actividad']?.toString() ?? modulo;
+    final tipo = clave == 'LAVADO_REDES'
+        ? modulo
+        : item['tipo_actividad']?.toString() ?? modulo;
     final motivo = item['motivo']?.toString() ?? 'Pendiente de sincronizar';
     final numero = item['numero_reporte']?.toString();
 

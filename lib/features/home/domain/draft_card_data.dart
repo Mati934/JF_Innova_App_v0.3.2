@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../configurable_checklists/presentation/checklist_icons.dart';
+import '../../lavado_redes/domain/lavado_redes_models.dart';
 
 /// Tipos de borradores que pueden aparecer en el Home.
 enum DraftKind {
@@ -17,6 +18,7 @@ enum DraftKind {
   hidroserGruaHorquilla,
   buceoEquipamiento,
   registroInmersiones,
+  lavadoRedes,
   checklistConfigurable,
   actividadFormativa,
   desconocido,
@@ -75,6 +77,8 @@ class DraftCardData {
       case DraftKind.buceoEquipamiento:
       case DraftKind.registroInmersiones:
         return Icons.scuba_diving;
+      case DraftKind.lavadoRedes:
+        return Icons.grid_on_rounded;
       case DraftKind.checklistConfigurable:
         return Icons.fact_check_outlined;
       case DraftKind.visitaTecnica:
@@ -117,6 +121,8 @@ class DraftCardData {
         return const Color(0xFF005B8A);
       case DraftKind.registroInmersiones:
         return const Color(0xFF00507A);
+      case DraftKind.lavadoRedes:
+        return kLavadoRedesColor;
       case DraftKind.checklistConfigurable:
         return Colors.teal.shade700;
       case DraftKind.visitaTecnica:

@@ -11,6 +11,7 @@ import '../../../visits/data/repositories/local_visit_repository.dart';
 import '../../../extintores/data/repositories/local_extintor_repository.dart';
 import '../../../hidroser/data/repositories/local_hidroser_repository.dart';
 import '../../../buceo_equipment/data/repositories/local_buceo_equipment_repository.dart';
+import '../../../lavado_redes/data/lavado_redes_repository.dart';
 import '../../../registro_inmersiones/data/repositories/local_registro_inmersion_repository.dart';
 import '../../../prosesso/data/repositories/local_prosesso_repository.dart';
 import '../../../configurable_checklists/data/repositories/local_configurable_checklist_repository.dart';
@@ -30,6 +31,7 @@ class HomeController extends ChangeNotifier {
   final _hidroserRepo = LocalHidroserRepository();
   final _buceoRepo = LocalBuceoEquipmentRepository();
   final _inmersionRepo = LocalRegistroInmersionRepository();
+  final _lavadoRepo = LavadoRedesRepository();
   final _prosessoRepo = LocalProsessoRepository();
   final _configurableChecklistRepo = LocalConfigurableChecklistRepository();
   final _connectivity = ConnectivityService();
@@ -118,6 +120,7 @@ class HomeController extends ChangeNotifier {
             ? Future.value(<Map<String, dynamic>>[])
             : _configurableChecklistRepo.getDrafts(empresaId),
         _inmersionRepo.getBorradores(UserSession().userId),
+        _lavadoRepo.getBorradores(UserSession().userId),
       ]);
 
       final inspecciones = resultados[0].map(DraftCardMapper.fromInspeccion);
@@ -132,6 +135,7 @@ class HomeController extends ChangeNotifier {
       final inmersiones = resultados[7].map(
         DraftCardMapper.fromRegistroInmersiones,
       );
+      final lavados = resultados[8].map(DraftCardMapper.fromLavadoRedes);
 
       // Fusionamos y ordenamos por fecha (del más reciente al más antiguo)
       borradores = [
@@ -143,6 +147,7 @@ class HomeController extends ChangeNotifier {
         ...buceo,
         ...checklistsConfigurables,
         ...inmersiones,
+        ...lavados,
       ]..sort((a, b) => b.fecha.compareTo(a.fecha));
     } catch (e) {
       debugPrint("❌ Error cargando borradores combinados: $e");
@@ -182,6 +187,9 @@ class HomeController extends ChangeNotifier {
           break;
         case DraftKind.registroInmersiones:
           await _inmersionRepo.eliminarBorrador(id);
+          break;
+        case DraftKind.lavadoRedes:
+          await _lavadoRepo.eliminarBorrador(id);
           break;
         case DraftKind.visitaTecnica:
         case DraftKind.visitaChecklistElectricidad:

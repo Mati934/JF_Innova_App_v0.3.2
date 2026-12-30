@@ -88,6 +88,22 @@ Trigger `trg_registro_inmersion_numero` (número al pasar a `Finalizado`, no gas
 `trg_actividades_baja_registro_inmersion` (si la inspección pasa a `Eliminada`, el registro también).
 Rama `Registro de inmersiones` en `historial_unificado`.
 
+## Lavado de redes
+
+Desde 2026-12-30 (SQLite v74). Creadas por `supabase_migration_lavado_redes_v1.sql` (**ejecutada el 2026-12-30**).
+Ficha: [lavado-redes](../modulos/lavado-redes.md).
+
+| Supabase | Local | Contenido | Filas |
+|---|---|---|---:|
+| `lavado_redes_fichas` | `lavado_redes_fichas_pendientes` | Una por jornada: fecha, centro escrito, puerto, talonario, ingreso y salida (+ `_editada`), nombres de quienes firman, `total_m2`, `correlativo`, PDF. Las firmas (imagen) solo en local. | 0 |
+| `lavado_redes_operarios` | `lavado_redes_operarios_pendientes` | Una fila por persona: RUT normalizado y nombre. | 0 |
+| `lavado_redes_detalle` | `lavado_redes_detalle_pendientes` | Una fila por red: tipo, parte, jaula, código, método, ancho, paredes, profundidad, `m2`, `m2_manual`. | 0 |
+| función `lavado_redes_sugerencias(p_empresa_id)` | `lavado_redes_sugerencias` | Centros, personas, firmantes y códigos ya usados en la empresa (JSON). | — |
+
+RLS: cada cuenta escribe lo suyo; el admin lee lo de sus empresas. Trigger `trg_lavado_redes_numero` (LR-NNNN al quedar
+`Finalizado`, no gasta números en reintentos). Rama `Lavado de redes` en `historial_unificado`, que desde esta migración tiene
+la columna general `detalle` (jsonb; NULL en los demás módulos) y `historial_autorizado` la devuelve.
+
 ## Turno
 
 Desde 2026-11-24 (app v67 local). Tabla de Supabase creada por `supabase_migration_turno_v1.sql` (**ejecutada el

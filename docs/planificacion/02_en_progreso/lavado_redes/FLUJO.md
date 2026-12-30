@@ -12,14 +12,9 @@
 
 ## Con la app
 
-Idea de Mati (2026-12-28): **no calcar la ficha**, sino estandarizar el flujo. La persona registra su trabajo y la
-ficha se arma sola. Maqueta: [maqueta/lavado-de-redes.html](maqueta/lavado-de-redes.html).
-
-1. **Iniciar jornada.** Centro y operarios. Fecha y hora de ingreso se ponen solas.
-2. **Agregar red**, a medida que lavan o todas al final: tipo, jaula, método y profundidad. La app sugiere el código y
-   calcula los m².
-3. **Terminar jornada.** Resumen con total y subtotal por método, hora de salida automática y dos firmas.
-4. **Compartir.** PDF con número, al mismo grupo de WhatsApp, y queda en el Historial.
+Idea de Mati (2026-12-28): **no calcar la ficha**, sino estandarizar el flujo. Desde 2026-12-30 va como un formulario
+de la app, sin paso "Iniciar jornada": datos → personal → redes → horario → firmas → finalizar → compartir el PDF al mismo grupo.
+Detalle en [PLAN.md](PLAN.md). La [maqueta](maqueta/lavado-de-redes.html) quedó como referencia.
 
 ## Cálculo de m²
 

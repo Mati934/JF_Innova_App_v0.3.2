@@ -5,6 +5,11 @@
 > Desde esa fecha se mantiene con la skill `documentar-app`.
 > Formato: `## AAAA-MM-DD` + líneas `- [Módulo] qué cambió para el usuario`.
 
+## 2026-12-30
+
+- [Lavado de redes] Módulo nuevo, por ahora solo en Servimaf para probar: ficha diaria con personal, redes lavadas, m² calculados y firmas del servicio y del centro. Cada red nueva sale igual a la anterior y solo pide jaula y código. La hora de ingreso se pone sola al abrir y la de salida al finalizar. Al terminar crea un PDF de una hoja (LR-NNNN) para compartir. Funciona sin señal.
+- [Historial] Lavado de redes estrena una tarjeta más simple, con los m² en grande y botones para ver y compartir el PDF. Los demás módulos siguen igual.
+
 ## 2026-12-28
 
 - [App] Versión 0.8.3+70 subida a Firebase App Distribution (testeo-yashin). Incluye lo de la 0.8.2, que ese grupo no había recibido.

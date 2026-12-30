@@ -29,6 +29,7 @@
 | `AST` | AST – Análisis Seguro de Trabajo | [ficha](modulos/ast.md) |
 | `BUCEO_EQUIPAMIENTO` | Eq. Buceo – SAL / SAM | [ficha](modulos/equipamiento-buceo.md) |
 | `REGISTRO_INMERSIONES` | Registro de inmersiones – Profundidad y tiempo por buzo (también contador en `numeradores_informe`; folio `RI-NNNN`) | [ficha](modulos/registro-inmersiones.md) |
+| `LAVADO_REDES` | Lavado de redes – Ficha de trabajo diario (también contador en `numeradores_informe`; folio `LR-NNNN`) | [ficha](modulos/lavado-redes.md) |
 | `TURNO` | Turno – Ingreso y salida | [ficha](modulos/turno.md) |
 | `TICKETS` | Tickets | [ficha](modulos/tickets.md) |
 | `HISTORY` | Historial | [ficha](modulos/historial.md) |
@@ -76,6 +77,11 @@ Las etiquetas visibles salen de `lib/features/visits/domain/visit_checklist_labe
 | Turno | `ACTIVO`, `CERRADO` | Turno activo / Mis turnos ("vencido" se calcula, no se guarda) | Check en `turnos.estado` + `TurnoEstado` en código |
 | Origen del registro de inmersiones | `AVISO_FINALIZAR`, `TARJETA_INICIO` | — (aviso al finalizar la inspección / tarjeta de Inicio) | Check en `registros_inmersion.origen` + `RegistroInmersionOrigen` |
 | Tipo de foto de inmersión | `PROFUNDIMETRO`, `DISPOSITIVO`, `BUZO_GENERAL`, `GENERAL` | Profundímetro, Dispositivo, Foto del buzo, Galería general | Check en `registro_inmersion_fotos.tipo` + `RegistroInmersionFotoTipo` |
+| Lavado de redes | `Borrador` (solo en el teléfono), `Finalizado`, `Eliminada` | Borrador / Finalizado | Check en `lavado_redes_fichas.estado_final` + `LavadoEstado` |
+| Tipo de red | `PECERA`, `LOBERA`, `OTRA` | Red pecera, Red lobera, Otra (texto) | Check en `lavado_redes_detalle.tipo_red` + `TipoRed` |
+| Parte de la lobera | `LATERAL`, `TAPA_FRONTAL`, `CIELO`, `OTRA` | Lateral, Tapa frontal, Cielo, Otra (texto) | Check en `lavado_redes_detalle.parte` + `ParteRed` |
+| Método de lavado | `DISCO`, `LANZA`, `OTRO` | Disco, Lanza, Otro (texto) | Check en `lavado_redes_detalle.metodo` + `MetodoLavado` |
+| Estado del puerto | `NORMAL`, `CERRADO`, `OTRO` | Normal, Cerrado, Otro (texto) | Check en `lavado_redes_fichas.estado_puerto` + `EstadoPuerto` |
 | Vía de subsanación | `TICKET`, `INSPECCION` (2026-12-17) | "Subsanado" / "Subsanado en inspección" | `ticket_items.subsanado_via` y `ticket_item_subsanaciones.via` (checks), `supabase_migration_tickets_subsanar_en_inspeccion_v1.sql` (aplicada 2026-12-17); `TicketItemModel.subsanadoVia` |
 | Acción del historial de ticket | `TOMADO`, `SOLTADO`, `FINALIZADO`, `REVISADO_APROBADO`, `REVISADO_RECHAZADO`, `REABIERTO`, `NUEVA_OCURRENCIA`, `SUBSANADO_EN_INSPECCION` (2026-12-17) | "Subsanó en inspección (envió a revisión)" | Check `ticket_historial_tomas_accion_check` + `TicketHistorialAccion`; dashboard `TICKET_ACCION_LABELS` |
 | Tipo de ticket | `REVISION_OBSERVACIONES`, `SOLICITUD` | Revisión de observaciones, Solicitud | Check `tickets_tipo_ticket_check` |

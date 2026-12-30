@@ -25,6 +25,8 @@ Todas las piezas, salvo `CampoSeleccion`, están en `lib/shared/widgets/formular
 | `CampoSeleccion<T>` + `OpcionSeleccion` (`campo_seleccion.dart`) | **Toda lista desplegable.** Abre una hoja inferior y muestra buscador si hay más de 8 opciones. Trabaja con ids, no con textos. Reemplaza a `CustomDropdown` y `DropdownButton`. |
 | `CampoTexto` | Todo campo de texto. Mismo aspecto que `CampoSeleccion`: fondo blanco, radio 14, ícono en el color del módulo, `opcional: true` agrega "· opcional", `errorText` para validar. Acepta `controller` o `valorInicial`. |
 | `CampoToque` | Campo que se toca para elegir fecha u hora (abre el selector). Muestra el valor en grande, o `vacio` en gris. |
+| `elegirHora` (`selector_hora.dart`) | Hora con dos ruedas (minutos de 5 en 5) y botón "Ahora", en vez del reloj de Material. Se estrenó en Lavado de redes. |
+| `CampoSugerencias` (`campo_sugerencias.dart`) | Texto libre que ofrece lo ya usado y pregunta "¿Quisiste decir…?". |
 | `SegmentosFormulario<T>` | 2–3 opciones cortas y fijas (Abierto/Cerrado, Automático/Habilitar/Suspender). Se tocan sin abrir nada y funcionan con guantes. Acepta `null` como opción. |
 | `SeccionFormulario` | Bloque blanco con borde suave y título en el color del módulo. Una sección por tema. Opcionales: `icono` (cuadrito de color a la izquierda), `subtitulo` (ej. "3 integrantes") y `accion` (botón a la derecha, ej. "Agregar" con `FilledButton.tonalIcon`). |
 | `RotuloFormulario` | Rótulo chico dentro de una sección para separar subgrupos ("Compresor 1", "Verificaciones críticas"). |

@@ -49,8 +49,8 @@ la clasificacion indicada aqui.
   estado actual, propuesta, pesos y pautas; pre zarpe hecho en código (2026-12-08).
 - [Cronograma / programa de trabajo](02_en_progreso/cronograma/README.md) — carpeta con requisitos, plan
   vigente (2026-12-07), dashboard y el Excel; en definicion, falta revisar el Excel real.
-- [Lavado de redes (planilla de trabajo diario)](02_en_progreso/lavado_redes/README.md) — posible piloto para el
-  servicio Manaris (Chiloe); levantando requisitos.
+- [Lavado de redes (planilla de trabajo diario)](02_en_progreso/lavado_redes/README.md) — piloto para el
+  servicio Manaris (Chiloe); modulo programado, en prueba en Servimaf (2026-12-30).
 - [Boceto de Tickets por Area](03_por_realizar/BOCETO_TICKETS_POR_AREA.md).
 - [Criticidad fija por pregunta (AquaChile)](03_por_realizar/CRITICIDAD_BACKLOG.md) —
   analisis 2026-11-08: bloquear desde ahora en buceo o embarcacion (por confirmar), no sobrescribir el historial;

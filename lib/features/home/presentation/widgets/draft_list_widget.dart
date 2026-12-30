@@ -15,6 +15,7 @@ import '../../../buceo_equipment/presentation/screens/buceo_equipment_form_scree
 import '../../../configurable_checklists/data/repositories/local_configurable_checklist_repository.dart';
 import '../../../configurable_checklists/presentation/screens/generic_checklist_form_screen.dart';
 import '../../../formative_activities/presentation/screens/formative_activity_form_screen.dart';
+import '../../../lavado_redes/presentation/screens/lavado_redes_form_screen.dart';
 import '../../../registro_inmersiones/presentation/screens/registro_inmersion_form_screen.dart';
 
 class DraftListWidget extends StatelessWidget {
@@ -144,6 +145,8 @@ class DraftListWidget extends StatelessWidget {
       case DraftKind.actividadFormativa:
         destino = FormativeActivityFormScreen(activityId: card.id);
         break;
+      case DraftKind.lavadoRedes:
+        destino = LavadoRedesFormScreen(fichaId: card.id);
       case DraftKind.registroInmersiones:
         destino = RegistroInmersionFormScreen(registroId: card.id);
         break;

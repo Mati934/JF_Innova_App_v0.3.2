@@ -9,7 +9,7 @@ class DatabaseHelper {
   static Database? _database;
 
   static const int _dbVersion =
-      73; // Incrementa este número cada vez que hagas un cambio en la estructura de la base de datos
+      74; // Incrementa este número cada vez que hagas un cambio en la estructura de la base de datos
   static const String _dbName = 'jfinnova_v18_local.db';
 
   DatabaseHelper._init();
@@ -795,6 +795,7 @@ class DatabaseHelper {
     await _createAstTicketsSchema(db);
     await _createFotosObservacionVinculoSchema(db);
     await _createNcAbiertosSchema(db);
+    await _createLavadoRedesSchema(db);
 
     debugPrint("✅ Base de datos v$_dbVersion inicializada.");
   }
@@ -2066,6 +2067,84 @@ class DatabaseHelper {
       await _createNcAbiertosSchema(db);
       debugPrint('✅ Parche v73 aplicado (subsanar tickets en la inspección).');
     }
+    if (oldVersion < 74) {
+      await _createLavadoRedesSchema(db);
+      debugPrint('✅ Parche v74 aplicado (módulo Lavado de redes).');
+    }
+  }
+
+  /// v74 (2026-12-30): módulo Lavado de redes. Una ficha por jornada, sus
+  /// operarios y una fila por red. Los borradores viven solo en el teléfono.
+  /// `lavado_redes_sugerencias` es una copia de la función de Supabase.
+  Future<void> _createLavadoRedesSchema(DatabaseExecutor db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS lavado_redes_fichas_pendientes (
+        id TEXT PRIMARY KEY,
+        empresa_id TEXT,
+        usuario_id TEXT,
+        fecha_realizacion TEXT NOT NULL,
+        centro_nombre TEXT,
+        estado_puerto TEXT NOT NULL DEFAULT 'NORMAL',
+        estado_puerto_otro TEXT,
+        numero_talonario TEXT,
+        hora_ingreso TEXT NOT NULL,
+        hora_ingreso_editada INTEGER NOT NULL DEFAULT 0,
+        hora_salida TEXT,
+        hora_salida_editada INTEGER NOT NULL DEFAULT 0,
+        observaciones TEXT,
+        firma_servicio_nombre TEXT,
+        firma_centro_nombre TEXT,
+        firma_servicio_image BLOB,
+        firma_centro_image BLOB,
+        total_m2 REAL,
+        estado_final TEXT NOT NULL DEFAULT 'Borrador',
+        correlativo TEXT,
+        pdf_url TEXT,
+        subido INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL
+      )
+    ''');
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS lavado_redes_operarios_pendientes (
+        id TEXT PRIMARY KEY,
+        ficha_id TEXT NOT NULL,
+        orden INTEGER NOT NULL DEFAULT 0,
+        rut TEXT NOT NULL,
+        nombre TEXT NOT NULL
+      )
+    ''');
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_lavado_operarios_ficha ON lavado_redes_operarios_pendientes(ficha_id)',
+    );
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS lavado_redes_detalle_pendientes (
+        id TEXT PRIMARY KEY,
+        ficha_id TEXT NOT NULL,
+        orden INTEGER NOT NULL DEFAULT 0,
+        tipo_red TEXT NOT NULL,
+        tipo_red_otro TEXT,
+        parte TEXT,
+        parte_otra TEXT,
+        jaula TEXT,
+        codigo_red TEXT,
+        metodo TEXT NOT NULL,
+        metodo_otro TEXT,
+        ancho_m REAL,
+        paredes INTEGER,
+        profundidad_m REAL,
+        m2 REAL,
+        m2_manual INTEGER NOT NULL DEFAULT 0
+      )
+    ''');
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_lavado_detalle_ficha ON lavado_redes_detalle_pendientes(ficha_id)',
+    );
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS lavado_redes_sugerencias (
+        empresa_id TEXT PRIMARY KEY,
+        json TEXT NOT NULL
+      )
+    ''');
   }
 
   /// v73 (2026-12-17): subsanar tickets desde la inspección.
@@ -2670,6 +2749,7 @@ class DatabaseHelper {
       await _createAstTicketsSchema(db);
       await _createFotosObservacionVinculoSchema(db);
       await _createNcAbiertosSchema(db);
+      await _createLavadoRedesSchema(db);
       // onOpen no corre en transacción: la reconstrucción va atómica.
       await db.transaction(_registroInmersionActividadOpcional);
       await _safeAddColumn(

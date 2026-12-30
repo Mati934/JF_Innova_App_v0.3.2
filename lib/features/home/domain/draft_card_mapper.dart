@@ -123,6 +123,20 @@ class DraftCardMapper {
     );
   }
 
+  /// Borradores de Lavado de redes (`lavado_redes_fichas_pendientes`).
+  static DraftCardData fromLavadoRedes(Map<String, dynamic> raw) {
+    const kind = DraftKind.lavadoRedes;
+    return DraftCardData(
+      id: raw['id'].toString(),
+      kind: kind,
+      title: _titleForKind(kind),
+      centro: _firstNonEmpty([raw['centro_nombre']]),
+      // created_at va en UTC (es el que sube a Supabase).
+      fecha: _parseFecha(raw['created_at']).toLocal(),
+      raw: raw,
+    );
+  }
+
   static DraftCardData fromConfigurableChecklist(Map<String, dynamic> raw) {
     final checklistKey = (raw['checklist_key'] ?? '').toString();
     return DraftCardData(
@@ -200,6 +214,8 @@ class DraftCardMapper {
         return 'Inspección Eq. de Buceo';
       case DraftKind.registroInmersiones:
         return 'Registro de inmersiones';
+      case DraftKind.lavadoRedes:
+        return 'Lavado de redes';
       case DraftKind.checklistConfigurable:
         return fallback?.isNotEmpty == true
             ? fallback!

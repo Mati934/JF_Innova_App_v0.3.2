@@ -52,6 +52,8 @@ class SupabaseHistoryRepository {
         'embarcacion_id': item['embarcacion_id'],
         'area_id': item['area_id'],
         'contratista_id': item['contratista_id'],
+        // Datos propios del módulo para su tarjeta (hoy, Lavado de redes).
+        'detalle': item['detalle'],
         'subido': 1,
         if (esSuperAdmin) 'empresa_nombre': item['empresa_nombre'],
       };

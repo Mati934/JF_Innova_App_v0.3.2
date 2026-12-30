@@ -22,6 +22,7 @@ import 'sync_execution_gate.dart';
 import '../../configurable_checklists/domain/checklist_evidence_sync.dart';
 import '../../formative_activities/services/formative_activity_pdf_service.dart';
 import '../../formative_activities/data/repositories/local_formative_activity_repository.dart';
+import '../../lavado_redes/services/lavado_redes_sync.dart';
 import '../../registro_inmersiones/services/registro_inmersion_sync.dart';
 import '../../turno/services/turno_sync.dart';
 import '../../admin/domain/maestros_reglas.dart';
@@ -631,6 +632,9 @@ class SyncService {
       // inspección de buceo y de su N° para el PDF).
       int inmersionesSubidas = await RegistroInmersionSync().sincronizar();
 
+      // 3.f.2 Fichas de lavado de redes (independientes).
+      int lavadosSubidos = await LavadoRedesSync().sincronizar();
+
       // 3.g Turnos del auditor (sube los pendientes y baja los propios).
       int turnosSubidos = await TurnoSync().sincronizar();
 
@@ -658,6 +662,7 @@ class SyncService {
           merieuxSubidos +
           checklistsConfigurablesSubidos +
           inmersionesSubidas +
+          lavadosSubidos +
           turnosSubidos;
     } catch (e) {
       debugPrint("❌ Error en sincronización global: $e");
@@ -1384,12 +1389,14 @@ class SyncService {
 
   /// Cuenta cabeceras pendientes de sincronizar para evitar mensajes engañosos
   /// de "todo sincronizado" cuando aún hay trabajo en cola.
-  /// Los borradores del registro de inmersiones no suben (solo el
-  /// finalizado): no cuentan como pendientes de sincronizar.
-  static String _condicionSoloLocal(String tabla) =>
-      tabla == 'registros_inmersion_pendientes'
-      ? " AND (estado_final <> 'Borrador' OR eliminado = 1)"
-      : '';
+  /// Los borradores del registro de inmersiones y de lavado de redes no suben
+  /// (solo el finalizado): no cuentan como pendientes de sincronizar.
+  static String _condicionSoloLocal(String tabla) => switch (tabla) {
+    'registros_inmersion_pendientes' =>
+      " AND (estado_final <> 'Borrador' OR eliminado = 1)",
+    'lavado_redes_fichas_pendientes' => " AND estado_final <> 'Borrador'",
+    _ => '',
+  };
 
   Future<int> contarPendientesCabecera() async {
     final db = await _dbHelper.database;
@@ -1401,6 +1408,7 @@ class SyncService {
       'ast_informes_pendientes',
       'merieux_visitas_pendientes',
       'registros_inmersion_pendientes',
+      'lavado_redes_fichas_pendientes',
       'turnos',
     ];
 
@@ -1435,6 +1443,7 @@ class SyncService {
         'tabla': 'registros_inmersion_pendientes',
         'modulo': 'REGISTRO_INMERSIONES',
       },
+      {'tabla': 'lavado_redes_fichas_pendientes', 'modulo': 'LAVADO_REDES'},
       {'tabla': 'turnos', 'modulo': 'TURNO'},
     ];
 

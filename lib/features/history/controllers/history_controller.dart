@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../../core/services/user_session.dart';
 import '../../inspection/domain/formato_inspeccion.dart';
 import '../../inspection/domain/tipos_inspeccion.dart';
+import '../../lavado_redes/data/lavado_redes_repository.dart';
 import '../data/repositories/local_history_repository.dart';
 import '../data/repositories/supabase_history_repository.dart';
 
@@ -141,6 +142,15 @@ class HistoryController extends ChangeNotifier {
       local = localRecords.map(_mapLocal).toList();
     } catch (e) {
       debugPrint("⚠️ Historial local falló: $e");
+    }
+    try {
+      local.addAll(
+        await LavadoRedesRepository().getHistorialPendiente(
+          UserSession().userId,
+        ),
+      );
+    } catch (e) {
+      debugPrint("⚠️ Historial local de lavado de redes falló: $e");
     }
 
     if (seq != _loadSequence) return; // Descarta resultado stale
